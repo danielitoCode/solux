@@ -2,12 +2,15 @@ package com.danielitocode.facturador.features.finance.ui.model
 
 import com.danielitocode.facturador.features.finance.domain.entities.CustomerCharge
 import com.danielitocode.facturador.features.finance.domain.entities.FinancialOperation
+import com.danielitocode.facturador.features.finance.domain.entities.FinancialSummary
 
 data class FinanceListUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val charges: List<CustomerCharge> = emptyList(),
     val filterOutstandingOnly: Boolean = true,
+    val summary: FinancialSummary? = null,
+    val summaryUnavailable: Boolean = false,
     val errorMessage: String? = null
 ) {
     val visibleCharges: List<CustomerCharge>
@@ -18,7 +21,8 @@ data class FinanceListUiState(
         }
 
     val totalOutstanding: Double
-        get() = charges.sumOf { it.outstanding }
+        get() = summary?.unpaidCustomerCharges
+            ?: charges.sumOf { it.outstanding }
 }
 
 data class ChargeDetailUiState(

@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielitocode.facturador.features.finance.domain.entities.CustomerCharge
+import com.danielitocode.facturador.features.finance.domain.entities.FinancialSummary
 import com.danielitocode.facturador.features.finance.ui.viewmodel.FinanceListViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.text.NumberFormat
@@ -51,6 +52,8 @@ fun FinanceListRoute(
         items = state.visibleCharges,
         totalOutstanding = state.totalOutstanding,
         filterOutstandingOnly = state.filterOutstandingOnly,
+        summary = state.summary,
+        summaryUnavailable = state.summaryUnavailable,
         errorMessage = state.errorMessage,
         onRefresh = viewModel::refresh,
         onToggleFilter = viewModel::toggleOutstandingFilter,
@@ -65,6 +68,8 @@ fun FinanceListScreen(
     items: List<CustomerCharge>,
     totalOutstanding: Double,
     filterOutstandingOnly: Boolean,
+    summary: FinancialSummary?,
+    summaryUnavailable: Boolean,
     errorMessage: String?,
     onRefresh: () -> Unit,
     onToggleFilter: () -> Unit,
@@ -105,7 +110,7 @@ fun FinanceListScreen(
                 CircularProgressIndicator()
             }
 
-            errorMessage != null && items.isEmpty() -> Box(
+            errorMessage != null && items.isEmpty() && summary == null -> Box(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
@@ -115,26 +120,106 @@ fun FinanceListScreen(
                 }
             }
 
-            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    if (filterOutstandingOnly) "No hay cargos pendientes" else "Sin operaciones",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             else -> LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(items, key = { it.operation.id }) { charge ->
-                    ChargeListItem(
-                        charge = charge,
-                        money = money,
-                        onClick = { onOpenCharge(charge.operation.id) }
-                    )
+                if (summary != null) {
+                    item(key = "summary") {
+                        FinancialSummaryCard(summary = summary, money = money)
+                    }
+                } else if (summaryUnavailable) {
+                    item(key = "summary_na") {
+                        Text(
+                            "Resumen del período disponible solo para administradores.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (errorMessage != null) {
+                    item(key = "err") {
+                        Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+
+                if (items.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            if (filterOutstandingOnly) "No hay cargos pendientes" else "Sin operaciones",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    items(items, key = { it.operation.id }) { charge ->
+                        ChargeListItem(
+                            charge = charge,
+                            money = money,
+                            onClick = { onOpenCharge(charge.operation.id) }
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FinancialSummaryCard(
+    summary: FinancialSummary,
+    money: NumberFormat
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Resumen del período (mes)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "RPC get_financial_summary · solo admin",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            SummaryRow("Ventas brutas", money.format(summary.salesGross))
+            SummaryRow("Comisión venta gestionada", money.format(summary.managedSalesCommission))
+            SummaryRow("Cobros de clientes", money.format(summary.customerCashIn))
+            SummaryRow("Reembolsos", money.format(summary.customerRefunds))
+            SummaryRow("Gastos operativos", money.format(summary.operatingExpenses))
+            SummaryRow("Compras inventario", money.format(summary.inventoryPurchases))
+            SummaryRow("MO devengada", money.format(summary.laborAccrued))
+            SummaryRow("Pagos a empleados", money.format(summary.employeeCashOut))
+            SummaryRow("Flujo de caja estimado", money.format(summary.estimatedCashFlow))
+            SummaryRow(
+                "Cargos sin cobrar",
+                money.format(summary.unpaidCustomerCharges),
+                emphasize = true
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, emphasize: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            label,
+            style = if (emphasize) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
+        )
+        Text(
+            value,
+            style = if (emphasize) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            color = if (emphasize) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.danielitocode.facturador.features.finance.domain.usecases
 
 import com.danielitocode.facturador.features.finance.domain.entities.CustomerCharge
 import com.danielitocode.facturador.features.finance.domain.entities.FinancialOperation
+import com.danielitocode.facturador.features.finance.domain.entities.FinancialSummary
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.features.finance.domain.repository.FinanceRepository
 import java.util.UUID
@@ -45,6 +46,28 @@ class RecordCustomerPaymentUseCase(
                 documentReference = documentReference?.trim()?.ifBlank { null },
                 operationKey = UUID.randomUUID().toString()
             )
+        )
+    }
+}
+
+/**
+ * Resumen del período (default: mes en curso).
+ * Si no es admin, devuelve Result.success(null) para no romper la UI de sales/support.
+ */
+class GetFinancialSummaryUseCase(
+    private val repository: FinanceRepository
+) {
+    suspend operator fun invoke(): Result<FinancialSummary?> {
+        return repository.getFinancialSummary().fold(
+            onSuccess = { Result.success(it) },
+            onFailure = { error ->
+                val msg = error.message.orEmpty().lowercase()
+                if (msg.contains("forbidden") || msg.contains("42501")) {
+                    Result.success(null)
+                } else {
+                    Result.failure(error)
+                }
+            }
         )
     }
 }

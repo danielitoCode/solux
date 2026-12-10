@@ -1,12 +1,14 @@
 package com.danielitocode.facturador.features.finance.data.datasource.remote
 
 import com.danielitocode.facturador.features.finance.data.dto.FinancialOperationDto
+import com.danielitocode.facturador.features.finance.data.dto.FinancialSummaryDto
 import com.danielitocode.facturador.features.finance.data.dto.ReservationBriefDto
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
+import java.time.Instant
 
 class FinanceRemoteDataSource(
     private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
@@ -84,5 +86,20 @@ class FinanceRemoteDataSource(
                 input.operationKey
             }
         }
+    }
+
+    /**
+     * Defaults del RPC: inicio de mes → now. Si from/to son null, no se envían params
+     * y Postgres usa los defaults de la función.
+     */
+    suspend fun getFinancialSummary(from: Instant?, to: Instant?): FinancialSummaryDto {
+        clientProvider.assertConfigured()
+        val params = buildMap<String, String> {
+            if (from != null) put("p_from", from.toString())
+            if (to != null) put("p_to", to.toString())
+        }
+        val rows = client.rpc("get_financial_summary", params).decodeList<FinancialSummaryDto>()
+        return rows.firstOrNull()
+            ?: FinancialSummaryDto()
     }
 }

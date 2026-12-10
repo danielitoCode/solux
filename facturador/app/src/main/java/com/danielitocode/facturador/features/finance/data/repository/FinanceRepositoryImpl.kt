@@ -4,8 +4,10 @@ import com.danielitocode.facturador.features.finance.data.datasource.remote.Fina
 import com.danielitocode.facturador.features.finance.data.mapper.toDomain
 import com.danielitocode.facturador.features.finance.domain.entities.CustomerCharge
 import com.danielitocode.facturador.features.finance.domain.entities.FinancialOperation
+import com.danielitocode.facturador.features.finance.domain.entities.FinancialSummary
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.features.finance.domain.repository.FinanceRepository
+import java.time.Instant
 
 class FinanceRepositoryImpl(
     private val remote: FinanceRemoteDataSource
@@ -49,4 +51,11 @@ class FinanceRepositoryImpl(
 
     override suspend fun recordCustomerPayment(input: RecordPaymentInput): Result<String> =
         runCatching { remote.recordCustomerPayment(input) }
+
+    override suspend fun getFinancialSummary(
+        from: Instant?,
+        to: Instant?
+    ): Result<FinancialSummary> = runCatching {
+        remote.getFinancialSummary(from, to).toDomain()
+    }
 }

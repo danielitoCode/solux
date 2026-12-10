@@ -6,6 +6,7 @@ import com.danielitocode.facturador.features.finance.domain.repository.FinanceRe
 import com.danielitocode.facturador.features.finance.domain.usecases.GetChargePaymentsUseCase
 import com.danielitocode.facturador.features.finance.domain.usecases.GetCustomerChargeUseCase
 import com.danielitocode.facturador.features.finance.domain.usecases.GetCustomerChargesUseCase
+import com.danielitocode.facturador.features.finance.domain.usecases.GetFinancialSummaryUseCase
 import com.danielitocode.facturador.features.finance.domain.usecases.RecordCustomerPaymentUseCase
 import com.danielitocode.facturador.features.finance.ui.viewmodel.ChargeDetailViewModel
 import com.danielitocode.facturador.features.finance.ui.viewmodel.FinanceListViewModel
@@ -20,8 +21,14 @@ val financeModule = module {
     factory { GetCustomerChargeUseCase(repository = get()) }
     factory { GetChargePaymentsUseCase(repository = get()) }
     factory { RecordCustomerPaymentUseCase(repository = get()) }
+    factory { GetFinancialSummaryUseCase(repository = get()) }
 
-    viewModel { FinanceListViewModel(getCustomerCharges = get()) }
+    viewModel {
+        FinanceListViewModel(
+            getCustomerCharges = get(),
+            getFinancialSummary = get()
+        )
+    }
     viewModel { (chargeId: String) ->
         ChargeDetailViewModel(
             chargeId = chargeId,
