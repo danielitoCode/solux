@@ -52,6 +52,7 @@ fun JobDetailRoute(
         onChangeStatus = viewModel::changeStatus,
         onCancel = { viewModel.cancel() },
         onRetry = viewModel::load,
+        onClosedRefresh = viewModel::load,
         onBack = onBack
     )
 }
@@ -68,6 +69,7 @@ fun JobDetailScreen(
     onChangeStatus: (ReservationStatus) -> Unit,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
+    onClosedRefresh: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -125,17 +127,25 @@ fun JobDetailScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // COMPLETED solo vía closeout (RPC); no se ofrece como chip manual
                     listOf(
                         ReservationStatus.PENDING,
                         ReservationStatus.CONFIRMED,
-                        ReservationStatus.IN_PROGRESS,
-                        ReservationStatus.COMPLETED
+                        ReservationStatus.IN_PROGRESS
                     ).forEach { status ->
                         FilterChip(
                             selected = job.status == status,
                             onClick = { onChangeStatus(status) },
-                            enabled = !isSaving,
+                            enabled = !isSaving && job.status != ReservationStatus.COMPLETED,
                             label = { Text(status.labelEs()) }
+                        )
+                    }
+                    if (job.status == ReservationStatus.COMPLETED) {
+                        FilterChip(
+                            selected = true,
+                            onClick = {},
+                            enabled = false,
+                            label = { Text(ReservationStatus.COMPLETED.labelEs()) }
                         )
                     }
                 }
@@ -146,7 +156,7 @@ fun JobDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Notas / criterios") },
                     minLines = 3,
-                    enabled = !isSaving
+                    enabled = !isSaving && job.status != ReservationStatus.COMPLETED
                 )
 
                 if (errorMessage != null) {
@@ -154,19 +164,31 @@ fun JobDetailScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = onSaveNotes, enabled = !isSaving) {
+                    Button(
+                        onClick = onSaveNotes,
+                        enabled = !isSaving && job.status != ReservationStatus.COMPLETED
+                    ) {
                         Text("Guardar notas")
                     }
                     OutlinedButton(
                         onClick = onCancel,
-                        enabled = !isSaving && job.status != ReservationStatus.CANCELLED
+                        enabled = !isSaving &&
+                            job.status != ReservationStatus.CANCELLED &&
+                            job.status != ReservationStatus.COMPLETED
                     ) {
                         Text("Cancelar trabajo")
                     }
                 }
 
-                // Materials (misma filosofía del BO web)
-                JobMaterialsPanel(reservationId = job.id)
+                if (job.status != ReservationStatus.COMPLETED) {
+                    JobMaterialsPanel(reservationId = job.id)
+                }
+
+                JobCloseoutPanel(
+                    reservationId = job.id,
+                    status = job.status,
+                    onClosed = onClosedRefresh
+                )
 
                 TextButton(onClick = onBack) { Text("Cerrar detalle") }
             }

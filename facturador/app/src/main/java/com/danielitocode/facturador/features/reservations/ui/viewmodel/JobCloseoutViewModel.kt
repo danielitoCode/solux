@@ -1,0 +1,102 @@
+package com.danielitocode.facturador.features.reservations.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
+import com.danielitocode.facturador.features.reservations.ui.model.CloseoutUiState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class JobCloseoutViewModel(
+    private val reservationId: String,
+    private val initialStatus: ReservationStatus,
+    private val getCloseoutData: GetJobCloseoutDataUseCase,
+    private val closeJob: CloseJobUseCase,
+    private val onClosed: () -> Unit = {}
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(CloseoutUiState(status = initialStatus))
+    val uiState: StateFlow<CloseoutUiState> = _uiState.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun updateStatus(status: ReservationStatus) {
+        _uiState.update { it.copy(status = status) }
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            getCloseoutData(reservationId)
+                .onSuccess { preview ->
+                    val closed = preview.closeout
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            preview = preview,
+                            laborCharge = closed?.laborCharge?.toString() ?: it.laborCharge,
+                            otherCharge = closed?.otherCharge?.toString() ?: it.otherCharge,
+                            notes = closed?.notes ?: it.notes,
+                            errorMessage = null
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = error.message ?: "No se pudo cargar el cierre"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onLaborChargeChange(value: String) =
+        _uiState.update { it.copy(laborCharge = value, errorMessage = null, successMessage = null) }
+
+    fun onOtherChargeChange(value: String) =
+        _uiState.update { it.copy(otherCharge = value, errorMessage = null, successMessage = null) }
+
+    fun onNotesChange(value: String) =
+        _uiState.update { it.copy(notes = value) }
+
+    fun submitClose() {
+        val state = _uiState.value
+        if (!state.canClose) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            closeJob(
+                reservationId = reservationId,
+                laborCharge = state.laborChargeValue,
+                otherCharge = state.otherChargeValue,
+                notes = state.notes
+            ).onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        status = ReservationStatus.COMPLETED,
+                        successMessage = "Trabajo cerrado. Cargo de cliente registrado; no implica cobro."
+                    )
+                }
+                load()
+                onClosed()
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "No se pudo cerrar el trabajo"
+                    )
+                }
+            }
+        }
+    }
+}

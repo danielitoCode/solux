@@ -1,8 +1,12 @@
 package com.danielitocode.facturador.features.reservations.data.datasource.remote
 
+import com.danielitocode.facturador.features.reservations.data.dto.CloseoutMaterialLineDto
 import com.danielitocode.facturador.features.reservations.data.dto.ConsumableProductDto
+import com.danielitocode.facturador.features.reservations.data.dto.JobCloseoutDto
+import com.danielitocode.facturador.features.reservations.data.dto.JobLaborDto
 import com.danielitocode.facturador.features.reservations.data.dto.ReservationMaterialDto
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
@@ -56,5 +60,54 @@ class ReservationWorkRemoteDataSource(
         client.from("reservation_materials").delete {
             filter { eq("id", id) }
         }
+    }
+
+    suspend fun getCloseoutMaterials(reservationId: String): List<CloseoutMaterialLineDto> {
+        clientProvider.assertConfigured()
+        return client
+            .from("reservation_materials")
+            .select(columns = io.github.jan.supabase.postgrest.query.Columns.list(
+                "product_name", "unit", "quantity", "unit_cost",
+                "adjustment_type", "adjustment_percent", "notes"
+            )) {
+                filter { eq("reservation_id", reservationId) }
+            }
+            .decodeList()
+    }
+
+    suspend fun getJobLabor(reservationId: String): List<JobLaborDto> {
+        clientProvider.assertConfigured()
+        return client
+            .from("job_labor")
+            .select(columns = io.github.jan.supabase.postgrest.query.Columns.list(
+                "role_description", "hours", "agreed_amount", "status"
+            )) {
+                filter { eq("reservation_id", reservationId) }
+            }
+            .decodeList()
+    }
+
+    suspend fun getJobCloseout(reservationId: String): JobCloseoutDto? {
+        clientProvider.assertConfigured()
+        return client
+            .from("job_closeouts")
+            .select {
+                filter { eq("reservation_id", reservationId) }
+            }
+            .decodeSingleOrNull()
+    }
+
+    suspend fun closeJob(input: CloseJobInput) {
+        clientProvider.assertConfigured()
+        client.rpc(
+            "close_reservation_job",
+            mapOf(
+                "p_operation_key" to input.operationKey,
+                "p_reservation_id" to input.reservationId,
+                "p_labor_charge" to input.laborCharge,
+                "p_other_charge" to input.otherCharge,
+                "p_notes" to input.notes
+            )
+        )
     }
 }

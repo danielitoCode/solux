@@ -4,16 +4,20 @@ import com.danielitocode.facturador.features.reservations.data.datasource.remote
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.repository.ReservationRepositoryImpl
 import com.danielitocode.facturador.features.reservations.data.repository.ReservationWorkRepositoryImpl
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
 import com.danielitocode.facturador.features.reservations.domain.usecases.AddJobMaterialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetIncomingJobsUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveJobMaterialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateJobCriteriaUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
@@ -36,6 +40,9 @@ val reservationsModule = module {
     factory { AddJobMaterialUseCase(repository = get()) }
     factory { RemoveJobMaterialUseCase(repository = get()) }
 
+    factory { GetJobCloseoutDataUseCase(repository = get()) }
+    factory { CloseJobUseCase(repository = get()) }
+
     viewModel { JobsListViewModel(getIncomingJobs = get()) }
     viewModel { (jobId: String) ->
         JobDetailViewModel(
@@ -52,6 +59,15 @@ val reservationsModule = module {
             getMaterialsData = get(),
             addMaterial = get(),
             removeMaterial = get()
+        )
+    }
+    viewModel { (reservationId: String, status: ReservationStatus, onClosed: () -> Unit) ->
+        JobCloseoutViewModel(
+            reservationId = reservationId,
+            initialStatus = status,
+            getCloseoutData = get(),
+            closeJob = get(),
+            onClosed = onClosed
         )
     }
 }
