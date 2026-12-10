@@ -16,7 +16,6 @@ data class User(
     val phone: String? = null,
     val role: UserRole,
     val isActive: Boolean,
-    val permissions: Set<String> = emptySet(),
     val createdAt: String,
     val updatedAt: String
 )

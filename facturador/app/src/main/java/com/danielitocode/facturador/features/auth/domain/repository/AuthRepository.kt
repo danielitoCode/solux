@@ -1,11 +1,36 @@
 package com.danielitocode.facturador.features.auth.domain.repository
 
+import com.danielitocode.facturador.features.auth.domain.entities.FeatureAccess
+import com.danielitocode.facturador.features.auth.domain.entities.FeatureKey
 import com.danielitocode.facturador.features.auth.domain.entities.User
+import com.danielitocode.facturador.features.auth.domain.entities.UserPermissionGrant
+import kotlinx.coroutines.flow.Flow
 
+/**
+ * Contrato de autenticación staff.
+ * La capa data implementa remoto (Supabase) + caché de sesión/permisos.
+ */
 interface AuthRepository {
+
     suspend fun signIn(email: String, password: String): Result<User>
+
     suspend fun signOut(): Result<Unit>
-    suspend fun currentUser(): Result<User?>
-    suspend fun refreshSession(): Result<User?>
-    fun hasFeature(feature: String): Boolean
+
+    /** Usuario de sesión actual (profile staff activo) o null si no hay sesión. */
+    suspend fun getSessionUser(): Result<User?>
+
+    /** Grants de permisos del usuario (user_permissions). */
+    suspend fun getUserPermissions(userId: String): Result<List<UserPermissionGrant>>
+
+    /**
+     * Observa cambios de auth (login/logout/token refresh).
+     * Emite User? — null cuando no hay sesión.
+     */
+    fun observeAuthState(): Flow<User?>
+
+    /**
+     * Comprueba si el usuario en sesión tiene acceso a la feature.
+     * Implementación típica: admin = full; resto según grants en memoria.
+     */
+    fun hasFeature(feature: FeatureKey, access: FeatureAccess = FeatureAccess.READ): Boolean
 }
