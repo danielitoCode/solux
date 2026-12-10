@@ -1,14 +1,12 @@
 package com.danielitocode.facturador.features.finance.domain.repository
 
-import com.danielitocode.facturador.features.finance.domain.entities.Invoice
-import com.danielitocode.facturador.features.finance.domain.entities.JobCloseout
+import com.danielitocode.facturador.features.finance.domain.entities.CustomerCharge
+import com.danielitocode.facturador.features.finance.domain.entities.FinancialOperation
+import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 
 interface FinanceRepository {
-    suspend fun getInvoices(): Result<List<Invoice>>
-    suspend fun getInvoiceById(id: String): Result<Invoice>
-    suspend fun getInvoicesByReservation(reservationId: String): Result<List<Invoice>>
-    suspend fun createInvoice(invoice: Invoice): Result<Invoice>
-    suspend fun updateInvoice(invoice: Invoice): Result<Invoice>
-    suspend fun closeJob(closeout: JobCloseout): Result<Invoice>
-    suspend fun markPaid(invoiceId: String, paidAt: String?): Result<Invoice>
+    suspend fun getCustomerCharges(): Result<List<CustomerCharge>>
+    suspend fun getChargeById(id: String): Result<CustomerCharge>
+    suspend fun getPaymentsForCharge(chargeId: String): Result<List<FinancialOperation>>
+    suspend fun recordCustomerPayment(input: RecordPaymentInput): Result<String>
 }

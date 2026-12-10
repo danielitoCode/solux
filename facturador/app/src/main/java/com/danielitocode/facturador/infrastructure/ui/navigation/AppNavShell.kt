@@ -14,11 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
+import com.danielitocode.facturador.features.finance.ui.screen.FinanceListRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
 
@@ -42,6 +44,9 @@ fun AppNavShell(
     val jobsBackStack = remember {
         mutableStateListOf<AppDestination>(AppDestination.TopLevel.Jobs)
     }
+    val financeBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Finance)
+    }
 
     AdaptiveNavigationChrome(
         selected = selectedTopLevel,
@@ -50,43 +55,31 @@ fun AppNavShell(
             if (dest == AppDestination.TopLevel.Jobs && jobsBackStack.isEmpty()) {
                 jobsBackStack.add(AppDestination.TopLevel.Jobs)
             }
+            if (dest == AppDestination.TopLevel.Finance && financeBackStack.isEmpty()) {
+                financeBackStack.add(AppDestination.TopLevel.Finance)
+            }
         },
         modifier = modifier
     ) {
         when (selectedTopLevel) {
             AppDestination.TopLevel.Jobs -> {
-                JobsNavHost(
-                    backStack = jobsBackStack,
-                    modifier = Modifier.fillMaxSize()
-                )
+                JobsNavHost(backStack = jobsBackStack, modifier = Modifier.fillMaxSize())
             }
 
             AppDestination.TopLevel.Finance -> {
-                SectionPlaceholder(
-                    title = "Finanzas",
-                    subtitle = "Facturación y liquidación operativa"
-                )
+                FinanceNavHost(backStack = financeBackStack, modifier = Modifier.fillMaxSize())
             }
 
             AppDestination.TopLevel.Projects -> {
-                SectionPlaceholder(
-                    title = "Proyectos",
-                    subtitle = "Alta de proyectos terminados"
-                )
+                SectionPlaceholder("Proyectos", "Alta de proyectos terminados")
             }
 
             AppDestination.TopLevel.Catalog -> {
-                SectionPlaceholder(
-                    title = "Catálogo",
-                    subtitle = "Productos, equipos y herramientas"
-                )
+                SectionPlaceholder("Catálogo", "Productos, equipos y herramientas")
             }
 
             AppDestination.TopLevel.Account -> {
-                AccountSection(
-                    displayName = userDisplayName,
-                    onLogout = onLogout
-                )
+                AccountSection(displayName = userDisplayName, onLogout = onLogout)
             }
         }
     }
@@ -98,45 +91,33 @@ private fun JobsNavHost(
     modifier: Modifier = Modifier
 ) {
     val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
-
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
-        onBack = {
-            if (backStack.size > 1) {
-                backStack.removeAt(backStack.lastIndex)
-            }
-        },
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
         sceneStrategy = listDetailStrategy,
         entryProvider = entryProvider {
             entry<AppDestination.TopLevel.Jobs>(
                 metadata = ListDetailSceneStrategy.listPane(
                     detailPlaceholder = {
-                        DetailPlaceholderPane(
-                            message = "Selecciona un trabajo para ver el detalle"
-                        )
+                        DetailPlaceholderPane("Selecciona un trabajo para ver el detalle")
                     }
                 )
             ) {
                 JobsListRoute(
                     onOpenJob = { id ->
                         val last = backStack.lastOrNull()
-                        if (last is AppDestination.JobDetail) {
-                            backStack.removeAt(backStack.lastIndex)
-                        }
+                        if (last is AppDestination.JobDetail) backStack.removeAt(backStack.lastIndex)
                         backStack.add(AppDestination.JobDetail(id))
                     }
                 )
             }
-
             entry<AppDestination.JobDetail>(
                 metadata = ListDetailSceneStrategy.detailPane()
             ) { key ->
                 JobDetailRoute(
                     jobId = key.id,
-                    onBack = {
-                        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                    }
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
                 )
             }
         }
@@ -144,40 +125,58 @@ private fun JobsNavHost(
 }
 
 @Composable
-private fun DetailPlaceholderPane(
-    message: String,
+private fun FinanceNavHost(
+    backStack: SnapshotStateList<AppDestination>,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+        sceneStrategy = listDetailStrategy,
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Finance>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        DetailPlaceholderPane("Selecciona un cargo para registrar cobros")
+                    }
+                )
+            ) {
+                FinanceListRoute(
+                    onOpenCharge = { id ->
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.ChargeDetail) backStack.removeAt(backStack.lastIndex)
+                        backStack.add(AppDestination.ChargeDetail(id))
+                    }
+                )
+            }
+            entry<AppDestination.ChargeDetail>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                ChargeDetailRoute(
+                    chargeId = key.id,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun DetailPlaceholderPane(message: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun SectionPlaceholder(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
+private fun SectionPlaceholder(title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -199,15 +198,9 @@ private fun AccountSection(
         ) {
             Text("Cuenta operativa", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
-            Text(
-                displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(displayName, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onLogout) {
-                Text("Cerrar sesión")
-            }
+            Button(onClick = onLogout) { Text("Cerrar sesión") }
         }
     }
 }
