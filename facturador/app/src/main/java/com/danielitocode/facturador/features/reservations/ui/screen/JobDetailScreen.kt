@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.ui.model.labelEs
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
@@ -59,7 +60,7 @@ fun JobDetailRoute(
 fun JobDetailScreen(
     isLoading: Boolean,
     isSaving: Boolean,
-    job: com.danielitocode.facturador.features.reservations.domain.entities.Reservation?,
+    job: Reservation?,
     notesDraft: String,
     errorMessage: String?,
     onNotesChange: (String) -> Unit,
@@ -154,14 +155,7 @@ fun JobDetailScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = onSaveNotes, enabled = !isSaving) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.height(18.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("Guardar notas")
-                        }
+                        Text("Guardar notas")
                     }
                     OutlinedButton(
                         onClick = onCancel,
@@ -170,6 +164,9 @@ fun JobDetailScreen(
                         Text("Cancelar trabajo")
                     }
                 }
+
+                // Materials (misma filosofía del BO web)
+                JobMaterialsPanel(reservationId = job.id)
 
                 TextButton(onClick = onBack) { Text("Cerrar detalle") }
             }
@@ -180,8 +177,11 @@ fun JobDetailScreen(
 @Composable
 private fun DetailRow(label: String, value: String) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }

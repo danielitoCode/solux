@@ -1,0 +1,12 @@
+package com.danielitocode.facturador.features.reservations.domain.repository
+
+import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
+
+interface ReservationWorkRepository {
+    suspend fun getMaterialsProducts(): Result<List<ConsumableProduct>>
+    suspend fun getReservationMaterials(reservationId: String): Result<List<ReservationMaterialLine>>
+    suspend fun addMaterial(input: AddMaterialInput): Result<Unit>
+    suspend fun removeMaterial(id: String): Result<Unit>
+}
