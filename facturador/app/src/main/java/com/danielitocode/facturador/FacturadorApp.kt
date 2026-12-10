@@ -3,6 +3,7 @@ package com.danielitocode.facturador
 import android.app.Application
 import com.danielitocode.facturador.di.appModule
 import com.danielitocode.facturador.features.auth.di.authModule
+import com.danielitocode.facturador.features.catalog.di.catalogModule
 import com.danielitocode.facturador.features.finance.di.financeModule
 import com.danielitocode.facturador.features.reservations.di.reservationsModule
 import org.koin.android.ext.koin.androidContext
@@ -20,7 +21,8 @@ class FacturadorApp : Application() {
                 appModule,
                 authModule,
                 reservationsModule,
-                financeModule
+                financeModule,
+                catalogModule
             )
         }
     }

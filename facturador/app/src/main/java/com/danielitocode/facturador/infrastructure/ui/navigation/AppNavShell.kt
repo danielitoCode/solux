@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.danielitocode.facturador.features.catalog.ui.screen.CatalogEditorRoute
+import com.danielitocode.facturador.features.catalog.ui.screen.CatalogListRoute
 import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
 import com.danielitocode.facturador.features.finance.ui.screen.FinanceListRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
@@ -47,6 +49,9 @@ fun AppNavShell(
     val financeBackStack = remember {
         mutableStateListOf<AppDestination>(AppDestination.TopLevel.Finance)
     }
+    val catalogBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Catalog)
+    }
 
     AdaptiveNavigationChrome(
         selected = selectedTopLevel,
@@ -57,6 +62,9 @@ fun AppNavShell(
             }
             if (dest == AppDestination.TopLevel.Finance && financeBackStack.isEmpty()) {
                 financeBackStack.add(AppDestination.TopLevel.Finance)
+            }
+            if (dest == AppDestination.TopLevel.Catalog && catalogBackStack.isEmpty()) {
+                catalogBackStack.add(AppDestination.TopLevel.Catalog)
             }
         },
         modifier = modifier
@@ -75,7 +83,7 @@ fun AppNavShell(
             }
 
             AppDestination.TopLevel.Catalog -> {
-                SectionPlaceholder("Catálogo", "Productos, equipos y herramientas")
+                CatalogNavHost(backStack = catalogBackStack, modifier = Modifier.fillMaxSize())
             }
 
             AppDestination.TopLevel.Account -> {
@@ -157,6 +165,58 @@ private fun FinanceNavHost(
                 ChargeDetailRoute(
                     chargeId = key.id,
                     onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun CatalogNavHost(
+    backStack: SnapshotStateList<AppDestination>,
+    modifier: Modifier = Modifier
+) {
+    val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+        sceneStrategy = listDetailStrategy,
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Catalog>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        DetailPlaceholderPane("Selecciona un ítem o crea uno nuevo")
+                    }
+                )
+            ) {
+                CatalogListRoute(
+                    onOpenItem = { id ->
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.CatalogItemEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.CatalogItemEditor(id))
+                    },
+                    onCreate = {
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.CatalogItemEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.CatalogItemEditor(null))
+                    }
+                )
+            }
+            entry<AppDestination.CatalogItemEditor>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                CatalogEditorRoute(
+                    itemId = key.id,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    onSaved = {
+                        // vuelve a lista para refrescar (simple)
+                        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                    }
                 )
             }
         }

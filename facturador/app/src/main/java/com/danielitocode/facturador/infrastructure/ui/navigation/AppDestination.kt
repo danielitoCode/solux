@@ -27,6 +27,10 @@ sealed interface AppDestination : NavKey {
 
     @Serializable
     data class ChargeDetail(val id: String) : AppDestination
+
+    /** null id = nuevo ítem */
+    @Serializable
+    data class CatalogItemEditor(val id: String? = null) : AppDestination
 }
 
 val TopLevelDestinations: List<AppDestination.TopLevel> = listOf(
