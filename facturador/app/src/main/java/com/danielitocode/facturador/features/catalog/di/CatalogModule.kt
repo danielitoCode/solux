@@ -31,7 +31,9 @@ val catalogModule = module {
             itemId = itemId,
             getItem = get(),
             createItem = get(),
-            updateItem = get()
+            updateItem = get(),
+            imageCompressor = get(),
+            cloudinaryUploader = get()
         )
     }
 }

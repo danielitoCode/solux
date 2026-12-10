@@ -1,5 +1,8 @@
 package com.danielitocode.facturador.features.catalog.ui.screen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -23,8 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogCategory
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogItemType
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogScope
@@ -40,6 +49,12 @@ fun CatalogEditorRoute(
     viewModel: CatalogEditorViewModel = koinViewModel(parameters = { parametersOf(itemId) })
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) viewModel.uploadPickedImage(uri)
+    }
 
     if (state.isLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -59,6 +74,56 @@ fun CatalogEditorRoute(
             if (state.isNew) "Nuevo ítem" else "Editar ítem",
             style = MaterialTheme.typography.headlineSmall
         )
+
+        Text("Fotos", style = MaterialTheme.typography.titleSmall)
+        if (state.imageUrls.isNotEmpty()) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                state.imageUrls.forEach { url ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(LocalContext.current)
+                                .data(url)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = null,
+                            modifier = Modifier.size(96.dp),
+                            contentScale = ContentScale.Crop
+                        )
+                        TextButton(
+                            onClick = { viewModel.removeImage(url) },
+                            enabled = !state.isUploadingImage && !state.isSaving
+                        ) {
+                            Text("Quitar")
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(
+                "Sin fotos todavía",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        OutlinedButton(
+            onClick = {
+                photoPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            enabled = !state.isUploadingImage && !state.isSaving,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (state.isUploadingImage) {
+                CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
+            } else {
+                Text("Añadir foto (comprimir + Cloudinary)")
+            }
+        }
 
         OutlinedTextField(
             value = state.name,
@@ -174,7 +239,7 @@ fun CatalogEditorRoute(
 
         Button(
             onClick = { viewModel.save { onSaved() } },
-            enabled = !state.isSaving,
+            enabled = !state.isSaving && !state.isUploadingImage,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (state.isSaving) {

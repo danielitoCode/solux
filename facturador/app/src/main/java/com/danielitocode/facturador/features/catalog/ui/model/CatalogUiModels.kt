@@ -19,6 +19,7 @@ data class CatalogListUiState(
 data class CatalogEditorUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isUploadingImage: Boolean = false,
     val isNew: Boolean = true,
     val name: String = "",
     val shortDescription: String = "",
@@ -31,6 +32,7 @@ data class CatalogEditorUiState(
     val isActive: Boolean = true,
     val isFeatured: Boolean = false,
     val sortOrder: String = "0",
+    val imageUrls: List<String> = emptyList(),
     val errorMessage: String? = null,
     val successMessage: String? = null
 )

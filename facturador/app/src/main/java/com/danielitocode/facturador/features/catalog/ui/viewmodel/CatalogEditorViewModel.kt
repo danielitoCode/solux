@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.catalog.ui.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.catalog.data.mapper.toDraft
@@ -11,6 +12,8 @@ import com.danielitocode.facturador.features.catalog.domain.usecases.CreateCatal
 import com.danielitocode.facturador.features.catalog.domain.usecases.GetCatalogItemUseCase
 import com.danielitocode.facturador.features.catalog.domain.usecases.UpdateCatalogItemUseCase
 import com.danielitocode.facturador.features.catalog.ui.model.CatalogEditorUiState
+import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUploader
+import com.danielitocode.facturador.infrastructure.media.ImageCompressor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +24,9 @@ class CatalogEditorViewModel(
     private val itemId: String?,
     private val getItem: GetCatalogItemUseCase,
     private val createItem: CreateCatalogItemUseCase,
-    private val updateItem: UpdateCatalogItemUseCase
+    private val updateItem: UpdateCatalogItemUseCase,
+    private val imageCompressor: ImageCompressor,
+    private val cloudinaryUploader: CloudinaryUploader
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -53,7 +58,8 @@ class CatalogEditorViewModel(
                             scope = d.scope,
                             isActive = d.isActive,
                             isFeatured = d.isFeatured,
-                            sortOrder = d.sortOrder.toString()
+                            sortOrder = d.sortOrder.toString(),
+                            imageUrls = d.imageUrls.ifEmpty { listOfNotNull(d.imageUrl) }
                         )
                     }
                 }
@@ -80,6 +86,49 @@ class CatalogEditorViewModel(
     fun onFeatured(v: Boolean) = _uiState.update { it.copy(isFeatured = v) }
     fun onSortOrder(v: String) = _uiState.update { it.copy(sortOrder = v) }
 
+    fun removeImage(url: String) {
+        _uiState.update { state ->
+            state.copy(imageUrls = state.imageUrls.filterNot { it == url })
+        }
+    }
+
+    /**
+     * Photo Picker URI → compress (shared) → Cloudinary folder catalog.
+     */
+    fun uploadPickedImage(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isUploadingImage = true, errorMessage = null, successMessage = null)
+            }
+            imageCompressor.compressUri(uri)
+                .mapCatching { compressed ->
+                    cloudinaryUploader.uploadImage(
+                        bytes = compressed.bytes,
+                        fileName = compressed.fileName,
+                        mimeType = compressed.mimeType,
+                        folder = CloudinaryUploader.FOLDER_CATALOG
+                    ).getOrThrow()
+                }
+                .onSuccess { upload ->
+                    _uiState.update { state ->
+                        state.copy(
+                            isUploadingImage = false,
+                            imageUrls = state.imageUrls + upload.secureUrl,
+                            successMessage = "Foto subida"
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isUploadingImage = false,
+                            errorMessage = error.message ?: "No se pudo subir la foto"
+                        )
+                    }
+                }
+        }
+    }
+
     fun save(onSaved: (String) -> Unit = {}) {
         val s = _uiState.value
         val draft = CatalogItemDraft(
@@ -90,6 +139,8 @@ class CatalogEditorViewModel(
             shortDescription = s.shortDescription,
             description = s.description,
             price = s.price.toDoubleOrNull(),
+            imageUrl = s.imageUrls.firstOrNull(),
+            imageUrls = s.imageUrls,
             provider = s.provider.ifBlank { null },
             scope = s.scope,
             isActive = s.isActive,

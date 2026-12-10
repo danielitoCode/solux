@@ -74,6 +74,8 @@ data class CatalogItemDraft(
     val description: String = "",
     val price: Double? = null,
     val currency: String = "USD",
+    val imageUrl: String? = null,
+    val imageUrls: List<String> = emptyList(),
     val provider: String? = null,
     val scope: CatalogScope = CatalogScope.EQUIPMENT_ONLY,
     val isActive: Boolean = true,

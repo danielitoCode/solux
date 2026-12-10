@@ -33,11 +33,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Supabase
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${prop("SUPABASE_ANON_KEY")}\"")
-
-        // Cloudinary (unsigned upload — catálogo / proyectos)
         buildConfigField("String", "CLOUDINARY_CLOUD_NAME", "\"${prop("CLOUDINARY_CLOUD_NAME")}\"")
         buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", "\"${prop("CLOUDINARY_UPLOAD_PRESET")}\"")
     }
@@ -79,6 +76,9 @@ dependencies {
     implementation(libs.material3.adaptive.navigation3)
 
     implementation(libs.compose.material.icons.extended)
+
+    // Preview de fotos (catálogo / proyectos)
+    implementation("io.coil-kt:coil-compose:2.7.0")
 
     implementation(libs.room3.runtime)
     implementation(libs.datastore.preferences.core)
