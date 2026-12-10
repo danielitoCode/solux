@@ -16,7 +16,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,9 +49,8 @@ fun JobDetailRoute(
         onNotesChange = viewModel::onNotesChange,
         onSaveNotes = viewModel::saveNotes,
         onChangeStatus = viewModel::changeStatus,
-        onCancel = { viewModel.cancel() },
         onRetry = viewModel::load,
-        onClosedRefresh = viewModel::load,
+        onJobMutated = viewModel::load,
         onBack = onBack
     )
 }
@@ -67,9 +65,8 @@ fun JobDetailScreen(
     onNotesChange: (String) -> Unit,
     onSaveNotes: () -> Unit,
     onChangeStatus: (ReservationStatus) -> Unit,
-    onCancel: () -> Unit,
     onRetry: () -> Unit,
-    onClosedRefresh: () -> Unit,
+    onJobMutated: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -92,6 +89,9 @@ fun JobDetailScreen(
         }
 
         else -> {
+            val terminal = job.status == ReservationStatus.COMPLETED ||
+                job.status == ReservationStatus.CANCELLED
+
             Column(
                 modifier = modifier
                     .fillMaxSize()
@@ -127,7 +127,6 @@ fun JobDetailScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // COMPLETED solo vía closeout (RPC); no se ofrece como chip manual
                     listOf(
                         ReservationStatus.PENDING,
                         ReservationStatus.CONFIRMED,
@@ -136,7 +135,7 @@ fun JobDetailScreen(
                         FilterChip(
                             selected = job.status == status,
                             onClick = { onChangeStatus(status) },
-                            enabled = !isSaving && job.status != ReservationStatus.COMPLETED,
+                            enabled = !isSaving && !terminal,
                             label = { Text(status.labelEs()) }
                         )
                     }
@@ -148,6 +147,14 @@ fun JobDetailScreen(
                             label = { Text(ReservationStatus.COMPLETED.labelEs()) }
                         )
                     }
+                    if (job.status == ReservationStatus.CANCELLED) {
+                        FilterChip(
+                            selected = true,
+                            onClick = {},
+                            enabled = false,
+                            label = { Text(ReservationStatus.CANCELLED.labelEs()) }
+                        )
+                    }
                 }
 
                 OutlinedTextField(
@@ -156,38 +163,34 @@ fun JobDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Notas / criterios") },
                     minLines = 3,
-                    enabled = !isSaving && job.status != ReservationStatus.COMPLETED
+                    enabled = !isSaving && !terminal
                 )
 
                 if (errorMessage != null) {
                     Text(errorMessage, color = MaterialTheme.colorScheme.error)
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = onSaveNotes,
-                        enabled = !isSaving && job.status != ReservationStatus.COMPLETED
-                    ) {
-                        Text("Guardar notas")
-                    }
-                    OutlinedButton(
-                        onClick = onCancel,
-                        enabled = !isSaving &&
-                            job.status != ReservationStatus.CANCELLED &&
-                            job.status != ReservationStatus.COMPLETED
-                    ) {
-                        Text("Cancelar trabajo")
-                    }
+                Button(
+                    onClick = onSaveNotes,
+                    enabled = !isSaving && !terminal
+                ) {
+                    Text("Guardar notas")
                 }
 
-                if (job.status != ReservationStatus.COMPLETED) {
+                if (!terminal) {
                     JobMaterialsPanel(reservationId = job.id)
                 }
 
                 JobCloseoutPanel(
                     reservationId = job.id,
                     status = job.status,
-                    onClosed = onClosedRefresh
+                    onClosed = onJobMutated
+                )
+
+                JobCancelPanel(
+                    reservationId = job.id,
+                    status = job.status,
+                    onCancelled = onJobMutated
                 )
 
                 TextButton(onClick = onBack) { Text("Cerrar detalle") }

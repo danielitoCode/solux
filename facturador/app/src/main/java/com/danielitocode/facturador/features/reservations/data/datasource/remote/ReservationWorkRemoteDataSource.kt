@@ -6,6 +6,7 @@ import com.danielitocode.facturador.features.reservations.data.dto.JobCloseoutDt
 import com.danielitocode.facturador.features.reservations.data.dto.JobLaborDto
 import com.danielitocode.facturador.features.reservations.data.dto.ReservationMaterialDto
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
@@ -66,10 +67,7 @@ class ReservationWorkRemoteDataSource(
         clientProvider.assertConfigured()
         return client
             .from("reservation_materials")
-            .select(columns = io.github.jan.supabase.postgrest.query.Columns.list(
-                "product_name", "unit", "quantity", "unit_cost",
-                "adjustment_type", "adjustment_percent", "notes"
-            )) {
+            .select {
                 filter { eq("reservation_id", reservationId) }
             }
             .decodeList()
@@ -79,9 +77,7 @@ class ReservationWorkRemoteDataSource(
         clientProvider.assertConfigured()
         return client
             .from("job_labor")
-            .select(columns = io.github.jan.supabase.postgrest.query.Columns.list(
-                "role_description", "hours", "agreed_amount", "status"
-            )) {
+            .select {
                 filter { eq("reservation_id", reservationId) }
             }
             .decodeList()
@@ -109,5 +105,29 @@ class ReservationWorkRemoteDataSource(
                 "p_notes" to input.notes
             )
         )
+    }
+
+    suspend fun cancelJobFinancial(input: CancelJobFinancialInput): String {
+        clientProvider.assertConfigured()
+        val result = client.rpc(
+            "cancel_reservation_job",
+            mapOf(
+                "p_operation_key" to input.operationKey,
+                "p_reservation_id" to input.reservationId,
+                "p_customer_charge" to input.customerCharge,
+                "p_reason" to input.reason,
+                "p_notes" to input.notes
+            )
+        )
+        // RPC puede devolver uuid / text / null según versión SQL
+        return try {
+            result.decodeAs<String>()
+        } catch (_: Exception) {
+            try {
+                result.decodeAs<java.util.UUID>().toString()
+            } catch (_: Exception) {
+                input.operationKey
+            }
+        }
     }
 }

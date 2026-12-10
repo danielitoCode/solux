@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.reservations.data.datasource.remote
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.data.mapper.toMaterialLine
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
@@ -46,4 +47,7 @@ class ReservationWorkRepositoryImpl(
     override suspend fun closeJob(input: CloseJobInput): Result<Unit> = runCatching {
         remote.closeJob(input)
     }
+
+    override suspend fun cancelJobFinancial(input: CancelJobFinancialInput): Result<String> =
+        runCatching { remote.cancelJobFinancial(input) }
 }

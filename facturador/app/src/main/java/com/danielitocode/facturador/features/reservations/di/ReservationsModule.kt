@@ -8,6 +8,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
 import com.danielitocode.facturador.features.reservations.domain.usecases.AddJobMaterialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobFinancialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetIncomingJobsUseCase
@@ -17,6 +18,7 @@ import com.danielitocode.facturador.features.reservations.domain.usecases.GetRes
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveJobMaterialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateJobCriteriaUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCancelViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
@@ -42,6 +44,7 @@ val reservationsModule = module {
 
     factory { GetJobCloseoutDataUseCase(repository = get()) }
     factory { CloseJobUseCase(repository = get()) }
+    factory { CancelJobFinancialUseCase(repository = get()) }
 
     viewModel { JobsListViewModel(getIncomingJobs = get()) }
     viewModel { (jobId: String) ->
@@ -68,6 +71,14 @@ val reservationsModule = module {
             getCloseoutData = get(),
             closeJob = get(),
             onClosed = onClosed
+        )
+    }
+    viewModel { (reservationId: String, status: ReservationStatus, onCancelled: () -> Unit) ->
+        JobCancelViewModel(
+            reservationId = reservationId,
+            initialStatus = status,
+            cancelFinancial = get(),
+            onCancelled = onCancelled
         )
     }
 }

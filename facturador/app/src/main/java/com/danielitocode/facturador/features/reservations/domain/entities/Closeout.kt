@@ -52,3 +52,12 @@ data class CloseJobInput(
     val notes: String,
     val operationKey: String
 )
+
+/** Cancelación financiera atómica (RPC cancel_reservation_job). */
+data class CancelJobFinancialInput(
+    val reservationId: String,
+    val customerCharge: Double,
+    val reason: String,
+    val notes: String,
+    val operationKey: String
+)
