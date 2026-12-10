@@ -1,0 +1,9 @@
+## Copy to local.properties (gitignored) and fill values.
+## Used by Gradle → BuildConfig for Supabase client.
+
+## Android SDK (Android Studio usually writes this)
+# sdk.dir=/path/to/Android/sdk
+
+## Supabase (project settings → API)
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=your_anon_public_key
