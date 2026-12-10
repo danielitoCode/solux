@@ -1,0 +1,117 @@
+package com.danielitocode.facturador.features.reservations.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateJobCriteriaUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
+import com.danielitocode.facturador.features.reservations.ui.model.JobDetailUiState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class JobDetailViewModel(
+    private val jobId: String,
+    private val getById: GetReservationByIdUseCase,
+    private val updateStatus: UpdateReservationStatusUseCase,
+    private val updateCriteria: UpdateJobCriteriaUseCase,
+    private val cancelJob: CancelJobUseCase
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(JobDetailUiState())
+    val uiState: StateFlow<JobDetailUiState> = _uiState.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            getById(jobId)
+                .onSuccess { job ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            job = job,
+                            notesDraft = job.notes.orEmpty(),
+                            errorMessage = null
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = error.message ?: "No se pudo cargar el trabajo"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onNotesChange(value: String) {
+        _uiState.update { it.copy(notesDraft = value) }
+    }
+
+    fun saveNotes() {
+        val notes = _uiState.value.notesDraft
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            updateCriteria(id = jobId, notes = notes)
+                .onSuccess { job ->
+                    _uiState.update {
+                        it.copy(isSaving = false, job = job, notesDraft = job.notes.orEmpty())
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = error.message ?: "No se pudieron guardar las notas"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun changeStatus(status: ReservationStatus) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            updateStatus(jobId, status)
+                .onSuccess { job ->
+                    _uiState.update { it.copy(isSaving = false, job = job) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = error.message ?: "No se pudo cambiar el estado"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun cancel(reason: String? = null) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            cancelJob(jobId, reason)
+                .onSuccess { job ->
+                    _uiState.update { it.copy(isSaving = false, job = job) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = error.message ?: "No se pudo cancelar"
+                        )
+                    }
+                }
+        }
+    }
+}

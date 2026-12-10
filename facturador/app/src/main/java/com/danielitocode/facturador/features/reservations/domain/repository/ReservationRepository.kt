@@ -12,8 +12,9 @@ interface ReservationRepository {
     suspend fun updateCriteria(
         id: String,
         notes: String? = null,
-        scheduledAt: String? = null,
-        serviceType: String? = null,
+        preferredDate: String? = null,
+        preferredTimeSlot: String? = null,
+        serviceCategory: String? = null,
         assignedTo: String? = null
     ): Result<Reservation>
     suspend fun setMaterials(id: String, materials: List<ReservationMaterial>): Result<Reservation>

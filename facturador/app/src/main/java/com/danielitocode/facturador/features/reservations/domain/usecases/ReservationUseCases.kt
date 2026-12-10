@@ -30,10 +30,18 @@ class UpdateJobCriteriaUseCase(
     suspend operator fun invoke(
         id: String,
         notes: String? = null,
-        scheduledAt: String? = null,
-        serviceType: String? = null,
+        preferredDate: String? = null,
+        preferredTimeSlot: String? = null,
+        serviceCategory: String? = null,
         assignedTo: String? = null
-    ): Result<Reservation> = repository.updateCriteria(id, notes, scheduledAt, serviceType, assignedTo)
+    ): Result<Reservation> = repository.updateCriteria(
+        id = id,
+        notes = notes,
+        preferredDate = preferredDate,
+        preferredTimeSlot = preferredTimeSlot,
+        serviceCategory = serviceCategory,
+        assignedTo = assignedTo
+    )
 }
 
 class SetJobMaterialsUseCase(

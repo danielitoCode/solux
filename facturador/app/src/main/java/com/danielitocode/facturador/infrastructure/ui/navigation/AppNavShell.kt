@@ -11,30 +11,24 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
+import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
 
-/**
- * Shell post-login:
- * - Chrome adaptive (bar vs rail) según ancho de ventana
- * - Nav3 [NavDisplay] + [ListDetailSceneStrategy] para Trabajos (list/detail)
- * - Resto de tabs como single-pane placeholders listos para features
- */
 @Composable
 fun AppNavShell(
     userDisplayName: String,
@@ -45,7 +39,6 @@ fun AppNavShell(
         mutableStateOf<AppDestination.TopLevel>(AppDestination.TopLevel.Jobs)
     }
 
-    // Back stack por tab (simple; Jobs soporta list + detail)
     val jobsBackStack = remember {
         mutableStateListOf<AppDestination>(AppDestination.TopLevel.Jobs)
     }
@@ -125,22 +118,13 @@ private fun JobsNavHost(
                     }
                 )
             ) {
-                JobsListPane(
+                JobsListRoute(
                     onOpenJob = { id ->
-                        // Evita duplicar el mismo detail encima
-                        val existing = backStack.indexOfFirst {
-                            it is AppDestination.JobDetail && it.id == id
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.JobDetail) {
+                            backStack.removeAt(backStack.lastIndex)
                         }
-                        if (existing >= 0) {
-                            // ya está; no apilar de más
-                        } else {
-                            // un solo detail activo: reemplaza detail previo
-                            val last = backStack.lastOrNull()
-                            if (last is AppDestination.JobDetail) {
-                                backStack.removeAt(backStack.lastIndex)
-                            }
-                            backStack.add(AppDestination.JobDetail(id))
-                        }
+                        backStack.add(AppDestination.JobDetail(id))
                     }
                 )
             }
@@ -148,7 +132,7 @@ private fun JobsNavHost(
             entry<AppDestination.JobDetail>(
                 metadata = ListDetailSceneStrategy.detailPane()
             ) { key ->
-                JobDetailPane(
+                JobDetailRoute(
                     jobId = key.id,
                     onBack = {
                         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
@@ -157,62 +141,6 @@ private fun JobsNavHost(
             }
         }
     )
-}
-
-@Composable
-private fun JobsListPane(
-    onOpenJob: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Trabajos entrantes", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Lista operativa (placeholder). Toca un ítem para abrir detail adaptive.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        listOf("SLX-DEMO0001", "SLX-DEMO0002", "SLX-DEMO0003").forEach { code ->
-            TextButton(onClick = { onOpenJob(code) }) {
-                Text(code)
-            }
-        }
-    }
-}
-
-@Composable
-private fun JobDetailPane(
-    jobId: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Detalle de trabajo", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            jobId,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            "Aquí irá materials, criterios y closeout (feature reservations).",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = onBack) {
-            Text("Cerrar detalle")
-        }
-    }
 }
 
 @Composable

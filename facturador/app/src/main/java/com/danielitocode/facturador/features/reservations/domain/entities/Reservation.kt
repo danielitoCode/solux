@@ -1,22 +1,29 @@
 package com.danielitocode.facturador.features.reservations.domain.entities
 
 /**
- * Operational job / reservation.
- * Mirrors Solux web philosophy: status flow + materials + financial closeout.
+ * Trabajo / reserva operativa.
+ * Campos alineados con tabla `reservations` (Solux web).
  */
 enum class ReservationStatus {
     PENDING,
     CONFIRMED,
     IN_PROGRESS,
-    WAITING_MATERIALS,
-    READY_FOR_CLOSEOUT,
     COMPLETED,
-    CANCELLED
+    CANCELLED;
+
+    fun toDb(): String = name.lowercase()
+
+    companion object {
+        fun fromDb(raw: String): ReservationStatus =
+            entries.find { it.name.equals(raw, ignoreCase = true) }
+                ?: entries.find { it.toDb() == raw.lowercase() }
+                ?: PENDING
+    }
 }
 
 data class ReservationMaterial(
     val id: String,
-    val catalogItemId: String?,
+    val catalogItemId: String? = null,
     val name: String,
     val quantity: Double,
     val unit: String,
@@ -25,19 +32,20 @@ data class ReservationMaterial(
 
 data class Reservation(
     val id: String,
-    val trackingCode: String,          // SLX-XXXXXXXX
-    val clientName: String,
-    val clientPhone: String?,
-    val clientEmail: String?,
-    val address: String?,
+    val trackingCode: String,
+    val customerName: String,
+    val customerEmail: String,
+    val customerPhone: String,
+    val serviceCategory: String,
+    val preferredDate: String,
+    val preferredTimeSlot: String,
+    val address: String,
+    val notes: String? = null,
     val status: ReservationStatus,
-    val serviceType: String?,
-    val notes: String?,
-    val scheduledAt: String?,
-    val materials: List<ReservationMaterial> = emptyList(),
-    val leadSource: String? = null,
-    val leadIntent: String? = null,
     val assignedTo: String? = null,
+    val source: String = "direct",
+    val intent: String = "install",
+    val materials: List<ReservationMaterial> = emptyList(),
     val createdAt: String,
     val updatedAt: String
 )
