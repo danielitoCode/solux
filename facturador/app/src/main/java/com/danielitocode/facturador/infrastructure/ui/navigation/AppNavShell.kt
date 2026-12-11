@@ -30,6 +30,8 @@ import com.danielitocode.facturador.features.catalog.ui.screen.CatalogEditorRout
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogListRoute
 import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
 import com.danielitocode.facturador.features.finance.ui.screen.FinanceListRoute
+import com.danielitocode.facturador.features.projects.ui.screen.ProjectEditorRoute
+import com.danielitocode.facturador.features.projects.ui.screen.ProjectsListRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
 
@@ -49,6 +51,9 @@ fun AppNavShell(
     val financeBackStack = remember {
         mutableStateListOf<AppDestination>(AppDestination.TopLevel.Finance)
     }
+    val projectsBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Projects)
+    }
     val catalogBackStack = remember {
         mutableStateListOf<AppDestination>(AppDestination.TopLevel.Catalog)
     }
@@ -62,6 +67,9 @@ fun AppNavShell(
             }
             if (dest == AppDestination.TopLevel.Finance && financeBackStack.isEmpty()) {
                 financeBackStack.add(AppDestination.TopLevel.Finance)
+            }
+            if (dest == AppDestination.TopLevel.Projects && projectsBackStack.isEmpty()) {
+                projectsBackStack.add(AppDestination.TopLevel.Projects)
             }
             if (dest == AppDestination.TopLevel.Catalog && catalogBackStack.isEmpty()) {
                 catalogBackStack.add(AppDestination.TopLevel.Catalog)
@@ -79,7 +87,7 @@ fun AppNavShell(
             }
 
             AppDestination.TopLevel.Projects -> {
-                SectionPlaceholder("Proyectos", "Alta de proyectos terminados")
+                ProjectsNavHost(backStack = projectsBackStack, modifier = Modifier.fillMaxSize())
             }
 
             AppDestination.TopLevel.Catalog -> {
@@ -172,6 +180,57 @@ private fun FinanceNavHost(
 }
 
 @Composable
+private fun ProjectsNavHost(
+    backStack: SnapshotStateList<AppDestination>,
+    modifier: Modifier = Modifier
+) {
+    val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+        sceneStrategy = listDetailStrategy,
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Projects>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        DetailPlaceholderPane("Selecciona un proyecto o crea uno nuevo")
+                    }
+                )
+            ) {
+                ProjectsListRoute(
+                    onOpenProject = { id ->
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.ProjectEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.ProjectEditor(id))
+                    },
+                    onCreate = {
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.ProjectEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.ProjectEditor(null))
+                    }
+                )
+            }
+            entry<AppDestination.ProjectEditor>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                ProjectEditorRoute(
+                    projectId = key.id,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    onSaved = {
+                        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                    }
+                )
+            }
+        }
+    )
+}
+
+@Composable
 private fun CatalogNavHost(
     backStack: SnapshotStateList<AppDestination>,
     modifier: Modifier = Modifier
@@ -214,7 +273,6 @@ private fun CatalogNavHost(
                     itemId = key.id,
                     onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
                     onSaved = {
-                        // vuelve a lista para refrescar (simple)
                         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                     }
                 )
@@ -227,17 +285,6 @@ private fun CatalogNavHost(
 private fun DetailPlaceholderPane(message: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun SectionPlaceholder(title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 

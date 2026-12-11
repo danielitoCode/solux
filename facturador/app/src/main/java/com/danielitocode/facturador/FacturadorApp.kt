@@ -5,6 +5,7 @@ import com.danielitocode.facturador.di.appModule
 import com.danielitocode.facturador.features.auth.di.authModule
 import com.danielitocode.facturador.features.catalog.di.catalogModule
 import com.danielitocode.facturador.features.finance.di.financeModule
+import com.danielitocode.facturador.features.projects.di.projectsModule
 import com.danielitocode.facturador.features.reservations.di.reservationsModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -22,7 +23,8 @@ class FacturadorApp : Application() {
                 authModule,
                 reservationsModule,
                 financeModule,
-                catalogModule
+                catalogModule,
+                projectsModule
             )
         }
     }
