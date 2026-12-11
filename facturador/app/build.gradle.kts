@@ -18,6 +18,18 @@ val localProperties = Properties().apply {
 fun prop(key: String, default: String = ""): String =
     (localProperties.getProperty(key) ?: default).replace("\"", "\\\"")
 
+// Evita que una transitiva suba/baje kotlin-stdlib fuera del KGP del proyecto
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" &&
+            requested.name.startsWith("kotlin-stdlib")
+        ) {
+            useVersion(libs.versions.kotlin.get())
+            because("Alinear stdlib con Kotlin Gradle Plugin ${libs.versions.kotlin.get()}")
+        }
+    }
+}
+
 android {
     namespace = "com.danielitocode.facturador"
     compileSdk {
@@ -77,7 +89,6 @@ dependencies {
 
     implementation(libs.compose.material.icons.extended)
 
-    // Coil 3 — solo catalog (sin coil 2 hardcoded)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 

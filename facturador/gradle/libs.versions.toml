@@ -6,7 +6,8 @@ junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 lifecycleRuntimeKtx = "2.6.1"
 activityCompose = "1.13.0"
-kotlin = "2.2.10"
+# Must match (or exceed) kotlin-stdlib pulled by Coil/Compose/Nav3 → 2.4.21
+kotlin = "2.4.21"
 composeBom = "2026.06.00"
 
 navigation3 = "1.2.0"
@@ -16,7 +17,8 @@ room3 = "3.0.3"
 datastore = "1.3.0"
 kotlinx-serialization = "1.11.0"
 material-icons-extended = "1.7.3"
-ksp = "2.3.12"
+# KSP2 standalone versioning; 2.3.15 supports KGP 2.3.20–2.4.x
+ksp = "2.3.15"
 ktor = "3.1.3"
 coroutines = "1.10.2"
 
@@ -86,7 +88,6 @@ coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version
 
 # Lottie
 lottie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
-# alias legacy typo (si algo aún referencia libs.lootie.animation)
 lootie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
 
 [plugins]
