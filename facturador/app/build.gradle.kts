@@ -77,8 +77,9 @@ dependencies {
 
     implementation(libs.compose.material.icons.extended)
 
-    // Preview de fotos (catálogo / proyectos)
-    implementation("io.coil-kt:coil-compose:2.7.0")
+    // Coil 3 — solo catalog (sin coil 2 hardcoded)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     implementation(libs.room3.runtime)
     implementation(libs.datastore.preferences.core)
@@ -92,8 +93,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
-    implementation(libs.lootie.animation)
-    implementation(libs.coil.compose)
+    implementation(libs.lottie.animation)
 
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)

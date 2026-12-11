@@ -32,8 +32,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogCategory
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogItemType
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogScope

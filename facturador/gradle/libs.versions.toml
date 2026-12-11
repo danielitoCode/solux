@@ -80,10 +80,13 @@ supabase-postgrest = { module = "io.github.jan-tennert.supabase:postgrest-kt" }
 supabase-realtime = { module = "io.github.jan-tennert.supabase:realtime-kt" }
 ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
 
-# Coil
+# Coil 3 (Compose + network for Cloudinary/https)
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coilCompose" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coilCompose" }
 
 # Lottie
+lottie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
+# alias legacy typo (si algo aún referencia libs.lootie.animation)
 lootie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
 
 [plugins]
