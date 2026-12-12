@@ -1,5 +1,7 @@
 package com.danielitocode.facturador.ui.theme
 
+import androidx.compose.animation.core.CubicBezierEasing
+
 // Tus duraciones: 80/140/200/280/320 ms, sin rebote teatral
 object FacturadorMotion {
     const val Instant = 80
