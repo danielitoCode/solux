@@ -1,8 +1,5 @@
 package com.danielitocode.facturador.di
 
-import com.danielitocode.facturador.features.finance.data.datasource.remote.FinanceRemoteDataSource
-import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
-import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryConfig
 import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUploader
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
@@ -29,6 +26,7 @@ val appModule = module {
     single { FacturadorDatabase.create(androidContext()) }
     single { get<FacturadorDatabase>().pendingMutationDao() }
 
+    // Datasources vienen de reservationsModule / financeModule (no duplicar)
     single {
         MutationExecutor(
             reservationRemote = get(),
@@ -54,9 +52,4 @@ val appModule = module {
             appScope = scope
         ).also { it.start() }
     }
-
-    // Datasources usados por MutationExecutor (además de los módulos feature)
-    single { ReservationRemoteDataSource(clientProvider = get()) }
-    single { ReservationWorkRemoteDataSource(clientProvider = get()) }
-    single { FinanceRemoteDataSource(clientProvider = get()) }
 }
