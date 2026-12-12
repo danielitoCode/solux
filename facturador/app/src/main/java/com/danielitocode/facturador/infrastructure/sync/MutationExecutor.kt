@@ -10,7 +10,6 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Cancel
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
@@ -36,11 +35,9 @@ class MutationExecutor(
                         productId = root.string("productId"),
                         quantity = root.double("quantity"),
                         unitCost = root.double("unitCost"),
-                        adjustmentType = AdjustmentType.entries.find {
-                            it.name == root.stringOrNull("adjustmentType")
-                        } ?: AdjustmentType.NONE,
+                        adjustmentType = AdjustmentType.fromDb(root.stringOrNull("adjustmentType")),
                         adjustmentPercent = root.doubleOrNull("adjustmentPercent") ?: 0.0,
-                        notes = root.stringOrNull("notes")
+                        notes = root.stringOrNull("notes").orEmpty()
                     )
                 )
             }
@@ -52,7 +49,7 @@ class MutationExecutor(
                         reservationId = root.string("reservationId"),
                         laborCharge = root.double("laborCharge"),
                         otherCharge = root.doubleOrNull("otherCharge") ?: 0.0,
-                        notes = root.stringOrNull("notes")
+                        notes = root.stringOrNull("notes").orEmpty()
                     )
                 )
             }
@@ -64,7 +61,7 @@ class MutationExecutor(
                         reservationId = root.string("reservationId"),
                         customerCharge = root.double("customerCharge"),
                         reason = root.string("reason"),
-                        notes = root.stringOrNull("notes")
+                        notes = root.stringOrNull("notes").orEmpty()
                     )
                 )
             }
@@ -75,16 +72,15 @@ class MutationExecutor(
                         operationKey = root.string("operationKey"),
                         chargeOperationId = root.string("chargeOperationId"),
                         amount = root.double("amount"),
-                        description = root.stringOrNull("description").orEmpty(),
-                        documentReference = root.stringOrNull("documentReference").orEmpty()
+                        description = root.stringOrNull("description") ?: "Cobro de cliente",
+                        documentReference = root.stringOrNull("documentReference")
                     )
                 )
             }
 
             MutationTypes.UPDATE_RESERVATION_STATUS -> {
-                val status = ReservationStatus.entries.find {
-                    it.name == root.string("status") || it.toDb() == root.string("status")
-                } ?: error("Estado inválido")
+                val statusRaw = root.string("status")
+                val status = ReservationStatus.fromDb(statusRaw)
                 reservationRemote.updateStatus(
                     id = root.string("reservationId"),
                     status = status
