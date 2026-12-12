@@ -1,0 +1,16 @@
+package com.danielitocode.facturador.infrastructure.sync
+
+/** Tipos de mutación encolables (payload JSON). */
+object MutationTypes {
+    const val ADD_RESERVATION_MATERIAL = "add_reservation_material"
+    const val CLOSE_RESERVATION_JOB = "close_reservation_job"
+    const val CANCEL_RESERVATION_JOB = "cancel_reservation_job"
+    const val RECORD_CUSTOMER_PAYMENT = "record_customer_payment"
+    const val UPDATE_RESERVATION_STATUS = "update_reservation_status"
+}
+
+enum class MutationStatus {
+    PENDING,
+    RUNNING,
+    FAILED
+}

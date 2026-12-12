@@ -1,0 +1,51 @@
+package com.danielitocode.facturador.infrastructure.sync
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PendingMutationDao {
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(entity: PendingMutationEntity): Long
+
+    @Query(
+        """
+        SELECT * FROM pending_mutations
+        WHERE status IN ('PENDING', 'FAILED')
+        ORDER BY createdAtMs ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun listReady(limit: Int = 50): List<PendingMutationEntity>
+
+    @Query("SELECT COUNT(*) FROM pending_mutations WHERE status IN ('PENDING', 'FAILED')")
+    fun observePendingCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM pending_mutations WHERE status IN ('PENDING', 'FAILED')")
+    suspend fun pendingCount(): Int
+
+    @Query(
+        """
+        UPDATE pending_mutations
+        SET status = :status, attempts = :attempts, lastError = :lastError, updatedAtMs = :updatedAtMs
+        WHERE id = :id
+        """
+    )
+    suspend fun updateProgress(
+        id: Long,
+        status: String,
+        attempts: Int,
+        lastError: String?,
+        updatedAtMs: Long = System.currentTimeMillis()
+    )
+
+    @Query("DELETE FROM pending_mutations WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM pending_mutations WHERE idempotencyKey = :key LIMIT 1")
+    suspend fun findByKey(key: String): PendingMutationEntity?
+}

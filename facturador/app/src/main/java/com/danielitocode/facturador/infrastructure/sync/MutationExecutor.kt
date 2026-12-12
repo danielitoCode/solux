@@ -1,0 +1,111 @@
+package com.danielitocode.facturador.infrastructure.sync
+
+import com.danielitocode.facturador.features.finance.data.datasource.remote.FinanceRemoteDataSource
+import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
+import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
+import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Ejecuta mutaciones pendientes contra Supabase usando los remote datasources existentes.
+ */
+class MutationExecutor(
+    private val reservationRemote: ReservationRemoteDataSource,
+    private val workRemote: ReservationWorkRemoteDataSource,
+    private val financeRemote: FinanceRemoteDataSource,
+    private val json: Json = Json { ignoreUnknownKeys = true }
+) {
+
+    suspend fun execute(type: String, payloadJson: String): Result<Unit> = runCatching {
+        val root = json.parseToJsonElement(payloadJson).jsonObject
+        when (type) {
+            MutationTypes.ADD_RESERVATION_MATERIAL -> {
+                workRemote.addMaterial(
+                    AddMaterialInput(
+                        reservationId = root.string("reservationId"),
+                        productId = root.string("productId"),
+                        quantity = root.double("quantity"),
+                        unitCost = root.double("unitCost"),
+                        adjustmentType = AdjustmentType.entries.find {
+                            it.name == root.stringOrNull("adjustmentType")
+                        } ?: AdjustmentType.NONE,
+                        adjustmentPercent = root.doubleOrNull("adjustmentPercent") ?: 0.0,
+                        notes = root.stringOrNull("notes")
+                    )
+                )
+            }
+
+            MutationTypes.CLOSE_RESERVATION_JOB -> {
+                workRemote.closeJob(
+                    CloseJobInput(
+                        operationKey = root.string("operationKey"),
+                        reservationId = root.string("reservationId"),
+                        laborCharge = root.double("laborCharge"),
+                        otherCharge = root.doubleOrNull("otherCharge") ?: 0.0,
+                        notes = root.stringOrNull("notes")
+                    )
+                )
+            }
+
+            MutationTypes.CANCEL_RESERVATION_JOB -> {
+                workRemote.cancelJobFinancial(
+                    CancelJobFinancialInput(
+                        operationKey = root.string("operationKey"),
+                        reservationId = root.string("reservationId"),
+                        customerCharge = root.double("customerCharge"),
+                        reason = root.string("reason"),
+                        notes = root.stringOrNull("notes")
+                    )
+                )
+            }
+
+            MutationTypes.RECORD_CUSTOMER_PAYMENT -> {
+                financeRemote.recordCustomerPayment(
+                    RecordPaymentInput(
+                        operationKey = root.string("operationKey"),
+                        chargeOperationId = root.string("chargeOperationId"),
+                        amount = root.double("amount"),
+                        description = root.stringOrNull("description").orEmpty(),
+                        documentReference = root.stringOrNull("documentReference").orEmpty()
+                    )
+                )
+            }
+
+            MutationTypes.UPDATE_RESERVATION_STATUS -> {
+                val status = ReservationStatus.entries.find {
+                    it.name == root.string("status") || it.toDb() == root.string("status")
+                } ?: error("Estado inválido")
+                reservationRemote.updateStatus(
+                    id = root.string("reservationId"),
+                    status = status
+                )
+            }
+
+            else -> error("Tipo de mutación desconocido: $type")
+        }
+    }
+
+    private fun kotlinx.serialization.json.JsonObject.string(key: String): String =
+        this[key]?.jsonPrimitive?.contentOrNull
+            ?: error("Falta campo $key en payload")
+
+    private fun kotlinx.serialization.json.JsonObject.stringOrNull(key: String): String? =
+        this[key]?.jsonPrimitive?.contentOrNull
+
+    private fun kotlinx.serialization.json.JsonObject.double(key: String): Double =
+        this[key]?.jsonPrimitive?.doubleOrNull
+            ?: error("Falta número $key en payload")
+
+    private fun kotlinx.serialization.json.JsonObject.doubleOrNull(key: String): Double? =
+        this[key]?.jsonPrimitive?.doubleOrNull
+}

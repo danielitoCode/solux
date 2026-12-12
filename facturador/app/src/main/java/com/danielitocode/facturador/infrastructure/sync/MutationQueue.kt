@@ -1,0 +1,102 @@
+package com.danielitocode.facturador.infrastructure.sync
+
+import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * Cola offline-first:
+ * - Con red: intenta ejecutar ya; si falla de red, encola.
+ * - Sin red: encola y programa WorkManager.
+ * El usuario no sincroniza a mano.
+ */
+class MutationQueue(
+    private val dao: PendingMutationDao,
+    private val executor: MutationExecutor,
+    private val networkMonitor: NetworkMonitor,
+    private val syncScheduler: SyncScheduler
+) {
+
+    fun observePendingCount(): Flow<Int> = dao.observePendingCount()
+
+    /**
+     * @return [QueueResult.Executed] si se aplicó en remoto,
+     * [QueueResult.Queued] si quedó pendiente para sync automático.
+     */
+    suspend fun enqueueOrExecute(
+        type: String,
+        payload: JsonObject,
+        idempotencyKey: String
+    ): Result<QueueResult> = runCatching {
+        val existing = dao.findByKey(idempotencyKey)
+        if (existing != null && existing.status != MutationStatus.FAILED.name) {
+            return@runCatching QueueResult.Queued(existing.id)
+        }
+
+        val payloadJson = payload.toString()
+
+        if (networkMonitor.isOnline()) {
+            val executed = executor.execute(type, payloadJson)
+            if (executed.isSuccess) {
+                return@runCatching QueueResult.Executed
+            }
+            // Fallo en línea → encolar para reintento
+            val id = insertPending(type, payloadJson, idempotencyKey, executed.exceptionOrNull()?.message)
+            syncScheduler.enqueueNow()
+            QueueResult.Queued(id)
+        } else {
+            val id = insertPending(type, payloadJson, idempotencyKey, lastError = "offline")
+            syncScheduler.enqueueNow()
+            QueueResult.Queued(id)
+        }
+    }
+
+    suspend fun processPending(max: Int = 25): Int {
+        if (!networkMonitor.isOnline()) return 0
+        val batch = dao.listReady(max)
+        var done = 0
+        for (item in batch) {
+            dao.updateProgress(
+                id = item.id,
+                status = MutationStatus.RUNNING.name,
+                attempts = item.attempts + 1,
+                lastError = null
+            )
+            val result = executor.execute(item.type, item.payloadJson)
+            if (result.isSuccess) {
+                dao.delete(item.id)
+                done++
+            } else {
+                dao.updateProgress(
+                    id = item.id,
+                    status = MutationStatus.FAILED.name,
+                    attempts = item.attempts + 1,
+                    lastError = result.exceptionOrNull()?.message?.take(500)
+                )
+            }
+        }
+        return done
+    }
+
+    private suspend fun insertPending(
+        type: String,
+        payloadJson: String,
+        idempotencyKey: String,
+        lastError: String?
+    ): Long {
+        return dao.insert(
+            PendingMutationEntity(
+                type = type,
+                payloadJson = payloadJson,
+                idempotencyKey = idempotencyKey,
+                status = MutationStatus.PENDING.name,
+                lastError = lastError
+            )
+        )
+    }
+}
+
+sealed class QueueResult {
+    data object Executed : QueueResult()
+    data class Queued(val localId: Long) : QueueResult()
+}
