@@ -82,7 +82,7 @@ fun AppNavShell(
         },
         modifier = modifier
     ) {
-        Column(Modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
             PendingSyncBanner()
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTopLevel) {
