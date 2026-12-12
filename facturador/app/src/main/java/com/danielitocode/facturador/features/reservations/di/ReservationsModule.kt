@@ -23,17 +23,30 @@ import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseo
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
+import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val reservationsModule = module {
     single { ReservationRemoteDataSource(clientProvider = get()) }
     single { ReservationWorkRemoteDataSource(clientProvider = get()) }
-    single<ReservationRepository> { ReservationRepositoryImpl(remote = get()) }
+
+    single { get<FacturadorDatabase>().reservationCacheDao() }
+    single { get<FacturadorDatabase>().materialsCacheDao() }
+
+    single<ReservationRepository> {
+        ReservationRepositoryImpl(
+            remote = get(),
+            cache = get(),
+            networkMonitor = get()
+        )
+    }
     single<ReservationWorkRepository> {
         ReservationWorkRepositoryImpl(
             remote = get(),
-            mutationQueue = get()
+            mutationQueue = get(),
+            materialsCache = get(),
+            networkMonitor = get()
         )
     }
 

@@ -4,14 +4,26 @@ import android.content.Context
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import com.danielitocode.facturador.infrastructure.cache.CachedConsumableProductEntity
+import com.danielitocode.facturador.infrastructure.cache.CachedReservationEntity
+import com.danielitocode.facturador.infrastructure.cache.CachedReservationMaterialEntity
+import com.danielitocode.facturador.infrastructure.cache.MaterialsCacheDao
+import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
 
 @Database(
-    entities = [PendingMutationEntity::class],
-    version = 1,
+    entities = [
+        PendingMutationEntity::class,
+        CachedReservationEntity::class,
+        CachedConsumableProductEntity::class,
+        CachedReservationMaterialEntity::class
+    ],
+    version = 2,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
     abstract fun pendingMutationDao(): PendingMutationDao
+    abstract fun reservationCacheDao(): ReservationCacheDao
+    abstract fun materialsCacheDao(): MaterialsCacheDao
 
     companion object {
         private const val DB_NAME = "facturador.db"

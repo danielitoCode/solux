@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.reservations.data.repository
 
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEntity
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.data.mapper.toMaterialLine
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
@@ -10,6 +11,8 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Closeo
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
+import com.danielitocode.facturador.infrastructure.cache.MaterialsCacheDao
+import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
 import com.danielitocode.facturador.infrastructure.sync.QueueResult
@@ -19,17 +22,44 @@ import java.util.UUID
 
 class ReservationWorkRepositoryImpl(
     private val remote: ReservationWorkRemoteDataSource,
-    private val mutationQueue: MutationQueue
+    private val mutationQueue: MutationQueue,
+    private val materialsCache: MaterialsCacheDao,
+    private val networkMonitor: NetworkMonitor
 ) : ReservationWorkRepository {
 
     override suspend fun getMaterialsProducts(): Result<List<ConsumableProduct>> = runCatching {
-        remote.getMaterialsProducts().map { it.toDomain() }
+        if (networkMonitor.isOnline()) {
+            try {
+                val list = remote.getMaterialsProducts().map { it.toDomain() }
+                materialsCache.replaceProducts(list.map { it.toCacheEntity() })
+                list
+            } catch (_: Exception) {
+                materialsCache.listActiveProducts().map { it.toDomain() }
+                    .ifEmpty { throw IllegalStateException("Sin catálogo de consumibles en caché") }
+            }
+        } else {
+            materialsCache.listActiveProducts().map { it.toDomain() }
+                .ifEmpty { error("Sin conexión y sin catálogo en caché") }
+        }
     }
 
     override suspend fun getReservationMaterials(
         reservationId: String
     ): Result<List<ReservationMaterialLine>> = runCatching {
-        remote.getReservationMaterials(reservationId).map { it.toDomain() }
+        if (networkMonitor.isOnline()) {
+            try {
+                val list = remote.getReservationMaterials(reservationId).map { it.toDomain() }
+                materialsCache.replaceMaterials(
+                    reservationId,
+                    list.map { it.toCacheEntity(reservationId) }
+                )
+                list
+            } catch (_: Exception) {
+                materialsCache.listMaterials(reservationId).map { it.toDomain() }
+            }
+        } else {
+            materialsCache.listMaterials(reservationId).map { it.toDomain() }
+        }
     }
 
     override suspend fun addMaterial(input: AddMaterialInput): Result<Unit> {
@@ -43,26 +73,77 @@ class ReservationWorkRepositoryImpl(
             put("adjustmentPercent", input.adjustmentPercent)
             put("notes", input.notes)
         }
-        return mutationQueue.enqueueOrExecute(
+        val queueResult = mutationQueue.enqueueOrExecute(
             type = MutationTypes.ADD_RESERVATION_MATERIAL,
             payload = payload,
             idempotencyKey = key
-        ).map { }
+        )
+
+        return queueResult.map { result ->
+            when (result) {
+                is QueueResult.Executed -> {
+                    // Refrescar caché desde remoto si hay red
+                    if (networkMonitor.isOnline()) {
+                        runCatching {
+                            val list = remote.getReservationMaterials(input.reservationId)
+                                .map { it.toDomain() }
+                            materialsCache.replaceMaterials(
+                                input.reservationId,
+                                list.map { it.toCacheEntity(input.reservationId) }
+                            )
+                        }
+                    }
+                }
+                is QueueResult.Queued -> {
+                    // Línea optimista en caché para lectura offline inmediata
+                    val product = materialsCache.listActiveProducts()
+                        .find { it.id == input.productId }
+                    val optimistic = ReservationMaterialLine(
+                        id = "local_${UUID.randomUUID()}",
+                        productId = input.productId,
+                        productName = product?.name ?: "Material pendiente",
+                        unit = product?.unit ?: "u",
+                        quantity = input.quantity,
+                        unitCost = input.unitCost,
+                        adjustmentType = input.adjustmentType,
+                        adjustmentPercent = input.adjustmentPercent,
+                        notes = input.notes
+                    )
+                    materialsCache.upsertMaterial(
+                        optimistic.toCacheEntity(
+                            reservationId = input.reservationId,
+                            pendingSync = true
+                        )
+                    )
+                }
+            }
+        }
     }
 
     override suspend fun removeMaterial(id: String): Result<Unit> = runCatching {
         remote.removeMaterial(id)
+        materialsCache.deleteMaterial(id)
     }
 
     override suspend fun getCloseoutData(reservationId: String): Result<CloseoutPreview> = runCatching {
-        val materials = remote.getCloseoutMaterials(reservationId).map { it.toMaterialLine() }
-        val labor = remote.getJobLabor(reservationId).map { it.toDomain() }
-        val closeout = remote.getJobCloseout(reservationId)?.toDomain()
-        CloseoutPreview(
-            materials = materials,
-            labor = labor,
-            closeout = closeout
-        )
+        if (networkMonitor.isOnline()) {
+            try {
+                val materials = remote.getCloseoutMaterials(reservationId).map { it.toMaterialLine() }
+                materialsCache.replaceMaterials(
+                    reservationId,
+                    materials.map { it.toCacheEntity(reservationId) }
+                )
+                val labor = remote.getJobLabor(reservationId).map { it.toDomain() }
+                val closeout = remote.getJobCloseout(reservationId)?.toDomain()
+                CloseoutPreview(materials = materials, labor = labor, closeout = closeout)
+            } catch (_: Exception) {
+                val materials = materialsCache.listMaterials(reservationId).map { it.toDomain() }
+                CloseoutPreview(materials = materials, labor = emptyList(), closeout = null)
+            }
+        } else {
+            val materials = materialsCache.listMaterials(reservationId).map { it.toDomain() }
+            CloseoutPreview(materials = materials, labor = emptyList(), closeout = null)
+        }
     }
 
     override suspend fun closeJob(input: CloseJobInput): Result<Unit> {
@@ -92,11 +173,6 @@ class ReservationWorkRepositoryImpl(
             type = MutationTypes.CANCEL_RESERVATION_JOB,
             payload = payload,
             idempotencyKey = input.operationKey
-        ).map { result ->
-            when (result) {
-                is QueueResult.Executed -> input.operationKey
-                is QueueResult.Queued -> input.operationKey
-            }
-        }
+        ).map { input.operationKey }
     }
 }
