@@ -4,8 +4,10 @@ import com.danielitocode.facturador.features.reservations.data.dto.ReservationDt
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class ReservationRemoteDataSource(
     private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
@@ -35,9 +37,9 @@ class ReservationRemoteDataSource(
     suspend fun getByTrackingCode(code: String): ReservationDto? {
         clientProvider.assertConfigured()
         return try {
-            val data = client.rpc(
-                "get_reservation_by_tracking",
-                mapOf("p_code" to code)
+            val data = client.postgrest.rpc(
+                function = "get_reservation_by_tracking",
+                parameters = buildJsonObject { put("p_code", code) }
             ).decodeList<ReservationDto>()
             data.firstOrNull()
         } catch (_: Exception) {

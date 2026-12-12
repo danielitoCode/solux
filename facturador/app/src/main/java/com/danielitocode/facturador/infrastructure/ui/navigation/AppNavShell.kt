@@ -1,3 +1,7 @@
+@file:OptIn(
+    androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class
+)
+
 package com.danielitocode.facturador.infrastructure.ui.navigation
 
 import androidx.compose.foundation.layout.Arrangement
@@ -111,7 +115,7 @@ private fun JobsNavHost(
         backStack = backStack,
         modifier = modifier,
         onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        sceneStrategy = listDetailStrategy,
+        sceneStrategies = listOf(listDetailStrategy),
         entryProvider = entryProvider {
             entry<AppDestination.TopLevel.Jobs>(
                 metadata = ListDetailSceneStrategy.listPane(
@@ -150,7 +154,7 @@ private fun FinanceNavHost(
         backStack = backStack,
         modifier = modifier,
         onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        sceneStrategy = listDetailStrategy,
+        sceneStrategies = listOf(listDetailStrategy),
         entryProvider = entryProvider {
             entry<AppDestination.TopLevel.Finance>(
                 metadata = ListDetailSceneStrategy.listPane(
@@ -189,7 +193,7 @@ private fun ProjectsNavHost(
         backStack = backStack,
         modifier = modifier,
         onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        sceneStrategy = listDetailStrategy,
+        sceneStrategies = listOf(listDetailStrategy),
         entryProvider = entryProvider {
             entry<AppDestination.TopLevel.Projects>(
                 metadata = ListDetailSceneStrategy.listPane(
@@ -240,7 +244,7 @@ private fun CatalogNavHost(
         backStack = backStack,
         modifier = modifier,
         onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        sceneStrategy = listDetailStrategy,
+        sceneStrategies = listOf(listDetailStrategy),
         entryProvider = entryProvider {
             entry<AppDestination.TopLevel.Catalog>(
                 metadata = ListDetailSceneStrategy.listPane(

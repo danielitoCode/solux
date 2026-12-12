@@ -6,9 +6,11 @@ import com.danielitocode.facturador.features.finance.data.dto.ReservationBriefDt
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.rpc
 import java.time.Instant
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class FinanceRemoteDataSource(
     private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
@@ -67,15 +69,16 @@ class FinanceRemoteDataSource(
 
     suspend fun recordCustomerPayment(input: RecordPaymentInput): String {
         clientProvider.assertConfigured()
-        val result = client.rpc(
-            "record_customer_payment",
-            mapOf(
-                "p_operation_key" to input.operationKey,
-                "p_charge_operation_id" to input.chargeOperationId,
-                "p_amount" to input.amount,
-                "p_description" to input.description,
-                "p_document_reference" to input.documentReference
-            )
+        val params = buildJsonObject {
+            put("p_operation_key", input.operationKey)
+            put("p_charge_operation_id", input.chargeOperationId)
+            put("p_amount", input.amount)
+            put("p_description", input.description)
+            put("p_document_reference", input.documentReference)
+        }
+        val result = client.postgrest.rpc(
+            function = "record_customer_payment",
+            parameters = params
         )
         return try {
             result.decodeAs<String>()
@@ -94,12 +97,14 @@ class FinanceRemoteDataSource(
      */
     suspend fun getFinancialSummary(from: Instant?, to: Instant?): FinancialSummaryDto {
         clientProvider.assertConfigured()
-        val params = buildMap<String, String> {
+        val params = buildJsonObject {
             if (from != null) put("p_from", from.toString())
             if (to != null) put("p_to", to.toString())
         }
-        val rows = client.rpc("get_financial_summary", params).decodeList<FinancialSummaryDto>()
-        return rows.firstOrNull()
-            ?: FinancialSummaryDto()
+        val rows = client.postgrest.rpc(
+            function = "get_financial_summary",
+            parameters = params
+        ).decodeList<FinancialSummaryDto>()
+        return rows.firstOrNull() ?: FinancialSummaryDto()
     }
 }

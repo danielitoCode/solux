@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.reservations.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,17 +11,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +59,6 @@ fun JobMaterialsPanel(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MaterialsPanelContent(
     state: MaterialsUiState,
@@ -115,21 +112,17 @@ private fun MaterialsPanelContent(
                 return@Column
             }
 
-            ExposedDropdownMenuBox(
-                expanded = productMenuExpanded,
-                onExpandedChange = { productMenuExpanded = it }
-            ) {
-                OutlinedTextField(
-                    value = selectedProduct?.let { "${it.name} · ${it.unit}" } ?: "",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Consumible del catálogo") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = productMenuExpanded) },
-                    modifier = Modifier
-                        .menuAnchor(type = MenuAnchorType.PrimaryNotEditable)
-                        .fillMaxWidth()
-                )
-                ExposedDropdownMenu(
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { productMenuExpanded = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        selectedProduct?.let { "${it.name} · ${it.unit}" }
+                            ?: "Consumible del catálogo"
+                    )
+                }
+                DropdownMenu(
                     expanded = productMenuExpanded,
                     onDismissRequest = { productMenuExpanded = false }
                 ) {

@@ -10,8 +10,11 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Cancel
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class ReservationWorkRemoteDataSource(
     private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
@@ -42,17 +45,17 @@ class ReservationWorkRemoteDataSource(
 
     suspend fun addMaterial(input: AddMaterialInput) {
         clientProvider.assertConfigured()
-        client.rpc(
-            "add_reservation_material",
-            mapOf(
-                "p_reservation_id" to input.reservationId,
-                "p_product_id" to input.productId,
-                "p_quantity" to input.quantity,
-                "p_unit_cost" to input.unitCost,
-                "p_adjustment_type" to input.adjustmentType.toDb(),
-                "p_adjustment_percent" to input.adjustmentPercent,
-                "p_notes" to input.notes
-            )
+        client.postgrest.rpc(
+            function = "add_reservation_material",
+            parameters = buildJsonObject {
+                put("p_reservation_id", input.reservationId)
+                put("p_product_id", input.productId)
+                put("p_quantity", input.quantity)
+                put("p_unit_cost", input.unitCost)
+                put("p_adjustment_type", input.adjustmentType.toDb())
+                put("p_adjustment_percent", input.adjustmentPercent)
+                if (input.notes != null) put("p_notes", input.notes) else put("p_notes", JsonNull)
+            }
         )
     }
 
@@ -95,31 +98,30 @@ class ReservationWorkRemoteDataSource(
 
     suspend fun closeJob(input: CloseJobInput) {
         clientProvider.assertConfigured()
-        client.rpc(
-            "close_reservation_job",
-            mapOf(
-                "p_operation_key" to input.operationKey,
-                "p_reservation_id" to input.reservationId,
-                "p_labor_charge" to input.laborCharge,
-                "p_other_charge" to input.otherCharge,
-                "p_notes" to input.notes
-            )
+        client.postgrest.rpc(
+            function = "close_reservation_job",
+            parameters = buildJsonObject {
+                put("p_operation_key", input.operationKey)
+                put("p_reservation_id", input.reservationId)
+                put("p_labor_charge", input.laborCharge)
+                put("p_other_charge", input.otherCharge)
+                if (input.notes != null) put("p_notes", input.notes) else put("p_notes", JsonNull)
+            }
         )
     }
 
     suspend fun cancelJobFinancial(input: CancelJobFinancialInput): String {
         clientProvider.assertConfigured()
-        val result = client.rpc(
-            "cancel_reservation_job",
-            mapOf(
-                "p_operation_key" to input.operationKey,
-                "p_reservation_id" to input.reservationId,
-                "p_customer_charge" to input.customerCharge,
-                "p_reason" to input.reason,
-                "p_notes" to input.notes
-            )
+        val result = client.postgrest.rpc(
+            function = "cancel_reservation_job",
+            parameters = buildJsonObject {
+                put("p_operation_key", input.operationKey)
+                put("p_reservation_id", input.reservationId)
+                put("p_customer_charge", input.customerCharge)
+                put("p_reason", input.reason)
+                if (input.notes != null) put("p_notes", input.notes) else put("p_notes", JsonNull)
+            }
         )
-        // RPC puede devolver uuid / text / null según versión SQL
         return try {
             result.decodeAs<String>()
         } catch (_: Exception) {
