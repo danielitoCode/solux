@@ -27,6 +27,7 @@ coilCompose = "3.6.3"
 #Saan
 supabase = "3.9.0"
 lottie = "6.7.1"
+material3 = "1.5.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -89,6 +90,7 @@ coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version
 # Lottie
 lottie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
 lootie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
+androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
