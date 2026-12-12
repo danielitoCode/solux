@@ -1,0 +1,75 @@
+package com.danielitocode.facturador.features.reservations.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobFinancialUseCase
+import com.danielitocode.facturador.features.reservations.ui.model.CancelUiState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class JobCancelViewModel(
+    private val reservationId: String,
+    private val initialStatus: ReservationStatus,
+    private val cancelFinancial: CancelJobFinancialUseCase,
+    private val onCancelled: () -> Unit = {}
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(CancelUiState(status = initialStatus))
+    val uiState: StateFlow<CancelUiState> = _uiState.asStateFlow()
+
+    fun updateStatus(status: ReservationStatus) {
+        _uiState.update { it.copy(status = status) }
+    }
+
+    fun toggleExpanded() {
+        _uiState.update { it.copy(expanded = !it.expanded, errorMessage = null) }
+    }
+
+    fun onReasonChange(value: String) {
+        _uiState.update { it.copy(reason = value, errorMessage = null) }
+    }
+
+    fun onCustomerChargeChange(value: String) {
+        _uiState.update { it.copy(customerCharge = value, errorMessage = null) }
+    }
+
+    fun onNotesChange(value: String) {
+        _uiState.update { it.copy(notes = value) }
+    }
+
+    fun submit() {
+        val state = _uiState.value
+        if (!state.canCancel) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            cancelFinancial(
+                reservationId = reservationId,
+                customerCharge = state.customerChargeValue,
+                reason = state.reason,
+                notes = state.notes
+            ).onSuccess { id ->
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        status = ReservationStatus.CANCELLED,
+                        expanded = false,
+                        successMessage = "Trabajo cancelado. Ref. liquidación: ${id.take(8)}"
+                    )
+                }
+                onCancelled()
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "No se pudo cancelar el trabajo"
+                    )
+                }
+            }
+        }
+    }
+}

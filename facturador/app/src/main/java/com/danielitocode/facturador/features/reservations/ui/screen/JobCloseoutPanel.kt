@@ -1,0 +1,239 @@
+package com.danielitocode.facturador.features.reservations.ui.screen
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.ui.model.CloseoutUiState
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
+import java.text.NumberFormat
+import java.util.Locale
+
+@Composable
+fun JobCloseoutPanel(
+    reservationId: String,
+    status: ReservationStatus,
+    onClosed: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: JobCloseoutViewModel = koinViewModel(
+        parameters = { parametersOf(reservationId, status, onClosed) }
+    )
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(status) {
+        viewModel.updateStatus(status)
+    }
+
+    CloseoutPanelContent(
+        state = state,
+        onLaborChargeChange = viewModel::onLaborChargeChange,
+        onOtherChargeChange = viewModel::onOtherChargeChange,
+        onNotesChange = viewModel::onNotesChange,
+        onClose = viewModel::submitClose,
+        onRefresh = viewModel::load,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun CloseoutPanelContent(
+    state: CloseoutUiState,
+    onLaborChargeChange: (String) -> Unit,
+    onOtherChargeChange: (String) -> Unit,
+    onNotesChange: (String) -> Unit,
+    onClose: () -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        if (state.isClosed) "Resumen del trabajo cerrado" else "Cierre financiero",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "Cargo de cliente ≠ cobro. El cobro se registra en Finanzas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onRefresh, enabled = !state.isLoading && !state.isSaving) {
+                    Text("Actualizar")
+                }
+            }
+
+            when {
+                state.isLoading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                }
+
+                state.isClosed && state.closeout != null -> {
+                    val c = state.closeout!!
+                    TotalsGrid(
+                        items = listOf(
+                            "Costo materiales" to money.format(c.materialCost),
+                            "Venta materiales" to money.format(c.materialsCharge),
+                            "Costo mano de obra" to money.format(c.laborCost),
+                            "Cargo final" to money.format(c.totalCharge),
+                            "Margen estimado" to money.format(c.estimatedMargin)
+                        )
+                    )
+                    Text(
+                        "Cerrado ${c.closedAt}. Cargo pendiente de cobro desde Finanzas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                state.canClose -> {
+                    Text(
+                        "Cierre atómico: registra cargo, guarda costos y marca el trabajo como Completado.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TotalsGrid(
+                        items = listOf(
+                            "Costo materiales" to money.format(state.materialCost),
+                            "Cargo materiales" to money.format(state.materialsCharge),
+                            "Costo MO acordada" to money.format(state.laborCost),
+                            "Cargo total previsto" to money.format(state.totalCharge),
+                            "Margen previsto" to money.format(state.margin)
+                        )
+                    )
+                    OutlinedTextField(
+                        value = state.laborCharge,
+                        onValueChange = onLaborChargeChange,
+                        label = { Text("Mano de obra facturada (USD)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !state.isSaving
+                    )
+                    OutlinedTextField(
+                        value = state.otherCharge,
+                        onValueChange = onOtherChargeChange,
+                        label = { Text("Cargos adicionales (USD)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !state.isSaving
+                    )
+                    OutlinedTextField(
+                        value = state.notes,
+                        onValueChange = onNotesChange,
+                        label = { Text("Descripción del cargo / notas") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        enabled = !state.isSaving
+                    )
+                    Button(
+                        onClick = onClose,
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (state.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.height(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Cerrar trabajo y registrar cargo")
+                        }
+                    }
+                }
+
+                else -> {
+                    Text(
+                        "Este trabajo no está en curso. Solo se puede cerrar desde estado En curso.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (state.errorMessage != null) {
+                Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
+            }
+            if (state.successMessage != null) {
+                Text(state.successMessage, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalsGrid(items: List<Pair<String, String>>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { (label, value) ->
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(value, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+                if (row.size == 1) {
+                    SpacerWeight()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpacerWeight() {
+    androidx.compose.foundation.layout.Spacer(modifier = Modifier.fillMaxWidth(0.5f))
+}

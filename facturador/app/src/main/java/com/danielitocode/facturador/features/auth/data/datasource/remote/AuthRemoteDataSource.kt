@@ -1,0 +1,79 @@
+package com.danielitocode.facturador.features.auth.data.datasource.remote
+
+import com.danielitocode.facturador.features.auth.data.dto.PermissionDto
+import com.danielitocode.facturador.features.auth.data.dto.ProfileDto
+import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class AuthRemoteDataSource(
+    private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
+) {
+    private val client get() = clientProvider.client
+
+    suspend fun signIn(email: String, password: String) {
+        clientProvider.assertConfigured()
+        client.auth.signInWith(Email) {
+            this.email = email
+            this.password = password
+        }
+    }
+
+    suspend fun signOut() {
+        clientProvider.assertConfigured()
+        client.auth.signOut()
+    }
+
+    suspend fun currentUserId(): String? {
+        if (!clientProvider.isConfigured) return null
+        return client.auth.currentUserOrNull()?.id
+    }
+
+    suspend fun getProfile(userId: String): ProfileDto? {
+        clientProvider.assertConfigured()
+        return client
+            .from("profiles")
+            .select {
+                filter {
+                    eq("id", userId)
+                    eq("is_active", true)
+                }
+            }
+            .decodeSingleOrNull<ProfileDto>()
+    }
+
+    suspend fun getUserPermissions(userId: String): List<PermissionDto> {
+        clientProvider.assertConfigured()
+        return try {
+            client
+                .from("user_permissions")
+                .select {
+                    filter {
+                        eq("user_id", userId)
+                        exact("revoked_at", null)
+                    }
+                }
+                .decodeList<PermissionDto>()
+        } catch (_: Exception) {
+            // Tabla aún no desplegada o sin permisos RLS
+            emptyList()
+        }
+    }
+
+    /** Emite userId o null según el estado de sesión. */
+    fun observeAuthUserId(): Flow<String?> {
+        if (!clientProvider.isConfigured) {
+            return kotlinx.coroutines.flow.flowOf(null)
+        }
+        return client.auth.sessionStatus.map { status ->
+            when (status) {
+                is SessionStatus.Authenticated -> status.session.user?.id
+                else -> null
+            }
+        }
+    }
+}

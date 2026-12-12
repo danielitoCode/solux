@@ -1,0 +1,317 @@
+@file:OptIn(
+    androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class
+)
+
+package com.danielitocode.facturador.infrastructure.ui.navigation
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import com.danielitocode.facturador.features.catalog.ui.screen.CatalogEditorRoute
+import com.danielitocode.facturador.features.catalog.ui.screen.CatalogListRoute
+import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
+import com.danielitocode.facturador.features.finance.ui.screen.FinanceListRoute
+import com.danielitocode.facturador.features.projects.ui.screen.ProjectEditorRoute
+import com.danielitocode.facturador.features.projects.ui.screen.ProjectsListRoute
+import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
+import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
+
+@Composable
+fun AppNavShell(
+    userDisplayName: String,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedTopLevel by rememberSaveable {
+        mutableStateOf<AppDestination.TopLevel>(AppDestination.TopLevel.Jobs)
+    }
+
+    val jobsBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Jobs)
+    }
+    val financeBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Finance)
+    }
+    val projectsBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Projects)
+    }
+    val catalogBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Catalog)
+    }
+
+    AdaptiveNavigationChrome(
+        selected = selectedTopLevel,
+        onSelect = { dest ->
+            selectedTopLevel = dest
+            if (dest == AppDestination.TopLevel.Jobs && jobsBackStack.isEmpty()) {
+                jobsBackStack.add(AppDestination.TopLevel.Jobs)
+            }
+            if (dest == AppDestination.TopLevel.Finance && financeBackStack.isEmpty()) {
+                financeBackStack.add(AppDestination.TopLevel.Finance)
+            }
+            if (dest == AppDestination.TopLevel.Projects && projectsBackStack.isEmpty()) {
+                projectsBackStack.add(AppDestination.TopLevel.Projects)
+            }
+            if (dest == AppDestination.TopLevel.Catalog && catalogBackStack.isEmpty()) {
+                catalogBackStack.add(AppDestination.TopLevel.Catalog)
+            }
+        },
+        modifier = modifier
+    ) {
+        when (selectedTopLevel) {
+            AppDestination.TopLevel.Jobs -> {
+                JobsNavHost(backStack = jobsBackStack, modifier = Modifier.fillMaxSize())
+            }
+
+            AppDestination.TopLevel.Finance -> {
+                FinanceNavHost(backStack = financeBackStack, modifier = Modifier.fillMaxSize())
+            }
+
+            AppDestination.TopLevel.Projects -> {
+                ProjectsNavHost(backStack = projectsBackStack, modifier = Modifier.fillMaxSize())
+            }
+
+            AppDestination.TopLevel.Catalog -> {
+                CatalogNavHost(backStack = catalogBackStack, modifier = Modifier.fillMaxSize())
+            }
+
+            AppDestination.TopLevel.Account -> {
+                AccountSection(displayName = userDisplayName, onLogout = onLogout)
+            }
+        }
+    }
+}
+
+@Composable
+private fun JobsNavHost(
+    backStack: SnapshotStateList<AppDestination>,
+    modifier: Modifier = Modifier
+) {
+    val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+        sceneStrategies = listOf(listDetailStrategy),
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Jobs>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        DetailPlaceholderPane("Selecciona un trabajo para ver el detalle")
+                    }
+                )
+            ) {
+                JobsListRoute(
+                    onOpenJob = { id ->
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.JobDetail) backStack.removeAt(backStack.lastIndex)
+                        backStack.add(AppDestination.JobDetail(id))
+                    }
+                )
+            }
+            entry<AppDestination.JobDetail>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                JobDetailRoute(
+                    jobId = key.id,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun FinanceNavHost(
+    backStack: SnapshotStateList<AppDestination>,
+    modifier: Modifier = Modifier
+) {
+    val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+        sceneStrategies = listOf(listDetailStrategy),
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Finance>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        DetailPlaceholderPane("Selecciona un cargo para registrar cobros")
+                    }
+                )
+            ) {
+                FinanceListRoute(
+                    onOpenCharge = { id ->
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.ChargeDetail) backStack.removeAt(backStack.lastIndex)
+                        backStack.add(AppDestination.ChargeDetail(id))
+                    }
+                )
+            }
+            entry<AppDestination.ChargeDetail>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                ChargeDetailRoute(
+                    chargeId = key.id,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun ProjectsNavHost(
+    backStack: SnapshotStateList<AppDestination>,
+    modifier: Modifier = Modifier
+) {
+    val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+        sceneStrategies = listOf(listDetailStrategy),
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Projects>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        DetailPlaceholderPane("Selecciona un proyecto o crea uno nuevo")
+                    }
+                )
+            ) {
+                ProjectsListRoute(
+                    onOpenProject = { id ->
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.ProjectEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.ProjectEditor(id))
+                    },
+                    onCreate = {
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.ProjectEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.ProjectEditor(null))
+                    }
+                )
+            }
+            entry<AppDestination.ProjectEditor>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                ProjectEditorRoute(
+                    projectId = key.id,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    onSaved = {
+                        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                    }
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun CatalogNavHost(
+    backStack: SnapshotStateList<AppDestination>,
+    modifier: Modifier = Modifier
+) {
+    val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+        sceneStrategies = listOf(listDetailStrategy),
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Catalog>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        DetailPlaceholderPane("Selecciona un ítem o crea uno nuevo")
+                    }
+                )
+            ) {
+                CatalogListRoute(
+                    onOpenItem = { id ->
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.CatalogItemEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.CatalogItemEditor(id))
+                    },
+                    onCreate = {
+                        val last = backStack.lastOrNull()
+                        if (last is AppDestination.CatalogItemEditor) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                        backStack.add(AppDestination.CatalogItemEditor(null))
+                    }
+                )
+            }
+            entry<AppDestination.CatalogItemEditor>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                CatalogEditorRoute(
+                    itemId = key.id,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    onSaved = {
+                        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                    }
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun DetailPlaceholderPane(message: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AccountSection(
+    displayName: String,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(modifier = modifier.fillMaxSize()) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Cuenta operativa", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(8.dp))
+            Text(displayName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onLogout) { Text("Cerrar sesión") }
+        }
+    }
+}

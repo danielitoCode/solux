@@ -1,0 +1,84 @@
+package com.danielitocode.facturador.features.reservations.di
+
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.repository.ReservationRepositoryImpl
+import com.danielitocode.facturador.features.reservations.data.repository.ReservationWorkRepositoryImpl
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
+import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
+import com.danielitocode.facturador.features.reservations.domain.usecases.AddJobMaterialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobFinancialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetIncomingJobsUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveJobMaterialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateJobCriteriaUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCancelViewModel
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+val reservationsModule = module {
+    single { ReservationRemoteDataSource(clientProvider = get()) }
+    single { ReservationWorkRemoteDataSource(clientProvider = get()) }
+    single<ReservationRepository> { ReservationRepositoryImpl(remote = get()) }
+    single<ReservationWorkRepository> { ReservationWorkRepositoryImpl(remote = get()) }
+
+    factory { GetIncomingJobsUseCase(repository = get()) }
+    factory { GetReservationByIdUseCase(repository = get()) }
+    factory { UpdateReservationStatusUseCase(repository = get()) }
+    factory { UpdateJobCriteriaUseCase(repository = get()) }
+    factory { CancelJobUseCase(repository = get()) }
+
+    factory { GetJobMaterialsDataUseCase(repository = get()) }
+    factory { AddJobMaterialUseCase(repository = get()) }
+    factory { RemoveJobMaterialUseCase(repository = get()) }
+
+    factory { GetJobCloseoutDataUseCase(repository = get()) }
+    factory { CloseJobUseCase(repository = get()) }
+    factory { CancelJobFinancialUseCase(repository = get()) }
+
+    viewModel { JobsListViewModel(getIncomingJobs = get()) }
+    viewModel { (jobId: String) ->
+        JobDetailViewModel(
+            jobId = jobId,
+            getById = get(),
+            updateStatus = get(),
+            updateCriteria = get(),
+            cancelJob = get()
+        )
+    }
+    viewModel { (reservationId: String) ->
+        JobMaterialsViewModel(
+            reservationId = reservationId,
+            getMaterialsData = get(),
+            addMaterial = get(),
+            removeMaterial = get()
+        )
+    }
+    viewModel { (reservationId: String, status: ReservationStatus, onClosed: () -> Unit) ->
+        JobCloseoutViewModel(
+            reservationId = reservationId,
+            initialStatus = status,
+            getCloseoutData = get(),
+            closeJob = get(),
+            onClosed = onClosed
+        )
+    }
+    viewModel { (reservationId: String, status: ReservationStatus, onCancelled: () -> Unit) ->
+        JobCancelViewModel(
+            reservationId = reservationId,
+            initialStatus = status,
+            cancelFinancial = get(),
+            onCancelled = onCancelled
+        )
+    }
+}

@@ -1,0 +1,40 @@
+package com.danielitocode.facturador.features.reservations.data.mapper
+
+import com.danielitocode.facturador.features.reservations.data.dto.CloseoutMaterialLineDto
+import com.danielitocode.facturador.features.reservations.data.dto.JobCloseoutDto
+import com.danielitocode.facturador.features.reservations.data.dto.JobLaborDto
+import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
+import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
+import com.danielitocode.facturador.features.reservations.domain.entities.JobLaborLine
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
+
+fun JobLaborDto.toDomain(): JobLaborLine = JobLaborLine(
+    roleDescription = roleDescription,
+    hours = hours,
+    agreedAmount = agreedAmount,
+    status = status
+)
+
+fun JobCloseoutDto.toDomain(): JobCloseout = JobCloseout(
+    id = id,
+    materialCost = materialCost,
+    materialsCharge = materialsCharge,
+    laborCost = laborCost,
+    laborCharge = laborCharge,
+    otherCharge = otherCharge,
+    totalCharge = totalCharge,
+    estimatedMargin = estimatedMargin,
+    notes = notes.orEmpty(),
+    closedAt = closedAt
+)
+
+fun CloseoutMaterialLineDto.toMaterialLine(): ReservationMaterialLine = ReservationMaterialLine(
+    id = "${productName}_${unit}_${quantity}",
+    productName = productName,
+    unit = unit,
+    quantity = quantity,
+    unitCost = unitCost,
+    adjustmentType = AdjustmentType.fromDb(adjustmentType),
+    adjustmentPercent = adjustmentPercent,
+    notes = notes.orEmpty()
+)

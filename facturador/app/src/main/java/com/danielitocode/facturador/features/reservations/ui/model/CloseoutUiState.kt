@@ -1,0 +1,33 @@
+package com.danielitocode.facturador.features.reservations.ui.model
+
+import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
+import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+
+data class CloseoutUiState(
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val preview: CloseoutPreview? = null,
+    val laborCharge: String = "0",
+    val otherCharge: String = "0",
+    val notes: String = "",
+    val status: ReservationStatus = ReservationStatus.PENDING,
+    val errorMessage: String? = null,
+    val successMessage: String? = null
+) {
+    val closeout: JobCloseout? get() = preview?.closeout
+    val isClosed: Boolean get() = closeout != null
+    val canClose: Boolean
+        get() = !isLoading && !isSaving && !isClosed && status == ReservationStatus.IN_PROGRESS
+
+    val laborChargeValue: Double get() = laborCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val otherChargeValue: Double get() = otherCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+
+    val materialCost: Double get() = preview?.materialCost ?: 0.0
+    val materialsCharge: Double get() = preview?.materialsCharge ?: 0.0
+    val laborCost: Double get() = preview?.laborCost ?: 0.0
+    val totalCharge: Double
+        get() = preview?.totalCharge(laborChargeValue, otherChargeValue) ?: 0.0
+    val margin: Double
+        get() = preview?.margin(laborChargeValue, otherChargeValue) ?: 0.0
+}
