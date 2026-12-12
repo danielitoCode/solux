@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -40,14 +41,36 @@ import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRou
 import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
 import com.danielitocode.facturador.infrastructure.ui.sync.PendingSyncBanner
 
+/** Bundle solo acepta tipos primitivos: persistimos el tab como String. */
+private val TopLevelSaver = Saver<AppDestination.TopLevel, String>(
+    save = { top ->
+        when (top) {
+            AppDestination.TopLevel.Jobs -> "jobs"
+            AppDestination.TopLevel.Finance -> "finance"
+            AppDestination.TopLevel.Projects -> "projects"
+            AppDestination.TopLevel.Catalog -> "catalog"
+            AppDestination.TopLevel.Account -> "account"
+        }
+    },
+    restore = { key ->
+        when (key) {
+            "finance" -> AppDestination.TopLevel.Finance
+            "projects" -> AppDestination.TopLevel.Projects
+            "catalog" -> AppDestination.TopLevel.Catalog
+            "account" -> AppDestination.TopLevel.Account
+            else -> AppDestination.TopLevel.Jobs
+        }
+    }
+)
+
 @Composable
 fun AppNavShell(
     userDisplayName: String,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedTopLevel by rememberSaveable {
-        mutableStateOf<AppDestination.TopLevel>(AppDestination.TopLevel.Jobs)
+    var selectedTopLevel by rememberSaveable(stateSaver = TopLevelSaver) {
+        mutableStateOf(AppDestination.TopLevel.Jobs)
     }
 
     val jobsBackStack = remember {
