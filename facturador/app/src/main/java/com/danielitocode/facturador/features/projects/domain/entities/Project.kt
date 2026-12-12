@@ -1,10 +1,10 @@
 package com.danielitocode.facturador.features.projects.domain.entities
 
 enum class ProjectLayout(val db: String, val labelEs: String) {
-    HERO_LEFT("hero-left", "Hero izquierda"),
+    HERO_LEFT("hero-left", "Portada + galería"),
     EDITORIAL("editorial", "Editorial"),
-    GALLERY_GRID("gallery-grid", "Galería"),
-    TECHNICAL_REPORT("technical-report", "Informe técnico");
+    GALLERY_GRID("gallery-grid", "Galería mosaico"),
+    TECHNICAL_REPORT("technical-report", "Ficha técnica");
 
     companion object {
         fun fromDb(raw: String?): ProjectLayout =
@@ -17,7 +17,7 @@ data class ProjectSpec(
     val value: String
 )
 
-/** Proyecto publicado en el sitio (tabla site_projects). */
+/** Instalación real / portafolio web (tabla site_projects). */
 data class Project(
     val id: String,
     val title: String,
@@ -51,6 +51,7 @@ data class ProjectDraft(
     val panels: String = "",
     val battery: String = "",
     val description: String = "",
+    val specifications: List<ProjectSpec> = emptyList(),
     val gallery: List<String> = emptyList(),
     val layout: ProjectLayout = ProjectLayout.HERO_LEFT,
     val isPublished: Boolean = false,

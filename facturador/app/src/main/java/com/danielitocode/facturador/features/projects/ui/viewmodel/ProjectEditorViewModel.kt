@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.projects.data.mapper.toDraft
 import com.danielitocode.facturador.features.projects.domain.entities.ProjectDraft
 import com.danielitocode.facturador.features.projects.domain.entities.ProjectLayout
+import com.danielitocode.facturador.features.projects.domain.entities.ProjectSpec
 import com.danielitocode.facturador.features.projects.domain.usecases.CreateProjectUseCase
+import com.danielitocode.facturador.features.projects.domain.usecases.DeleteProjectUseCase
 import com.danielitocode.facturador.features.projects.domain.usecases.GetProjectUseCase
 import com.danielitocode.facturador.features.projects.domain.usecases.UpdateProjectUseCase
 import com.danielitocode.facturador.features.projects.domain.usecases.slugify
@@ -24,6 +26,7 @@ class ProjectEditorViewModel(
     private val getProject: GetProjectUseCase,
     private val createProject: CreateProjectUseCase,
     private val updateProject: UpdateProjectUseCase,
+    private val deleteProject: DeleteProjectUseCase,
     private val imageCompressor: ImageCompressor,
     private val cloudinaryUploader: CloudinaryUploader
 ) : ViewModel() {
@@ -60,6 +63,13 @@ class ProjectEditorViewModel(
                             panels = d.panels,
                             battery = d.battery,
                             description = d.description,
+                            specifications = d.specifications.ifEmpty {
+                                listOf(
+                                    ProjectSpec("Inversor", ""),
+                                    ProjectSpec("Paneles", ""),
+                                    ProjectSpec("Respaldo", "")
+                                )
+                            },
                             gallery = d.gallery,
                             layout = d.layout,
                             isPublished = d.isPublished,
@@ -101,6 +111,40 @@ class ProjectEditorViewModel(
     fun onLayout(v: ProjectLayout) = _uiState.update { it.copy(layout = v) }
     fun onPublished(v: Boolean) = _uiState.update { it.copy(isPublished = v) }
     fun onSortOrder(v: String) = _uiState.update { it.copy(sortOrder = v) }
+
+    fun addSpec() {
+        _uiState.update {
+            it.copy(specifications = it.specifications + ProjectSpec("", ""))
+        }
+    }
+
+    fun updateSpecLabel(index: Int, label: String) {
+        _uiState.update { state ->
+            val list = state.specifications.toMutableList()
+            if (index in list.indices) {
+                list[index] = list[index].copy(label = label)
+            }
+            state.copy(specifications = list)
+        }
+    }
+
+    fun updateSpecValue(index: Int, value: String) {
+        _uiState.update { state ->
+            val list = state.specifications.toMutableList()
+            if (index in list.indices) {
+                list[index] = list[index].copy(value = value)
+            }
+            state.copy(specifications = list)
+        }
+    }
+
+    fun removeSpec(index: Int) {
+        _uiState.update { state ->
+            state.copy(
+                specifications = state.specifications.filterIndexed { i, _ -> i != index }
+            )
+        }
+    }
 
     fun removeImage(url: String) {
         _uiState.update { it.copy(gallery = it.gallery.filterNot { u -> u == url }) }
@@ -154,6 +198,9 @@ class ProjectEditorViewModel(
             panels = s.panels,
             battery = s.battery,
             description = s.description,
+            specifications = s.specifications.filter {
+                it.label.isNotBlank() && it.value.isNotBlank()
+            },
             gallery = s.gallery,
             layout = s.layout,
             isPublished = s.isPublished,
@@ -179,6 +226,28 @@ class ProjectEditorViewModel(
                         it.copy(
                             isSaving = false,
                             errorMessage = error.message ?: "No se pudo guardar"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun delete(onDeleted: () -> Unit = {}) {
+        val id = projectId ?: return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isDeleting = true, errorMessage = null, successMessage = null)
+            }
+            deleteProject(id)
+                .onSuccess {
+                    _uiState.update { it.copy(isDeleting = false, successMessage = "Eliminado") }
+                    onDeleted()
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isDeleting = false,
+                            errorMessage = error.message ?: "No se pudo eliminar"
                         )
                     }
                 }
