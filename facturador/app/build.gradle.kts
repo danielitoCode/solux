@@ -18,7 +18,6 @@ val localProperties = Properties().apply {
 fun prop(key: String, default: String = ""): String =
     (localProperties.getProperty(key) ?: default).replace("\"", "\\\"")
 
-// Evita que una transitiva suba/baje kotlin-stdlib fuera del KGP del proyecto
 configurations.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.jetbrains.kotlin" &&
@@ -94,6 +93,10 @@ dependencies {
     implementation(libs.coil.network.okhttp)
 
     implementation(libs.room3.runtime)
+    ksp(libs.room3.compiler)
+
+    implementation(libs.work.runtime.ktx)
+
     implementation(libs.datastore.preferences.core)
     implementation(libs.datastore.preferences)
 

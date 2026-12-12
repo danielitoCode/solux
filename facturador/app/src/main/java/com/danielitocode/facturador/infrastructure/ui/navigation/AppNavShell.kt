@@ -222,12 +222,14 @@ private fun ProjectsNavHost(
             entry<AppDestination.ProjectEditor>(
                 metadata = ListDetailSceneStrategy.detailPane()
             ) { key ->
+                val popToList = {
+                    while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                }
                 ProjectEditorRoute(
                     projectId = key.id,
                     onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                    onSaved = {
-                        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                    }
+                    onSaved = popToList,
+                    onDeleted = popToList
                 )
             }
         }
@@ -308,7 +310,7 @@ private fun AccountSection(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Cuenta operativa", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(24.dp))
             Text(displayName, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))
             Button(onClick = onLogout) { Text("Cerrar sesión") }

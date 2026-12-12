@@ -1,7 +1,6 @@
 package com.danielitocode.facturador.features.projects.data.mapper
 
 import com.danielitocode.facturador.features.projects.data.dto.ProjectDto
-import com.danielitocode.facturador.features.projects.data.dto.ProjectSpecDto
 import com.danielitocode.facturador.features.projects.domain.entities.Project
 import com.danielitocode.facturador.features.projects.domain.entities.ProjectDraft
 import com.danielitocode.facturador.features.projects.domain.entities.ProjectLayout
@@ -39,6 +38,9 @@ fun ProjectDraft.toInsertMap(): Map<String, Any?> = mapOf(
     "panels" to panels.trim(),
     "battery" to battery.trim(),
     "description" to description.trim(),
+    "specifications" to specifications
+        .filter { it.label.isNotBlank() && it.value.isNotBlank() }
+        .map { mapOf("label" to it.label.trim(), "value" to it.value.trim()) },
     "gallery" to gallery,
     "layout" to layout.db,
     "is_published" to isPublished,
@@ -57,6 +59,7 @@ fun Project.toDraft(): ProjectDraft = ProjectDraft(
     panels = panels,
     battery = battery,
     description = description,
+    specifications = specifications,
     gallery = gallery,
     layout = layout,
     isPublished = isPublished,

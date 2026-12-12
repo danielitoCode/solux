@@ -37,6 +37,7 @@ val projectsModule = module {
             getProject = get(),
             createProject = get(),
             updateProject = get(),
+            deleteProject = get(),
             imageCompressor = get(),
             cloudinaryUploader = get()
         )

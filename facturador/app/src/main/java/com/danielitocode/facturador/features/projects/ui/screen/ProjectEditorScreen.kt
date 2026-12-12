@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -45,14 +50,40 @@ fun ProjectEditorRoute(
     projectId: String?,
     onBack: () -> Unit,
     onSaved: () -> Unit,
+    onDeleted: () -> Unit = onBack,
     viewModel: ProjectEditorViewModel = koinViewModel(parameters = { parametersOf(projectId) })
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) viewModel.uploadPickedImage(uri)
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Eliminar proyecto") },
+            text = {
+                Text(
+                    "¿Eliminar \"${state.title.ifBlank { "este proyecto" }}\"? " +
+                        "Dejará de mostrarse en la web y no se puede deshacer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        viewModel.delete(onDeleted)
+                    }
+                ) { Text("Eliminar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
+            }
+        )
     }
 
     if (state.isLoading) {
@@ -62,6 +93,8 @@ fun ProjectEditorRoute(
         return
     }
 
+    val busy = state.isSaving || state.isDeleting || state.isUploadingImage
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -70,7 +103,7 @@ fun ProjectEditorRoute(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            if (state.isNew) "Nuevo proyecto" else "Editar proyecto",
+            if (state.isNew) "Nueva instalación" else "Editar instalación",
             style = MaterialTheme.typography.headlineSmall
         )
 
@@ -93,7 +126,7 @@ fun ProjectEditorRoute(
                         )
                         TextButton(
                             onClick = { viewModel.removeImage(url) },
-                            enabled = !state.isUploadingImage && !state.isSaving
+                            enabled = !busy
                         ) { Text("Quitar") }
                     }
                 }
@@ -112,7 +145,7 @@ fun ProjectEditorRoute(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             },
-            enabled = !state.isUploadingImage && !state.isSaving,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (state.isUploadingImage) {
@@ -128,7 +161,7 @@ fun ProjectEditorRoute(
             label = { Text("Título") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.slug,
@@ -136,7 +169,7 @@ fun ProjectEditorRoute(
             label = { Text("Slug (URL)") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.location,
@@ -144,63 +177,63 @@ fun ProjectEditorRoute(
             label = { Text("Ubicación") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.category,
             onValueChange = viewModel::onCategory,
-            label = { Text("Categoría") },
+            label = { Text("Tipo de instalación") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.systemName,
             onValueChange = viewModel::onSystemName,
-            label = { Text("Nombre del sistema") },
+            label = { Text("Sistema / modelo") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.capacityKw,
             onValueChange = viewModel::onCapacityKw,
-            label = { Text("Capacidad (kW)") },
+            label = { Text("Potencia instalada (kW)") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.panels,
             onValueChange = viewModel::onPanels,
             label = { Text("Paneles") },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.inverter,
             onValueChange = viewModel::onInverter,
             label = { Text("Inversor") },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.battery,
             onValueChange = viewModel::onBattery,
-            label = { Text("Batería") },
+            label = { Text("Batería / respaldo") },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isSaving
+            enabled = !busy
         )
         OutlinedTextField(
             value = state.description,
             onValueChange = viewModel::onDescription,
-            label = { Text("Descripción") },
+            label = { Text("Descripción técnica y alcance") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
-            enabled = !state.isSaving
+            enabled = !busy
         )
 
-        Text("Layout web", style = MaterialTheme.typography.labelLarge)
+        Text("Disposición visual (web)", style = MaterialTheme.typography.labelLarge)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -209,9 +242,52 @@ fun ProjectEditorRoute(
                 FilterChip(
                     selected = state.layout == layout,
                     onClick = { viewModel.onLayout(layout) },
+                    enabled = !busy,
                     label = { Text(layout.labelEs) }
                 )
             }
+        }
+
+        Text("Características técnicas", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Pares nombre / valor (ej. Potencia FV · 3,3 kW). Las filas vacías no se guardan.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        state.specifications.forEachIndexed { index, spec ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = spec.label,
+                    onValueChange = { viewModel.updateSpecLabel(index, it) },
+                    label = { Text("Nombre") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    enabled = !busy
+                )
+                OutlinedTextField(
+                    value = spec.value,
+                    onValueChange = { viewModel.updateSpecValue(index, it) },
+                    label = { Text("Valor") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    enabled = !busy
+                )
+                TextButton(
+                    onClick = { viewModel.removeSpec(index) },
+                    enabled = !busy
+                ) { Text("Quitar") }
+            }
+        }
+        OutlinedButton(
+            onClick = viewModel::addSpec,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Añadir característica")
         }
 
         Row(
@@ -220,16 +296,20 @@ fun ProjectEditorRoute(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Publicado en web")
-            Switch(checked = state.isPublished, onCheckedChange = viewModel::onPublished)
+            Switch(
+                checked = state.isPublished,
+                onCheckedChange = viewModel::onPublished,
+                enabled = !busy
+            )
         }
 
         OutlinedTextField(
             value = state.sortOrder,
             onValueChange = viewModel::onSortOrder,
-            label = { Text("Orden") },
+            label = { Text("Orden en listados") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            enabled = !state.isSaving
+            enabled = !busy
         )
 
         if (state.errorMessage != null) {
@@ -241,15 +321,34 @@ fun ProjectEditorRoute(
 
         Button(
             onClick = { viewModel.save { onSaved() } },
-            enabled = !state.isSaving && !state.isUploadingImage,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (state.isSaving) {
                 CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
             } else {
-                Text("Guardar")
+                Text("Guardar proyecto")
             }
         }
-        TextButton(onClick = onBack) { Text("Cerrar") }
+
+        if (!state.isNew) {
+            Button(
+                onClick = { showDeleteConfirm = true },
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (state.isDeleting) {
+                    CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Eliminar proyecto")
+                }
+            }
+        }
+
+        TextButton(onClick = onBack, enabled = !busy) { Text("Cerrar") }
     }
 }
