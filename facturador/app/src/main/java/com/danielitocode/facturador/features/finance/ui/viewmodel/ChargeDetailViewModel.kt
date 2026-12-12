@@ -90,16 +90,19 @@ class ChargeDetailViewModel(
                 amount = amount,
                 description = state.paymentDescription,
                 documentReference = state.documentReference.ifBlank { null }
-            ).onSuccess {
+            ).onSuccess { write ->
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        successMessage = "Cobro registrado",
+                        successMessage = write.message(
+                            synced = "Cobro registrado",
+                            queuedMsg = "Cobro guardado en el dispositivo. Se sincronizará al tener red."
+                        ),
                         paymentDescription = "Cobro de cliente",
                         documentReference = ""
                     )
                 }
-                load()
+                if (!write.queued) load()
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(

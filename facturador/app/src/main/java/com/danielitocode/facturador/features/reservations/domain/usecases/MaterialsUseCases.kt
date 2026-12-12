@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.AddMat
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 
 data class MaterialsData(
     val products: List<ConsumableProduct>,
@@ -23,7 +24,7 @@ class GetJobMaterialsDataUseCase(
 class AddJobMaterialUseCase(
     private val repository: ReservationWorkRepository
 ) {
-    suspend operator fun invoke(input: AddMaterialInput): Result<Unit> {
+    suspend operator fun invoke(input: AddMaterialInput): Result<SyncWrite<Unit>> {
         if (input.quantity <= 0.0) {
             return Result.failure(IllegalArgumentException("La cantidad debe ser mayor que 0"))
         }

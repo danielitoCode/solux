@@ -79,16 +79,21 @@ class JobCloseoutViewModel(
                 laborCharge = state.laborChargeValue,
                 otherCharge = state.otherChargeValue,
                 notes = state.notes
-            ).onSuccess {
+            ).onSuccess { write ->
                 _uiState.update {
                     it.copy(
                         isSaving = false,
                         status = ReservationStatus.COMPLETED,
-                        successMessage = "Trabajo cerrado. Cargo de cliente registrado; no implica cobro."
+                        successMessage = write.message(
+                            synced = "Trabajo cerrado. Cargo de cliente registrado; no implica cobro.",
+                            queuedMsg = "Cierre guardado en el dispositivo. Se sincronizará al tener red."
+                        )
                     )
                 }
-                load()
-                onClosed()
+                if (!write.queued) {
+                    load()
+                    onClosed()
+                }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(

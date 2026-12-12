@@ -15,7 +15,8 @@ data class MaterialsUiState(
     val adjustmentType: AdjustmentType = AdjustmentType.MARKUP,
     val adjustmentPercent: String = "0",
     val notes: String = "",
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val successMessage: String? = null
 ) {
     val total: Double get() = materials.sumOf { it.lineTotal }
     val canAdd: Boolean

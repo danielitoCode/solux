@@ -61,11 +61,18 @@ class JobDetailViewModel(
     fun saveNotes() {
         val notes = _uiState.value.notesDraft
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(isSaving = true, errorMessage = null, successMessage = null)
+            }
             updateCriteria(id = jobId, notes = notes)
                 .onSuccess { job ->
                     _uiState.update {
-                        it.copy(isSaving = false, job = job, notesDraft = job.notes.orEmpty())
+                        it.copy(
+                            isSaving = false,
+                            job = job,
+                            notesDraft = job.notes.orEmpty(),
+                            successMessage = "Notas guardadas"
+                        )
                     }
                 }
                 .onFailure { error ->
@@ -81,10 +88,21 @@ class JobDetailViewModel(
 
     fun changeStatus(status: ReservationStatus) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(isSaving = true, errorMessage = null, successMessage = null)
+            }
             updateStatus(jobId, status)
-                .onSuccess { job ->
-                    _uiState.update { it.copy(isSaving = false, job = job) }
+                .onSuccess { write ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            job = write.data,
+                            successMessage = write.message(
+                                synced = "Estado actualizado",
+                                queuedMsg = "Estado actualizado en el dispositivo. Se sincronizará al tener red."
+                            )
+                        )
+                    }
                 }
                 .onFailure { error ->
                     _uiState.update {
@@ -99,7 +117,9 @@ class JobDetailViewModel(
 
     fun cancel(reason: String? = null) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(isSaving = true, errorMessage = null, successMessage = null)
+            }
             cancelJob(jobId, reason)
                 .onSuccess { job ->
                     _uiState.update { it.copy(isSaving = false, job = job) }

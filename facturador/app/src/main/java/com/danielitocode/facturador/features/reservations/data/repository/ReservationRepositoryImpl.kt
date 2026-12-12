@@ -9,18 +9,25 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import com.danielitocode.facturador.infrastructure.sync.MutationTypes
+import com.danielitocode.facturador.infrastructure.sync.MutationQueue
+import com.danielitocode.facturador.infrastructure.sync.QueueResult
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
 
 class ReservationRepositoryImpl(
     private val remote: ReservationRemoteDataSource,
     private val cache: ReservationCacheDao,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val mutationQueue: MutationQueue
 ) : ReservationRepository {
 
     override suspend fun getIncoming(): Result<List<Reservation>> = runCatching {
         if (networkMonitor.isOnline()) {
             try {
-                val remoteList = remote.listAll()
-                    .map { it.toDomain() }
+                val remoteList = remote.listAll().map { it.toDomain() }
                 cache.replaceAll(remoteList.map { it.toCacheEntity() })
                 remoteList.filter {
                     it.status != ReservationStatus.COMPLETED &&
@@ -44,8 +51,7 @@ class ReservationRepositoryImpl(
                 cache.upsert(remoteItem.toCacheEntity())
                 remoteItem
             } catch (e: Exception) {
-                cache.getById(id)?.toDomain()
-                    ?: throw e
+                cache.getById(id)?.toDomain() ?: throw e
             }
         } else {
             cache.getById(id)?.toDomain()
@@ -72,10 +78,27 @@ class ReservationRepositoryImpl(
     override suspend fun updateStatus(
         id: String,
         status: ReservationStatus
-    ): Result<Reservation> = runCatching {
-        val updated = remote.updateStatus(id, status).toDomain()
-        cache.upsert(updated.toCacheEntity())
-        updated
+    ): Result<SyncWrite<Reservation>> {
+        val key = "status_${id}_${status.toDb()}_${UUID.randomUUID()}"
+        val payload = buildJsonObject {
+            put("reservationId", id)
+            put("status", status.toDb())
+        }
+        return mutationQueue.enqueueOrExecute(
+            type = MutationTypes.UPDATE_RESERVATION_STATUS,
+            payload = payload,
+            idempotencyKey = key
+        ).map { result ->
+            val base = cache.getById(id)?.toDomain()
+                ?: runCatching { remote.getById(id)?.toDomain() }.getOrNull()
+                ?: error("Trabajo no encontrado")
+            val updated = base.copy(status = status)
+            cache.upsert(updated.toCacheEntity())
+            SyncWrite(
+                data = updated,
+                queued = result is QueueResult.Queued
+            )
+        }
     }
 
     override suspend fun updateCriteria(

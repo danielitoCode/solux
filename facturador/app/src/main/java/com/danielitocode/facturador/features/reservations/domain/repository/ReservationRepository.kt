@@ -3,12 +3,13 @@ package com.danielitocode.facturador.features.reservations.domain.repository
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 
 interface ReservationRepository {
     suspend fun getIncoming(): Result<List<Reservation>>
     suspend fun getById(id: String): Result<Reservation>
     suspend fun getByTrackingCode(code: String): Result<Reservation>
-    suspend fun updateStatus(id: String, status: ReservationStatus): Result<Reservation>
+    suspend fun updateStatus(id: String, status: ReservationStatus): Result<SyncWrite<Reservation>>
     suspend fun updateCriteria(
         id: String,
         notes: String? = null,

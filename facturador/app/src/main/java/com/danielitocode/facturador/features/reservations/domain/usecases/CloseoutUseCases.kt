@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Cancel
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import java.util.UUID
 
 class GetJobCloseoutDataUseCase(
@@ -21,7 +22,7 @@ class CloseJobUseCase(
         laborCharge: Double,
         otherCharge: Double,
         notes: String
-    ): Result<Unit> {
+    ): Result<SyncWrite<Unit>> {
         if (laborCharge < 0.0 || otherCharge < 0.0) {
             return Result.failure(
                 IllegalArgumentException(
@@ -52,7 +53,7 @@ class CancelJobFinancialUseCase(
         customerCharge: Double,
         reason: String,
         notes: String
-    ): Result<String> {
+    ): Result<SyncWrite<String>> {
         val trimmedReason = reason.trim()
         if (trimmedReason.isEmpty()) {
             return Result.failure(IllegalArgumentException("Indica el motivo de cancelación"))

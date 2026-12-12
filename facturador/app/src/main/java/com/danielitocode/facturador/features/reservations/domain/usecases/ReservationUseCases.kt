@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 
 class GetIncomingJobsUseCase(
     private val repository: ReservationRepository
@@ -20,8 +21,10 @@ class GetReservationByIdUseCase(
 class UpdateReservationStatusUseCase(
     private val repository: ReservationRepository
 ) {
-    suspend operator fun invoke(id: String, status: ReservationStatus): Result<Reservation> =
-        repository.updateStatus(id, status)
+    suspend operator fun invoke(
+        id: String,
+        status: ReservationStatus
+    ): Result<SyncWrite<Reservation>> = repository.updateStatus(id, status)
 }
 
 class UpdateJobCriteriaUseCase(

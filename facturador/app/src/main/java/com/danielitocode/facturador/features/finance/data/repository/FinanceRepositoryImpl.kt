@@ -10,6 +10,7 @@ import com.danielitocode.facturador.features.finance.domain.repository.FinanceRe
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
 import com.danielitocode.facturador.infrastructure.sync.QueueResult
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import java.time.Instant
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -55,7 +56,9 @@ class FinanceRepositoryImpl(
             remote.listPaymentsForCharge(chargeId).map { it.toDomain() }
         }
 
-    override suspend fun recordCustomerPayment(input: RecordPaymentInput): Result<String> {
+    override suspend fun recordCustomerPayment(
+        input: RecordPaymentInput
+    ): Result<SyncWrite<String>> {
         val payload = buildJsonObject {
             put("operationKey", input.operationKey)
             put("chargeOperationId", input.chargeOperationId)
@@ -68,10 +71,7 @@ class FinanceRepositoryImpl(
             payload = payload,
             idempotencyKey = input.operationKey
         ).map { result ->
-            when (result) {
-                is QueueResult.Executed -> input.operationKey
-                is QueueResult.Queued -> input.operationKey
-            }
+            SyncWrite(input.operationKey, queued = result is QueueResult.Queued)
         }
     }
 

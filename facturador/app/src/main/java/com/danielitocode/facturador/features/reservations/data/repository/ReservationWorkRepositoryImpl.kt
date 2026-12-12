@@ -16,6 +16,7 @@ import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
 import com.danielitocode.facturador.infrastructure.sync.QueueResult
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
@@ -62,7 +63,7 @@ class ReservationWorkRepositoryImpl(
         }
     }
 
-    override suspend fun addMaterial(input: AddMaterialInput): Result<Unit> {
+    override suspend fun addMaterial(input: AddMaterialInput): Result<SyncWrite<Unit>> {
         val key = "add_mat_${input.reservationId}_${input.productId}_${UUID.randomUUID()}"
         val payload = buildJsonObject {
             put("reservationId", input.reservationId)
@@ -73,16 +74,13 @@ class ReservationWorkRepositoryImpl(
             put("adjustmentPercent", input.adjustmentPercent)
             put("notes", input.notes)
         }
-        val queueResult = mutationQueue.enqueueOrExecute(
+        return mutationQueue.enqueueOrExecute(
             type = MutationTypes.ADD_RESERVATION_MATERIAL,
             payload = payload,
             idempotencyKey = key
-        )
-
-        return queueResult.map { result ->
+        ).map { result ->
             when (result) {
                 is QueueResult.Executed -> {
-                    // Refrescar caché desde remoto si hay red
                     if (networkMonitor.isOnline()) {
                         runCatching {
                             val list = remote.getReservationMaterials(input.reservationId)
@@ -93,9 +91,9 @@ class ReservationWorkRepositoryImpl(
                             )
                         }
                     }
+                    SyncWrite(Unit, queued = false)
                 }
                 is QueueResult.Queued -> {
-                    // Línea optimista en caché para lectura offline inmediata
                     val product = materialsCache.listActiveProducts()
                         .find { it.id == input.productId }
                     val optimistic = ReservationMaterialLine(
@@ -115,6 +113,7 @@ class ReservationWorkRepositoryImpl(
                             pendingSync = true
                         )
                     )
+                    SyncWrite(Unit, queued = true)
                 }
             }
         }
@@ -146,7 +145,7 @@ class ReservationWorkRepositoryImpl(
         }
     }
 
-    override suspend fun closeJob(input: CloseJobInput): Result<Unit> {
+    override suspend fun closeJob(input: CloseJobInput): Result<SyncWrite<Unit>> {
         val payload = buildJsonObject {
             put("operationKey", input.operationKey)
             put("reservationId", input.reservationId)
@@ -158,10 +157,14 @@ class ReservationWorkRepositoryImpl(
             type = MutationTypes.CLOSE_RESERVATION_JOB,
             payload = payload,
             idempotencyKey = input.operationKey
-        ).map { }
+        ).map { result ->
+            SyncWrite(Unit, queued = result is QueueResult.Queued)
+        }
     }
 
-    override suspend fun cancelJobFinancial(input: CancelJobFinancialInput): Result<String> {
+    override suspend fun cancelJobFinancial(
+        input: CancelJobFinancialInput
+    ): Result<SyncWrite<String>> {
         val payload = buildJsonObject {
             put("operationKey", input.operationKey)
             put("reservationId", input.reservationId)
@@ -173,6 +176,8 @@ class ReservationWorkRepositoryImpl(
             type = MutationTypes.CANCEL_RESERVATION_JOB,
             payload = payload,
             idempotencyKey = input.operationKey
-        ).map { input.operationKey }
+        ).map { result ->
+            SyncWrite(input.operationKey, queued = result is QueueResult.Queued)
+        }
     }
 }

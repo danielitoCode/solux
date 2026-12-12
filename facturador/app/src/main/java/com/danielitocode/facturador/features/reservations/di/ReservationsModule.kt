@@ -38,7 +38,8 @@ val reservationsModule = module {
         ReservationRepositoryImpl(
             remote = get(),
             cache = get(),
-            networkMonitor = get()
+            networkMonitor = get(),
+            mutationQueue = get()
         )
     }
     single<ReservationWorkRepository> {

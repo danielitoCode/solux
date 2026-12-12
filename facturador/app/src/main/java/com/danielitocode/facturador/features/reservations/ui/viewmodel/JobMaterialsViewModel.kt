@@ -65,7 +65,8 @@ class JobMaterialsViewModel(
                     product.defaultMarkupPercent > 0 -> AdjustmentType.MARKUP
                     else -> AdjustmentType.NONE
                 },
-                errorMessage = null
+                errorMessage = null,
+                successMessage = null
             )
         }
     }
@@ -93,7 +94,9 @@ class JobMaterialsViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(isSaving = true, errorMessage = null, successMessage = null)
+            }
             addMaterial(
                 AddMaterialInput(
                     reservationId = reservationId,
@@ -104,13 +107,17 @@ class JobMaterialsViewModel(
                     adjustmentPercent = if (state.adjustmentType == AdjustmentType.NONE) 0.0 else percent,
                     notes = state.notes.trim()
                 )
-            ).onSuccess {
+            ).onSuccess { write ->
                 _uiState.update {
                     it.copy(
                         isSaving = false,
                         quantity = "1",
                         notes = "",
-                        errorMessage = null
+                        errorMessage = null,
+                        successMessage = write.message(
+                            synced = "Material agregado",
+                            queuedMsg = "Material guardado en el dispositivo. Se sincronizará al tener red."
+                        )
                     )
                 }
                 load()
@@ -127,7 +134,9 @@ class JobMaterialsViewModel(
 
     fun remove(materialId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(isSaving = true, errorMessage = null, successMessage = null)
+            }
             removeMaterial(materialId)
                 .onSuccess {
                     _uiState.update { it.copy(isSaving = false) }

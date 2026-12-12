@@ -216,6 +216,9 @@ private fun MaterialsPanelContent(
             if (state.errorMessage != null) {
                 Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
             }
+            if (state.successMessage != null) {
+                Text(state.successMessage, color = MaterialTheme.colorScheme.primary)
+            }
 
             if (state.materials.isEmpty()) {
                 Text(

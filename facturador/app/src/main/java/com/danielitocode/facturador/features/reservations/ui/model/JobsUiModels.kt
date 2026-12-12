@@ -14,6 +14,7 @@ data class JobDetailUiState(
     val isLoading: Boolean = true,
     val job: Reservation? = null,
     val errorMessage: String? = null,
+    val successMessage: String? = null,
     val isSaving: Boolean = false,
     val notesDraft: String = ""
 )

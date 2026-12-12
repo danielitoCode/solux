@@ -5,6 +5,7 @@ import com.danielitocode.facturador.features.finance.domain.entities.FinancialOp
 import com.danielitocode.facturador.features.finance.domain.entities.FinancialSummary
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.features.finance.domain.repository.FinanceRepository
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import java.util.UUID
 
 class GetCustomerChargesUseCase(
@@ -34,7 +35,7 @@ class RecordCustomerPaymentUseCase(
         amount: Double,
         description: String = "Cobro de cliente",
         documentReference: String? = null
-    ): Result<String> {
+    ): Result<SyncWrite<String>> {
         if (amount <= 0.0 || !amount.isFinite()) {
             return Result.failure(IllegalArgumentException("El monto del cobro debe ser mayor que 0"))
         }
@@ -50,10 +51,6 @@ class RecordCustomerPaymentUseCase(
     }
 }
 
-/**
- * Resumen del período (default: mes en curso).
- * Si no es admin, devuelve Result.success(null) para no romper la UI de sales/support.
- */
 class GetFinancialSummaryUseCase(
     private val repository: FinanceRepository
 ) {

@@ -46,6 +46,7 @@ fun JobDetailRoute(
         job = state.job,
         notesDraft = state.notesDraft,
         errorMessage = state.errorMessage,
+        successMessage = state.successMessage,
         onNotesChange = viewModel::onNotesChange,
         onSaveNotes = viewModel::saveNotes,
         onChangeStatus = viewModel::changeStatus,
@@ -62,6 +63,7 @@ fun JobDetailScreen(
     job: Reservation?,
     notesDraft: String,
     errorMessage: String?,
+    successMessage: String? = null,
     onNotesChange: (String) -> Unit,
     onSaveNotes: () -> Unit,
     onChangeStatus: (ReservationStatus) -> Unit,
@@ -168,6 +170,9 @@ fun JobDetailScreen(
 
                 if (errorMessage != null) {
                     Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                }
+                if (successMessage != null) {
+                    Text(successMessage, color = MaterialTheme.colorScheme.primary)
                 }
 
                 Button(

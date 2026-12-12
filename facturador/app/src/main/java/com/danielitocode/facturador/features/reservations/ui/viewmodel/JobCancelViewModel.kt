@@ -52,16 +52,19 @@ class JobCancelViewModel(
                 customerCharge = state.customerChargeValue,
                 reason = state.reason,
                 notes = state.notes
-            ).onSuccess { id ->
+            ).onSuccess { write ->
                 _uiState.update {
                     it.copy(
                         isSaving = false,
                         status = ReservationStatus.CANCELLED,
                         expanded = false,
-                        successMessage = "Trabajo cancelado. Ref. liquidación: ${id.take(8)}"
+                        successMessage = write.message(
+                            synced = "Trabajo cancelado. Ref.: ${write.data.take(8)}",
+                            queuedMsg = "Cancelación guardada en el dispositivo. Se sincronizará al tener red."
+                        )
                     )
                 }
-                onCancelled()
+                if (!write.queued) onCancelled()
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
