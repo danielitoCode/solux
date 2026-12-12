@@ -7,10 +7,16 @@ import com.danielitocode.facturador.features.finance.domain.entities.FinancialOp
 import com.danielitocode.facturador.features.finance.domain.entities.FinancialSummary
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.features.finance.domain.repository.FinanceRepository
+import com.danielitocode.facturador.infrastructure.sync.MutationTypes
+import com.danielitocode.facturador.infrastructure.sync.MutationQueue
+import com.danielitocode.facturador.infrastructure.sync.QueueResult
 import java.time.Instant
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class FinanceRepositoryImpl(
-    private val remote: FinanceRemoteDataSource
+    private val remote: FinanceRemoteDataSource,
+    private val mutationQueue: MutationQueue
 ) : FinanceRepository {
 
     override suspend fun getCustomerCharges(): Result<List<CustomerCharge>> = runCatching {
@@ -49,8 +55,25 @@ class FinanceRepositoryImpl(
             remote.listPaymentsForCharge(chargeId).map { it.toDomain() }
         }
 
-    override suspend fun recordCustomerPayment(input: RecordPaymentInput): Result<String> =
-        runCatching { remote.recordCustomerPayment(input) }
+    override suspend fun recordCustomerPayment(input: RecordPaymentInput): Result<String> {
+        val payload = buildJsonObject {
+            put("operationKey", input.operationKey)
+            put("chargeOperationId", input.chargeOperationId)
+            put("amount", input.amount)
+            put("description", input.description)
+            put("documentReference", input.documentReference.orEmpty())
+        }
+        return mutationQueue.enqueueOrExecute(
+            type = MutationTypes.RECORD_CUSTOMER_PAYMENT,
+            payload = payload,
+            idempotencyKey = input.operationKey
+        ).map { result ->
+            when (result) {
+                is QueueResult.Executed -> input.operationKey
+                is QueueResult.Queued -> input.operationKey
+            }
+        }
+    }
 
     override suspend fun getFinancialSummary(
         from: Instant?,

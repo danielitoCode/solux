@@ -38,6 +38,7 @@ import com.danielitocode.facturador.features.projects.ui.screen.ProjectEditorRou
 import com.danielitocode.facturador.features.projects.ui.screen.ProjectsListRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
+import com.danielitocode.facturador.infrastructure.ui.sync.PendingSyncBanner
 
 @Composable
 fun AppNavShell(
@@ -81,25 +82,30 @@ fun AppNavShell(
         },
         modifier = modifier
     ) {
-        when (selectedTopLevel) {
-            AppDestination.TopLevel.Jobs -> {
-                JobsNavHost(backStack = jobsBackStack, modifier = Modifier.fillMaxSize())
-            }
+        Column(Modifier = Modifier.fillMaxSize()) {
+            PendingSyncBanner()
+            Box(modifier = Modifier.weight(1f)) {
+                when (selectedTopLevel) {
+                    AppDestination.TopLevel.Jobs -> {
+                        JobsNavHost(backStack = jobsBackStack, modifier = Modifier.fillMaxSize())
+                    }
 
-            AppDestination.TopLevel.Finance -> {
-                FinanceNavHost(backStack = financeBackStack, modifier = Modifier.fillMaxSize())
-            }
+                    AppDestination.TopLevel.Finance -> {
+                        FinanceNavHost(backStack = financeBackStack, modifier = Modifier.fillMaxSize())
+                    }
 
-            AppDestination.TopLevel.Projects -> {
-                ProjectsNavHost(backStack = projectsBackStack, modifier = Modifier.fillMaxSize())
-            }
+                    AppDestination.TopLevel.Projects -> {
+                        ProjectsNavHost(backStack = projectsBackStack, modifier = Modifier.fillMaxSize())
+                    }
 
-            AppDestination.TopLevel.Catalog -> {
-                CatalogNavHost(backStack = catalogBackStack, modifier = Modifier.fillMaxSize())
-            }
+                    AppDestination.TopLevel.Catalog -> {
+                        CatalogNavHost(backStack = catalogBackStack, modifier = Modifier.fillMaxSize())
+                    }
 
-            AppDestination.TopLevel.Account -> {
-                AccountSection(displayName = userDisplayName, onLogout = onLogout)
+                    AppDestination.TopLevel.Account -> {
+                        AccountSection(displayName = userDisplayName, onLogout = onLogout)
+                    }
+                }
             }
         }
     }

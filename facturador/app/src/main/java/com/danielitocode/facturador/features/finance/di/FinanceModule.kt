@@ -15,7 +15,12 @@ import org.koin.dsl.module
 
 val financeModule = module {
     single { FinanceRemoteDataSource(clientProvider = get()) }
-    single<FinanceRepository> { FinanceRepositoryImpl(remote = get()) }
+    single<FinanceRepository> {
+        FinanceRepositoryImpl(
+            remote = get(),
+            mutationQueue = get()
+        )
+    }
 
     factory { GetCustomerChargesUseCase(repository = get()) }
     factory { GetCustomerChargeUseCase(repository = get()) }

@@ -30,7 +30,12 @@ val reservationsModule = module {
     single { ReservationRemoteDataSource(clientProvider = get()) }
     single { ReservationWorkRemoteDataSource(clientProvider = get()) }
     single<ReservationRepository> { ReservationRepositoryImpl(remote = get()) }
-    single<ReservationWorkRepository> { ReservationWorkRepositoryImpl(remote = get()) }
+    single<ReservationWorkRepository> {
+        ReservationWorkRepositoryImpl(
+            remote = get(),
+            mutationQueue = get()
+        )
+    }
 
     factory { GetIncomingJobsUseCase(repository = get()) }
     factory { GetReservationByIdUseCase(repository = get()) }
