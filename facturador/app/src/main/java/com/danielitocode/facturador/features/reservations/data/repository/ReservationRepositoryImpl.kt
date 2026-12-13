@@ -16,7 +16,6 @@ import com.danielitocode.facturador.infrastructure.sync.QueueResult
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.JsonNull
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -116,7 +115,7 @@ class ReservationRepositoryImpl(
             put("preferredDate", local.preferredDate)
             put("preferredTimeSlot", local.preferredTimeSlot)
             put("address", local.address)
-            put("notes", local.notes ?: JsonNull)
+            put("notes", local.notes)
         }
         val result = mutationQueue.enqueueOrExecute(
             type = MutationTypes.CREATE_RESERVATION,
