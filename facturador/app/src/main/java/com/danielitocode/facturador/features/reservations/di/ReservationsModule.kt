@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.reservations.di
 
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.repository.ReservationRepositoryImpl
@@ -72,7 +73,8 @@ val reservationsModule = module {
             getById = get(),
             updateStatus = get(),
             updateCriteria = get(),
-            cancelJob = get()
+            cancelJob = get(),
+            getSessionUser = get()
         )
     }
     viewModel { (reservationId: String) ->
