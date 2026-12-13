@@ -3,6 +3,7 @@ package com.danielitocode.facturador.features.reservations.domain.usecases
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 
@@ -16,6 +17,13 @@ class GetReservationByIdUseCase(
     private val repository: ReservationRepository
 ) {
     suspend operator fun invoke(id: String): Result<Reservation> = repository.getById(id)
+}
+
+class CreateReservationUseCase(
+    private val repository: ReservationRepository
+) {
+    suspend operator fun invoke(input: CreateReservationInput): Result<SyncWrite<Reservation>> =
+        repository.create(input)
 }
 
 class UpdateReservationStatusUseCase(
