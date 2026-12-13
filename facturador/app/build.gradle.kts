@@ -112,8 +112,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Firma: usar signingConfigs de CI o local cuando exista
+            // mapping para desofuscar crashlytics / logcat
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
         }
+    }
+
+    // Genera mapping.txt en outputs/mapping/release/
+    androidResources {
+        // evita strip agresivo de raw Lottie / mipmaps referenciados por código
     }
 
     compileOptions {

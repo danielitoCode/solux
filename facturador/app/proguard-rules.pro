@@ -1,104 +1,156 @@
 # =============================================================================
-# Facturador (Solux operativa) — reglas R8 / ProGuard
-# Minify + obfuscate + shrinkResources sin romper Supabase, Room, Koin, etc.
+# Facturador — R8 / ProGuard (release)
+# Crash al abrir suele ser: Room *_Impl, WorkManager Worker, serializers, Koin.
 # =============================================================================
 
-# --- General Kotlin / Android ---
--keepattributes Signature,InnerClasses,EnclosingMethod
--keepattributes RuntimeVisibleAnnotations,AnnotationDefault
--keepattributes *Annotation*
+-keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault,*Annotation*
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+-keepattributes MetaData
 
+# No eliminar código “no usado” de forma agresiva en libs con reflexión
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn org.slf4j.**
+-dontwarn kotlinx.atomicfu.**
+
+# -----------------------------------------------------------------------------
+# App (todo el package: DI modules, VMs, entidades, DTOs)
+# -----------------------------------------------------------------------------
+-keep class com.danielitocode.facturador.** { *; }
+-keep interface com.danielitocode.facturador.** { *; }
+-keepclassmembers class com.danielitocode.facturador.** { *; }
+-keepnames class com.danielitocode.facturador.**
+
+# -----------------------------------------------------------------------------
+# Kotlin / coroutines
+# -----------------------------------------------------------------------------
+-keep class kotlin.Metadata { *; }
+-keepclassmembers class kotlin.Metadata { public <methods>; }
 -dontwarn kotlinx.coroutines.**
 -keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
+-keepclassmembernames class kotlinx.** { volatile <fields>; }
 
-# --- Kotlinx Serialization (DTOs @Serializable) ---
+# -----------------------------------------------------------------------------
+# Kotlinx Serialization
+# -----------------------------------------------------------------------------
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt
--keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
--keepclasseswithmembers class kotlinx.serialization.json.** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
--keep,includedescriptorclasses class com.danielitocode.facturador.**$$serializer {
-    *** INSTANCE;
-}
+
+-keep,includedescriptorclasses class com.danielitocode.facturador.**$$serializer { *; }
 -keepclassmembers class com.danielitocode.facturador.** {
     *** Companion;
 }
 -keepclasseswithmembers class com.danielitocode.facturador.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep class com.danielitocode.facturador.** { *; }
 
-# --- App package (ViewModels, DI modules, navigation keys) ---
--keep class com.danielitocode.facturador.FacturadorApp { *; }
--keep class com.danielitocode.facturador.MainActivity { *; }
--keep class * extends androidx.lifecycle.ViewModel { *; }
--keep class * extends androidx.lifecycle.AndroidViewModel { *; }
+-keep class kotlinx.serialization.** { *; }
+-keepclassmembers class kotlinx.serialization.** { *; }
+-keep class kotlinx.serialization.json.** { *; }
 
-# --- Koin ---
--keep class org.koin.** { *; }
--keep class kotlin.Metadata { *; }
--keepclassmembers class * {
-    @org.koin.core.annotation.* <methods>;
+-if @kotlinx.serialization.Serializable class **
+-keepclassmembers class <1> {
+    static <1>$Companion Companion;
 }
+-if @kotlinx.serialization.Serializable class ** {
+    static **$* *;
+}
+-keepclassmembers class <2>$\w*Serializer {
+    *** INSTANCE;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# -----------------------------------------------------------------------------
+# Koin (+ KoinComponent en SyncWorker)
+# -----------------------------------------------------------------------------
+-keep class org.koin.** { *; }
+-keep interface org.koin.** { *; }
+-keep class * implements org.koin.core.component.KoinComponent { *; }
 -dontwarn org.koin.**
 
-# --- Room 3 ---
+# -----------------------------------------------------------------------------
+# Room 3 — Impl generadas por KSP (Class.forName al abrir DB)
+# -----------------------------------------------------------------------------
 -keep class * extends androidx.room3.RoomDatabase { *; }
 -keep @androidx.room3.Entity class * { *; }
 -keep @androidx.room3.Dao class * { *; }
+-keep class * extends androidx.room3.SharedSQLiteStatement { *; }
+-keep class **.*_Impl { *; }
+-keep class **.*_Impl$* { *; }
 -dontwarn androidx.room3.paging.**
 
-# --- WorkManager ---
--keep class * extends androidx.work.Worker { *; }
--keep class * extends androidx.work.CoroutineWorker { *; }
+# -----------------------------------------------------------------------------
+# WorkManager — instancia SyncWorker por nombre de clase
+# -----------------------------------------------------------------------------
+-keep class * extends androidx.work.Worker {
+    public <init>(android.content.Context,androidx.work.WorkerParameters);
+}
+-keep class * extends androidx.work.CoroutineWorker {
+    public <init>(android.content.Context,androidx.work.WorkerParameters);
+}
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context,androidx.work.WorkerParameters);
 }
+-keep class com.danielitocode.facturador.infrastructure.sync.SyncWorker {
+    public <init>(android.content.Context,androidx.work.WorkerParameters);
+    *;
+}
 
-# --- Supabase-kt + Ktor ---
+# -----------------------------------------------------------------------------
+# Supabase-kt + Ktor (+ ServiceLoader de engines)
+# -----------------------------------------------------------------------------
 -keep class io.github.jan.supabase.** { *; }
 -keep class io.ktor.** { *; }
+-keep class io.ktor.client.engine.okhttp.** { *; }
+-keep class io.ktor.client.engine.android.** { *; }
 -dontwarn io.ktor.**
 -dontwarn io.github.jan.supabase.**
--dontwarn org.slf4j.**
--dontwarn kotlinx.atomicfu.**
 
-# Reflection / serializers usados por clientes HTTP
+-keepnames class kotlinx.serialization.internal.** { *; }
 -keepclassmembers class * {
     @kotlinx.serialization.SerialName <fields>;
 }
 
-# --- Coil 3 ---
+# ServiceLoader / META-INF services
+-keep class * implements java.util.ServiceLoader
+-keepnames class * implements java.util.Iterator
+
+# -----------------------------------------------------------------------------
+# Coil 3 / Lottie / OkHttp
+# -----------------------------------------------------------------------------
 -keep class coil3.** { *; }
 -dontwarn coil3.**
-
-# --- Lottie ---
 -keep class com.airbnb.lottie.** { *; }
 -dontwarn com.airbnb.lottie.**
-
-# --- OkHttp / Okio (transitivo Coil / Ktor) ---
--dontwarn okhttp3.**
--dontwarn okio.**
 -keep class okhttp3.** { *; }
 -keep interface okhttp3.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
 
-# --- Compose / Material (evitar strip de clases usadas por reflection rara) ---
+# Recursos Lottie (raw)
+-keepclassmembers class **.R$raw { public static <fields>; }
+-keepclassmembers class **.R$drawable { public static <fields>; }
+
+# -----------------------------------------------------------------------------
+# Compose / lifecycle
+# -----------------------------------------------------------------------------
 -dontwarn androidx.compose.**
 -keep class androidx.compose.runtime.** { *; }
+-keep class * extends androidx.lifecycle.ViewModel { *; }
+-keep class * extends androidx.lifecycle.AndroidViewModel { *; }
 
-# --- Enums de dominio (status, layout, etc.) ---
--keepclassmembers enum com.danielitocode.facturador.** {
+# -----------------------------------------------------------------------------
+# Parcelable / enums
+# -----------------------------------------------------------------------------
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final ** CREATOR;
+}
+-keepclassmembers enum * {
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
 
-# --- Parcelable / Serializable por si alguna key de Nav se serializa ---
--keepclassmembers class * implements android.os.Parcelable {
-    public static final ** CREATOR;
-}
-
-# --- BuildConfig ---
+# BuildConfig
 -keep class com.danielitocode.facturador.BuildConfig { *; }
