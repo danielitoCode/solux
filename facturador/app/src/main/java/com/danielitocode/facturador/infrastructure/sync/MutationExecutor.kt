@@ -28,6 +28,20 @@ class MutationExecutor(
     suspend fun execute(type: String, payloadJson: String): Result<Unit> = runCatching {
         val root = json.parseToJsonElement(payloadJson).jsonObject
         when (type) {
+            MutationTypes.CREATE_RESERVATION -> {
+                reservationRemote.createReservation(
+                    id = root.string("reservationId"),
+                    customerName = root.string("customerName"),
+                    customerEmail = root.string("customerEmail"),
+                    customerPhone = root.string("customerPhone"),
+                    serviceCategory = root.string("serviceCategory"),
+                    preferredDate = root.string("preferredDate"),
+                    preferredTimeSlot = root.string("preferredTimeSlot"),
+                    address = root.stringOrNull("address").orEmpty(),
+                    notes = root.stringOrNull("notes")
+                )
+            }
+
             MutationTypes.ADD_RESERVATION_MATERIAL -> {
                 workRemote.addMaterial(
                     AddMaterialInput(
