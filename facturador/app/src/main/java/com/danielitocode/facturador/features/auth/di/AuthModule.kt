@@ -7,6 +7,8 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.auth.domain.usecases.GetUserPermissionsUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.HasFeatureUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.ObserveAuthStateUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.ObservePermissionRevisionUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.RefreshSessionUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.SignInUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.SignOutUseCase
 import com.danielitocode.facturador.features.auth.ui.viewmodel.AuthViewModel
@@ -23,13 +25,16 @@ val authModule = module {
     factory { GetUserPermissionsUseCase(repository = get()) }
     factory { ObserveAuthStateUseCase(repository = get()) }
     factory { HasFeatureUseCase(repository = get()) }
+    factory { RefreshSessionUseCase(repository = get()) }
+    factory { ObservePermissionRevisionUseCase(repository = get()) }
 
     viewModel {
         AuthViewModel(
             signIn = get(),
             signOut = get(),
             getSessionUser = get(),
-            observeAuthState = get()
+            observeAuthState = get(),
+            refreshSession = get()
         )
     }
 }

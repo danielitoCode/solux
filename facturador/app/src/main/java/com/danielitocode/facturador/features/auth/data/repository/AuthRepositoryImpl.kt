@@ -10,6 +10,8 @@ import com.danielitocode.facturador.features.auth.domain.entities.UserPermission
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,16 +27,29 @@ class AuthRepositoryImpl(
 
     private val sessionTtlMs = 45_000L
 
+    private val _permissionRevision = MutableStateFlow(0L)
+
+    private fun bumpPermissionRevision() {
+        _permissionRevision.value = _permissionRevision.value + 1L
+    }
+
     private fun invalidateCache() {
         cachedUser = null
         cachedPermissions = emptyList()
         cacheAtMs = 0L
+        bumpPermissionRevision()
     }
 
     private fun writeCache(user: User?, permissions: List<UserPermissionGrant> = emptyList()) {
+        val previousKeys = cachedPermissions.map { it.featureKey to it.canRead to it.canWrite }.toSet()
+        val nextKeys = permissions.map { it.featureKey to it.canRead to it.canWrite }.toSet()
+        val userChanged = cachedUser?.id != user?.id || cachedUser?.role != user?.role
         cachedUser = user
         cachedPermissions = permissions
         cacheAtMs = System.currentTimeMillis()
+        if (userChanged || previousKeys != nextKeys) {
+            bumpPermissionRevision()
+        }
     }
 
     override suspend fun signIn(email: String, password: String): Result<User> = runCatching {
@@ -62,19 +77,48 @@ class AuthRepositoryImpl(
                 return@runCatching cachedUser
             }
         }
+        loadSessionFromRemote(forcePermissions = true)
+    }
+
+    override suspend fun refreshSession(force: Boolean): Result<User?> = runCatching {
+        if (!force) {
+            mutex.withLock {
+                val now = System.currentTimeMillis()
+                if (cachedUser != null && now - cacheAtMs < sessionTtlMs) {
+                    return@runCatching cachedUser
+                }
+            }
+        }
+        loadSessionFromRemote(forcePermissions = true)
+    }
+
+    private suspend fun loadSessionFromRemote(forcePermissions: Boolean): User? {
         val userId = remote.currentUserId() ?: run {
             mutex.withLock { writeCache(null) }
-            return@runCatching null
+            return null
         }
-        val profile = remote.getProfile(userId)
+        val profile = try {
+            remote.getProfile(userId)
+        } catch (_: Exception) {
+            // Offline: conserva caché si existe
+            return mutex.withLock { cachedUser }
+        }
         if (profile == null) {
             mutex.withLock { writeCache(null) }
-            return@runCatching null
+            return null
         }
         val user = profile.toDomain()
-        val permissions = loadPermissions(userId)
+        val permissions = try {
+            if (forcePermissions) {
+                loadPermissions(userId)
+            } else {
+                mutex.withLock { cachedPermissions }.ifEmpty { loadPermissions(userId) }
+            }
+        } catch (_: Exception) {
+            mutex.withLock { cachedPermissions }
+        }
         mutex.withLock { writeCache(user, permissions) }
-        user
+        return user
     }
 
     override suspend fun getUserPermissions(userId: String): Result<List<UserPermissionGrant>> =
@@ -82,7 +126,10 @@ class AuthRepositoryImpl(
             val grants = loadPermissions(userId)
             mutex.withLock {
                 if (cachedUser?.id == userId) {
+                    val previous = cachedPermissions.map { it.featureKey to it.canRead to it.canWrite }.toSet()
+                    val next = grants.map { it.featureKey to it.canRead to it.canWrite }.toSet()
                     cachedPermissions = grants
+                    if (previous != next) bumpPermissionRevision()
                 }
             }
             grants
@@ -99,14 +146,14 @@ class AuthRepositoryImpl(
         }
     }
 
+    override fun observePermissionRevision(): Flow<Long> = _permissionRevision.asStateFlow()
+
     override fun hasFeature(feature: FeatureKey, access: FeatureAccess): Boolean {
         val user = cachedUser ?: return false
         if (!user.isActive) return false
-        // Admin: full access (same philosophy as web BO)
         if (user.role == UserRole.ADMIN) return true
         val grant = cachedPermissions.find { it.featureKey == feature } ?: return false
         if (grant.expiresAt != null) {
-            // Simple ISO instant check; invalid parse → treat as expired
             try {
                 val exp = java.time.Instant.parse(grant.expiresAt).toEpochMilli()
                 if (exp <= System.currentTimeMillis()) return false

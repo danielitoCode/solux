@@ -30,9 +30,11 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.danielitocode.facturador.features.auth.domain.usecases.HasFeatureUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.ObservePermissionRevisionUseCase
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogEditorRoute
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogListRoute
 import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
@@ -72,9 +74,13 @@ fun AppNavShell(
     userDisplayName: String,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
-    hasFeature: HasFeatureUseCase = koinInject()
+    hasFeature: HasFeatureUseCase = koinInject(),
+    observePermissionRevision: ObservePermissionRevisionUseCase = koinInject()
 ) {
-    val allowedTopLevels = remember(hasFeature) {
+    val permissionRevision by observePermissionRevision()
+        .collectAsStateWithLifecycle(initialValue = 0L)
+
+    val allowedTopLevels = remember(permissionRevision, hasFeature) {
         hasFeature.allowedTopLevels()
     }
 
@@ -86,7 +92,6 @@ fun AppNavShell(
         )
     }
 
-    // Si el tab guardado ya no está permitido, saltar al primero disponible
     LaunchedEffect(allowedTopLevels) {
         if (selectedTopLevel !in allowedTopLevels) {
             selectedTopLevel = allowedTopLevels.firstOrNull {

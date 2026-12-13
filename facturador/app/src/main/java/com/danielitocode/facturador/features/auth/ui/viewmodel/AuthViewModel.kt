@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.ObserveAuthStateUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.RefreshSessionUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.SignInUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.SignOutUseCase
 import com.danielitocode.facturador.features.auth.ui.model.LoginUiState
@@ -17,7 +18,8 @@ class AuthViewModel(
     private val signIn: SignInUseCase,
     private val signOut: SignOutUseCase,
     private val getSessionUser: GetSessionUserUseCase,
-    private val observeAuthState: ObserveAuthStateUseCase
+    private val observeAuthState: ObserveAuthStateUseCase,
+    private val refreshSession: RefreshSessionUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -89,6 +91,22 @@ class AuthViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    /**
+     * Llamar al volver a foreground (Lifecycle STARTED).
+     * Refresca perfil + user_permissions sin bloquear la UI con spinner de login.
+     */
+    fun onAppForeground() {
+        if (!_uiState.value.isAuthenticated) return
+        viewModelScope.launch {
+            refreshSession(force = true)
+                .onSuccess { user ->
+                    _uiState.update { it.copy(user = user) }
+                }
+                // Fallo de red: se mantiene caché; no molestar al usuario
+                .onFailure { /* keep cache */ }
         }
     }
 

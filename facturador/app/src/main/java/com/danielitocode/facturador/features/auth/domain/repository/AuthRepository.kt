@@ -19,6 +19,12 @@ interface AuthRepository {
     /** Usuario de sesión actual (profile staff activo) o null si no hay sesión. */
     suspend fun getSessionUser(): Result<User?>
 
+    /**
+     * Recarga perfil + permisos desde red (ignora TTL si [force]).
+     * Usado al volver a foreground.
+     */
+    suspend fun refreshSession(force: Boolean = true): Result<User?>
+
     /** Grants de permisos del usuario (user_permissions). */
     suspend fun getUserPermissions(userId: String): Result<List<UserPermissionGrant>>
 
@@ -27,6 +33,12 @@ interface AuthRepository {
      * Emite User? — null cuando no hay sesión.
      */
     fun observeAuthState(): Flow<User?>
+
+    /**
+     * Sube cuando cambian los grants en memoria (login, refresh, logout).
+     * La nav observa este flujo para recomponerse.
+     */
+    fun observePermissionRevision(): Flow<Long>
 
     /**
      * Comprueba si el usuario en sesión tiene acceso a la feature.
