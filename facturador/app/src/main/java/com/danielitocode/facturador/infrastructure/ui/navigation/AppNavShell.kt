@@ -394,7 +394,10 @@ private fun AccountSection(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(modifier = modifier.fillMaxSize()) { padding ->
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
