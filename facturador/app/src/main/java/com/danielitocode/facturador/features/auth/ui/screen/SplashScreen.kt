@@ -36,12 +36,12 @@ import com.danielitocode.facturador.R
 import kotlinx.coroutines.delay
 
 /**
- * Carga en frío: Lottie de marca + jerarquía tipográfica mientras
- * AuthViewModel valida sesión. No muestra el formulario de login.
+ * Gate visual de sesión: Lottie + marca mientras se valida.
+ * No muestra formulario de login.
  *
- * Solo llama [onReady] cuando:
- *  - pasó el tiempo mínimo de marca, y
- *  - [isCheckingSession] es false (sesión resuelta: hay user o no).
+ * [onReady] solo cuando:
+ *  - pasó [minDisplayMs], y
+ *  - [isCheckingSession] es false (sesión resuelta: válida o no).
  */
 @Composable
 fun SplashScreen(
@@ -63,8 +63,9 @@ fun SplashScreen(
         speed = 1.35f,
     )
 
-    var minElapsed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    var minElapsed by remember(minDisplayMs) { mutableStateOf(false) }
+    LaunchedEffect(minDisplayMs) {
+        minElapsed = false
         delay(minDisplayMs)
         minElapsed = true
     }

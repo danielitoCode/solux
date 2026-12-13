@@ -15,7 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -58,23 +58,35 @@ private fun AuthGate(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Solo arranque en frío: tras el primer resolve no volvemos al splash (p. ej. logout).
-    var splashFinished by rememberSaveable { mutableStateOf(false) }
+    // Primer ON_START = arranque (bootstrap ya corre). Siguientes = vuelta de background.
+    var hasPassedFirstStart by remember { mutableStateOf(false) }
+    // Primer splash (marca larga); revalidaciones posteriores más cortas.
+    var isColdSplash by remember { mutableStateOf(true) }
 
-    DisposableEffect(lifecycleOwner, state.isAuthenticated) {
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START && state.isAuthenticated) {
-                viewModel.onAppForeground()
+            if (event == Lifecycle.Event.ON_START) {
+                if (!hasPassedFirstStart) {
+                    hasPassedFirstStart = true
+                    // Cold start: bootstrapSession() en el ViewModel ya puso isCheckingSession=true.
+                } else {
+                    // Desde segundo plano / otra Activity: revalidar con Splash.
+                    viewModel.revalidateSession()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Gate: mientras se valida sesión o no cumplió el mínimo del splash → Splash.
-    // Nunca Login/Shell hasta isCheckingSession == false.
+    /*
+     * Regla única:
+     *  - validando sesión → Splash (nunca Login)
+     *  - sesión válida → Shell
+     *  - sesión inválida → Login
+     */
     val phase = when {
-        state.isCheckingSession || !splashFinished -> AppEntryPhase.Splash
+        state.isCheckingSession -> AppEntryPhase.Splash
         state.isAuthenticated -> AppEntryPhase.Shell
         else -> AppEntryPhase.Login
     }
@@ -91,11 +103,10 @@ private fun AuthGate(
             AppEntryPhase.Splash -> {
                 SplashScreen(
                     isCheckingSession = state.isCheckingSession,
+                    minDisplayMs = if (isColdSplash) 1_400L else 450L,
                     onReady = {
-                        // Solo marca fin de splash si la sesión ya se resolvió
-                        if (!state.isCheckingSession) {
-                            splashFinished = true
-                        }
+                        // Solo se llama cuando !isCheckingSession (SplashScreen lo garantiza).
+                        isColdSplash = false
                     }
                 )
             }

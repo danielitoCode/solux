@@ -25,7 +25,7 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
-    /** Hasta que termine bootstrap no dejamos que el flow de auth cierre el gate. */
+    /** Hasta que termine el primer bootstrap no dejamos que el flow cierre el gate. */
     @Volatile
     private var sessionBootstrapCompleted: Boolean = false
 
@@ -101,17 +101,40 @@ class AuthViewModel(
     }
 
     /**
-     * Llamar al volver a foreground (Lifecycle STARTED).
-     * Refresca perfil + user_permissions sin bloquear la UI con spinner de login.
+     * Revalida sesión (arranque en frío ya cubierto por [bootstrapSession]).
+     * Usar al volver de segundo plano: pone [isCheckingSession]=true → UI muestra Splash
+     * hasta resolver; Login solo si no hay sesión válida.
      */
-    fun onAppForeground() {
-        if (!_uiState.value.isAuthenticated) return
+    fun revalidateSession() {
+        if (_uiState.value.isLoading) return
+        if (_uiState.value.isCheckingSession) return
+
         viewModelScope.launch {
-            refreshSession(force = true)
-                .onSuccess { user ->
-                    _uiState.update { it.copy(user = user) }
+            _uiState.update { it.copy(isCheckingSession = true, errorMessage = null) }
+
+            // Preferir refresh si había sesión; si falla o no hay user, getSessionUser.
+            val refreshed = refreshSession(force = true)
+            if (refreshed.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        isCheckingSession = false,
+                        user = refreshed.getOrNull()
+                    )
                 }
-                .onFailure { /* keep cache */ }
+                return@launch
+            }
+
+            getSessionUser()
+                .onSuccess { user ->
+                    _uiState.update {
+                        it.copy(isCheckingSession = false, user = user)
+                    }
+                }
+                .onFailure {
+                    _uiState.update {
+                        it.copy(isCheckingSession = false, user = null)
+                    }
+                }
         }
     }
 
@@ -143,8 +166,8 @@ class AuthViewModel(
     private fun collectAuthState() {
         viewModelScope.launch {
             observeAuthState().collect { user ->
-                // No cerrar el gate de splash: solo el bootstrap decide isCheckingSession.
-                if (!sessionBootstrapCompleted) {
+                // No cerrar el gate de splash: solo bootstrap / revalidate controlan isCheckingSession.
+                if (!sessionBootstrapCompleted || _uiState.value.isCheckingSession) {
                     if (user != null) {
                         _uiState.update { it.copy(user = user) }
                     }
@@ -153,7 +176,6 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         user = user,
-                        isCheckingSession = false,
                         isLoading = false
                     )
                 }
