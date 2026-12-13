@@ -4,17 +4,26 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielitocode.facturador.features.auth.ui.screen.LoginRoute
+import com.danielitocode.facturador.features.auth.ui.screen.SplashScreen
 import com.danielitocode.facturador.features.auth.ui.viewmodel.AuthViewModel
 import com.danielitocode.facturador.infrastructure.ui.navigation.AppNavShell
 import com.danielitocode.facturador.ui.foundation.SolarBackdrop
@@ -36,12 +45,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class AppEntryPhase {
+    Splash,
+    Login,
+    Shell
+}
+
 @Composable
 private fun AuthGate(
     viewModel: AuthViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Solo en arranque en frío; tras el primer resolve no volvemos al splash
+    var splashFinished by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, state.isAuthenticated) {
         val observer = LifecycleEventObserver { _, event ->
@@ -53,22 +71,43 @@ private fun AuthGate(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    when {
-        state.isCheckingSession -> {
-            LoginRoute(viewModel = viewModel)
-        }
+    val phase = when {
+        !splashFinished -> AppEntryPhase.Splash
+        state.isAuthenticated -> AppEntryPhase.Shell
+        else -> AppEntryPhase.Login
+    }
 
-        state.isAuthenticated -> {
-            AppNavShell(
-                userDisplayName = state.user?.fullName.orEmpty().ifBlank {
-                    state.user?.email.orEmpty()
-                },
-                onLogout = viewModel::logout
-            )
-        }
+    AnimatedContent(
+        targetState = phase,
+        transitionSpec = {
+            fadeIn(tween(280)) togetherWith fadeOut(tween(180))
+        },
+        label = "app-entry",
+        modifier = Modifier.fillMaxSize()
+    ) { current ->
+        when (current) {
+            AppEntryPhase.Splash -> {
+                SplashScreen(
+                    isCheckingSession = state.isCheckingSession,
+                    onReady = { splashFinished = true }
+                )
+            }
 
-        else -> {
-            LoginRoute(viewModel = viewModel)
+            AppEntryPhase.Shell -> {
+                AppNavShell(
+                    userDisplayName = state.user?.fullName.orEmpty().ifBlank {
+                        state.user?.email.orEmpty()
+                    },
+                    onLogout = viewModel::logout
+                )
+            }
+
+            AppEntryPhase.Login -> {
+                LoginRoute(
+                    viewModel = viewModel,
+                    // Ya se vio Lottie en splash: evita repetir si el Login lo soporta
+                )
+            }
         }
     }
 }
