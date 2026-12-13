@@ -102,10 +102,7 @@ private fun AuthGate(
             }
 
             AppEntryPhase.Login -> {
-                LoginRoute(
-                    viewModel = viewModel,
-                    animateLogo = false
-                )
+                LoginRoute(viewModel = viewModel)
             }
         }
     }
