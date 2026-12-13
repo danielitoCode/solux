@@ -12,6 +12,7 @@ data class JobsListUiState(
 
 data class JobDetailUiState(
     val isLoading: Boolean = true,
+    val isAdmin: Boolean = false,
     val job: Reservation? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null,
