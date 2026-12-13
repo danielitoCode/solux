@@ -10,15 +10,20 @@ import com.danielitocode.facturador.features.finance.domain.usecases.GetFinancia
 import com.danielitocode.facturador.features.finance.domain.usecases.RecordCustomerPaymentUseCase
 import com.danielitocode.facturador.features.finance.ui.viewmodel.ChargeDetailViewModel
 import com.danielitocode.facturador.features.finance.ui.viewmodel.FinanceListViewModel
+import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val financeModule = module {
     single { FinanceRemoteDataSource(clientProvider = get()) }
+    single { get<FacturadorDatabase>().financeCacheDao() }
+
     single<FinanceRepository> {
         FinanceRepositoryImpl(
             remote = get(),
-            mutationQueue = get()
+            mutationQueue = get(),
+            cache = get(),
+            networkMonitor = get()
         )
     }
 
