@@ -12,6 +12,7 @@ import com.danielitocode.facturador.features.reservations.domain.usecases.AddJob
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobFinancialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.CreateReservationUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetIncomingJobsUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
@@ -53,6 +54,7 @@ val reservationsModule = module {
     }
 
     factory { GetIncomingJobsUseCase(repository = get()) }
+    factory { CreateReservationUseCase(repository = get(), getSessionUser = get()) }
     factory { GetReservationByIdUseCase(repository = get()) }
     factory { UpdateReservationStatusUseCase(repository = get()) }
     factory { UpdateJobCriteriaUseCase(repository = get()) }
