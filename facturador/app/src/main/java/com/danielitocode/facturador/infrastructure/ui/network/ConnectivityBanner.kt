@@ -67,7 +67,7 @@ fun ConnectivityBanner(
         StatusRow(
             icon = Icons.Filled.WifiOff,
             text = "Sin conexión · trabajando en modo offline",
-            containerColor = MaterialTheme.colorScheme.errorContainer,
+            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.94f),
             contentColor = MaterialTheme.colorScheme.onErrorContainer
         )
     }
@@ -81,7 +81,7 @@ fun ConnectivityBanner(
         StatusRow(
             icon = Icons.Filled.CloudDone,
             text = "Conexión restablecida · sincronizando si hay pendientes",
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
     }
