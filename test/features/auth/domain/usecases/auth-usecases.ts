@@ -27,6 +27,7 @@ describe('auth-usecases', () => {
       signIn: vi.fn(),
       signOut: vi.fn(),
       getSessionUser: vi.fn(),
+      getUserPermissions: vi.fn().mockResolvedValue([]),
       onAuthStateChange: vi.fn()
     };
   });
