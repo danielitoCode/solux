@@ -49,66 +49,18 @@ import com.danielitocode.facturador.ui.theme.SoluxTheme
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
-
-
-/** Resplandor solar (amarillo) arriba y destello de hoja (verde) abajo; "respira" lentamente. */
-@Composable
-fun SoluxBackdrop(modifier: Modifier = Modifier) {
-    val extra = SoluxTheme.extra
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val breathe by rememberInfiniteTransition(label = "backdrop").animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "breathe",
-    )
-
-    Canvas(modifier.fillMaxSize()) {
-        val sunRadius = size.width * 0.95f * breathe
-        val sunCenter = Offset(size.width * 0.5f, -size.height * 0.04f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    extra.sun.copy(alpha = if (dark) 0.14f else 0.30f),
-                    Color.Transparent,
-                ),
-                center = sunCenter,
-                radius = sunRadius,
-            ),
-            radius = sunRadius,
-            center = sunCenter,
-        )
-
-        val leafRadius = size.width * 0.8f * (2f - breathe)
-        val leafCenter = Offset(size.width, size.height)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    extra.leaf.copy(alpha = if (dark) 0.12f else 0.18f),
-                    Color.Transparent,
-                ),
-                center = leafCenter,
-                radius = leafRadius,
-            ),
-            radius = leafRadius,
-            center = leafCenter,
-        )
-    }
-}
-
-
 /**
- * Fondo de marca compartido (login + app):
- * resplandor solar superior + acento hoja inferior, con respiración sutil.
- * Se adapta a light/dark vía alpha y SoluxTheme.extra.
+ * Fondo de marca de toda la app (mismo que Login):
+ * 1) color [MaterialTheme.colorScheme.background]
+ * 2) resplandor solar arriba + hoja abajo, con respiración sutil
+ *
+ * Dibujarlo una sola vez en [MainActivity]; las pantallas hijas deben ser transparentes.
  */
 @Composable
 fun SolarBackdrop(modifier: Modifier = Modifier) {
     val extra = SoluxTheme.extra
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
     val breathe by rememberInfiniteTransition(label = "backdrop").animateFloat(
         initialValue = 0.88f,
         targetValue = 1.12f,
@@ -119,7 +71,11 @@ fun SolarBackdrop(modifier: Modifier = Modifier) {
         label = "breathe",
     )
 
-    Canvas(modifier = modifier.fillMaxSize()) {
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .background(scheme.background),
+    ) {
         val sunRadius = size.width * 0.95f * breathe
         val sunCenter = Offset(size.width * 0.5f, -size.height * 0.04f)
         drawCircle(
@@ -152,6 +108,11 @@ fun SolarBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+/** Alias: mismo fondo que Login / root. Preferir no dibujarlo de nuevo en cada pantalla. */
+@Composable
+fun SoluxBackdrop(modifier: Modifier = Modifier) {
+    SolarBackdrop(modifier)
+}
 
 /** Botón píldora con degradado de marca y rebote al pulsar. */
 @Composable
@@ -225,9 +186,6 @@ fun SoluxPillButton(
 
 /**
  * Entrada escalonada: fade + subida con overshoot (spring), retrasada por índice.
- *
- * @param enabled false para que el elemento aparezca ya en su sitio (p. ej. ítems de una
- *  lista que entran al hacer scroll, donde repetir la entrada molesta).
  */
 @Composable
 fun SoluxStaggered(

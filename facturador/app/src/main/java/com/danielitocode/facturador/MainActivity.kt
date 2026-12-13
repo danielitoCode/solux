@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FacturadorTheme {
+                // Un solo fondo de marca (mismo que Login) para Splash / Login / shell.
                 Box(Modifier.fillMaxSize()) {
                     SolarBackdrop()
                     AuthGate()
