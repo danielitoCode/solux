@@ -18,6 +18,54 @@ val localProperties = Properties().apply {
 fun prop(key: String, default: String = ""): String =
     (localProperties.getProperty(key) ?: default).replace("\"", "\\\"")
 
+// ---------------------------------------------------------------------------
+// Versionado pre-1.0: 0.minor.patch  (empieza en 0.1.0)
+// Cada tarea *Release* incrementa PATCH y VERSION_CODE y persiste en
+// version.properties (raíz del módulo facturador).
+// ---------------------------------------------------------------------------
+val versionPropsFile = rootProject.file("version.properties")
+val versionProps = Properties().apply {
+    if (versionPropsFile.exists()) {
+        versionPropsFile.inputStream().use { load(it) }
+    }
+}
+
+fun versionProp(key: String, default: String): String =
+    versionProps.getProperty(key) ?: default
+
+var appVersionCode = versionProp("VERSION_CODE", "1").toInt()
+var appVersionMajor = versionProp("VERSION_MAJOR", "0").toInt()
+var appVersionMinor = versionProp("VERSION_MINOR", "1").toInt()
+var appVersionPatch = versionProp("VERSION_PATCH", "0").toInt()
+
+val isReleaseTask = gradle.startParameter.taskNames.any { name ->
+    name.contains("Release", ignoreCase = true) &&
+        (name.contains("assemble", ignoreCase = true) ||
+            name.contains("bundle", ignoreCase = true) ||
+            name.contains("install", ignoreCase = true) ||
+            name.contains("publish", ignoreCase = true))
+}
+
+if (isReleaseTask) {
+    appVersionPatch += 1
+    appVersionCode += 1
+    versionProps.setProperty("VERSION_CODE", appVersionCode.toString())
+    versionProps.setProperty("VERSION_MAJOR", appVersionMajor.toString())
+    versionProps.setProperty("VERSION_MINOR", appVersionMinor.toString())
+    versionProps.setProperty("VERSION_PATCH", appVersionPatch.toString())
+    versionPropsFile.writer().use { writer ->
+        versionProps.store(
+            writer,
+            "Auto-bumped by release task — pre-1.0 scheme 0.minor.patch"
+        )
+    }
+    logger.lifecycle(
+        "Release version bump → ${appVersionMajor}.${appVersionMinor}.${appVersionPatch} (code $appVersionCode)"
+    )
+}
+
+val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
+
 configurations.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.jetbrains.kotlin" &&
@@ -39,8 +87,8 @@ android {
         applicationId = "com.danielitocode.facturador"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -51,12 +99,23 @@ android {
     }
 
     buildTypes {
+        debug {
+            isMinifyEnabled = false
+            isShrinkResources = false
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // Firma: usar signingConfigs de CI o local cuando exista
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -64,6 +123,14 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/INDEX.LIST"
+            excludes += "META-INF/DEPENDENCIES"
+        }
     }
 }
 
