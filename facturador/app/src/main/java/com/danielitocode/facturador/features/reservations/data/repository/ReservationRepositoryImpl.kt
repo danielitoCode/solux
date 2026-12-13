@@ -6,6 +6,7 @@ import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
@@ -15,6 +16,8 @@ import com.danielitocode.facturador.infrastructure.sync.QueueResult
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonNull
+import java.time.OffsetDateTime
 import java.util.UUID
 
 class ReservationRepositoryImpl(
@@ -72,6 +75,62 @@ class ReservationRepositoryImpl(
         } else {
             cache.getByTrackingCode(code)?.toDomain()
                 ?: error("Sin conexión y código no está en caché")
+        }
+    }
+
+    override suspend fun create(input: CreateReservationInput): Result<SyncWrite<Reservation>> = runCatching {
+        require(input.id.isNotBlank()) { "ID de trabajo vacío" }
+        require(input.customerName.isNotBlank()) { "Nombre de cliente obligatorio" }
+        require(input.customerEmail.isNotBlank()) { "Correo de cliente obligatorio" }
+        require(input.customerPhone.isNotBlank()) { "Teléfono de cliente obligatorio" }
+        require(input.serviceCategory.isNotBlank()) { "Tipo de servicio obligatorio" }
+        require(input.preferredDate.isNotBlank()) { "Fecha obligatoria" }
+        require(input.preferredTimeSlot.isNotBlank()) { "Horario obligatorio" }
+
+        val now = OffsetDateTime.now().toString()
+        val local = Reservation(
+            id = input.id,
+            trackingCode = "LOCAL-${input.id.take(8).uppercase()}",
+            customerName = input.customerName.trim(),
+            customerEmail = input.customerEmail.trim(),
+            customerPhone = input.customerPhone.trim(),
+            serviceCategory = input.serviceCategory.trim(),
+            preferredDate = input.preferredDate,
+            preferredTimeSlot = input.preferredTimeSlot.trim(),
+            address = input.address.trim(),
+            notes = input.notes?.trim()?.ifBlank { null },
+            status = ReservationStatus.PENDING,
+            source = "direct",
+            intent = "install",
+            createdAt = now,
+            updatedAt = now
+        )
+        cache.upsert(local.toCacheEntity())
+
+        val payload = buildJsonObject {
+            put("reservationId", input.id)
+            put("customerName", local.customerName)
+            put("customerEmail", local.customerEmail)
+            put("customerPhone", local.customerPhone)
+            put("serviceCategory", local.serviceCategory)
+            put("preferredDate", local.preferredDate)
+            put("preferredTimeSlot", local.preferredTimeSlot)
+            put("address", local.address)
+            put("notes", local.notes ?: JsonNull)
+        }
+        val result = mutationQueue.enqueueOrExecute(
+            type = MutationTypes.CREATE_RESERVATION,
+            payload = payload,
+            idempotencyKey = "create_reservation_${input.id}"
+        ).getOrThrow()
+
+        if (result is QueueResult.Queued) {
+            SyncWrite(data = local, queued = true)
+        } else {
+            val synced = remote.getById(input.id)?.toDomain()
+                ?: error("Trabajo creado en servidor, pero no se pudo recuperar")
+            cache.upsert(synced.toCacheEntity())
+            SyncWrite(data = synced, queued = false)
         }
     }
 
