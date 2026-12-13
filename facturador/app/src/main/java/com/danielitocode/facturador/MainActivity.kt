@@ -36,7 +36,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FacturadorTheme {
-                // Un solo fondo de marca (mismo que Login) para Splash / Login / shell.
                 Box(Modifier.fillMaxSize()) {
                     SolarBackdrop()
                     AuthGate()
@@ -59,6 +58,7 @@ private fun AuthGate(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    // Solo arranque en frío: tras el primer resolve no volvemos al splash (p. ej. logout).
     var splashFinished by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, state.isAuthenticated) {
@@ -71,8 +71,10 @@ private fun AuthGate(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Gate: mientras se valida sesión o no cumplió el mínimo del splash → Splash.
+    // Nunca Login/Shell hasta isCheckingSession == false.
     val phase = when {
-        !splashFinished -> AppEntryPhase.Splash
+        state.isCheckingSession || !splashFinished -> AppEntryPhase.Splash
         state.isAuthenticated -> AppEntryPhase.Shell
         else -> AppEntryPhase.Login
     }
@@ -89,7 +91,12 @@ private fun AuthGate(
             AppEntryPhase.Splash -> {
                 SplashScreen(
                     isCheckingSession = state.isCheckingSession,
-                    onReady = { splashFinished = true }
+                    onReady = {
+                        // Solo marca fin de splash si la sesión ya se resolvió
+                        if (!state.isCheckingSession) {
+                            splashFinished = true
+                        }
+                    }
                 )
             }
 

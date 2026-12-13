@@ -38,13 +38,16 @@ import kotlinx.coroutines.delay
 /**
  * Carga en frío: Lottie de marca + jerarquía tipográfica mientras
  * AuthViewModel valida sesión. No muestra el formulario de login.
+ *
+ * Solo llama [onReady] cuando:
+ *  - pasó el tiempo mínimo de marca, y
+ *  - [isCheckingSession] es false (sesión resuelta: hay user o no).
  */
 @Composable
 fun SplashScreen(
     isCheckingSession: Boolean,
     onReady: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Tiempo mínimo visible para que la animación se lea bien. */
     minDisplayMs: Long = 1_400L,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f

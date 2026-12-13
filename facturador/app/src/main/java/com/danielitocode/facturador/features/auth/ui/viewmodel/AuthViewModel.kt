@@ -25,6 +25,10 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
+    /** Hasta que termine bootstrap no dejamos que el flow de auth cierre el gate. */
+    @Volatile
+    private var sessionBootstrapCompleted: Boolean = false
+
     init {
         bootstrapSession()
         collectAuthState()
@@ -53,6 +57,7 @@ class AuthViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isCheckingSession = false,
                             user = user,
                             password = "",
                             errorMessage = null
@@ -79,7 +84,8 @@ class AuthViewModel(
                         LoginUiState(
                             email = it.email,
                             isCheckingSession = false,
-                            isLoading = false
+                            isLoading = false,
+                            user = null
                         )
                     }
                 }
@@ -105,7 +111,6 @@ class AuthViewModel(
                 .onSuccess { user ->
                     _uiState.update { it.copy(user = user) }
                 }
-                // Fallo de red: se mantiene caché; no molestar al usuario
                 .onFailure { /* keep cache */ }
         }
     }
@@ -113,7 +118,9 @@ class AuthViewModel(
     private fun bootstrapSession() {
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingSession = true) }
-            getSessionUser()
+            val result = getSessionUser()
+            sessionBootstrapCompleted = true
+            result
                 .onSuccess { user ->
                     _uiState.update {
                         it.copy(
@@ -136,6 +143,13 @@ class AuthViewModel(
     private fun collectAuthState() {
         viewModelScope.launch {
             observeAuthState().collect { user ->
+                // No cerrar el gate de splash: solo el bootstrap decide isCheckingSession.
+                if (!sessionBootstrapCompleted) {
+                    if (user != null) {
+                        _uiState.update { it.copy(user = user) }
+                    }
+                    return@collect
+                }
                 _uiState.update {
                     it.copy(
                         user = user,
