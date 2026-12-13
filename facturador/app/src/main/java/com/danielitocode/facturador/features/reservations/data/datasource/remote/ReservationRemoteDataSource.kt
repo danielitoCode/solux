@@ -54,15 +54,13 @@ class ReservationRemoteDataSource(
 
     suspend fun updateStatus(id: String, status: ReservationStatus): ReservationDto {
         clientProvider.assertConfigured()
-        return client
-            .from("reservations")
-            .update({
-                set("status", status.toDb())
-            }) {
-                filter { eq("id", id) }
-                select()
+        return client.postgrest.rpc(
+            function = "admin_update_reservation_status",
+            parameters = buildJsonObject {
+                put("p_reservation_id", id)
+                put("p_status", status.toDb())
             }
-            .decodeSingle()
+        ).decodeAs<ReservationDto>()
     }
 
     suspend fun updateFields(
