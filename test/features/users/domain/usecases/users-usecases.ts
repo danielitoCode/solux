@@ -8,7 +8,17 @@ const user = (o: Partial<BackofficeUser> = {}): BackofficeUser =>
 
 describe('users-usecases', () => {
   let repo: UsersRepository;
-  beforeEach(() => { repo = { list: vi.fn(), update: vi.fn(), setActive: vi.fn() }; });
+  beforeEach(() => {
+    repo = {
+      list: vi.fn(),
+      update: vi.fn(),
+      setActive: vi.fn(),
+      create: vi.fn(),
+      listFeatures: vi.fn(),
+      listUserPermissions: vi.fn(),
+      saveUserPermissions: vi.fn()
+    };
+  });
   it('ListUsers', async () => {
     vi.mocked(repo.list).mockResolvedValue([user()]);
     expect(await new ListUsers(repo).execute()).toHaveLength(1);
