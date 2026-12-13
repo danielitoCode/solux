@@ -2,6 +2,8 @@ package com.danielitocode.facturador.features.reservations.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
@@ -19,13 +21,18 @@ class JobDetailViewModel(
     private val getById: GetReservationByIdUseCase,
     private val updateStatus: UpdateReservationStatusUseCase,
     private val updateCriteria: UpdateJobCriteriaUseCase,
-    private val cancelJob: CancelJobUseCase
+    private val cancelJob: CancelJobUseCase,
+    private val getSessionUser: GetSessionUserUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(JobDetailUiState())
     val uiState: StateFlow<JobDetailUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val isAdmin = getSessionUser().getOrNull()?.let { it.isActive && it.role == UserRole.ADMIN } == true
+            _uiState.update { it.copy(isAdmin = isAdmin) }
+        }
         load()
     }
 
@@ -55,10 +62,12 @@ class JobDetailViewModel(
     }
 
     fun onNotesChange(value: String) {
+        if (!_uiState.value.isAdmin) return
         _uiState.update { it.copy(notesDraft = value) }
     }
 
     fun saveNotes() {
+        if (!_uiState.value.isAdmin) return
         val notes = _uiState.value.notesDraft
         viewModelScope.launch {
             _uiState.update {
@@ -87,6 +96,7 @@ class JobDetailViewModel(
     }
 
     fun changeStatus(status: ReservationStatus) {
+        if (!_uiState.value.isAdmin) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
@@ -116,6 +126,7 @@ class JobDetailViewModel(
     }
 
     fun cancel(reason: String? = null) {
+        if (!_uiState.value.isAdmin) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
