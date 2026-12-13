@@ -39,6 +39,7 @@ import com.danielitocode.facturador.features.projects.ui.screen.ProjectEditorRou
 import com.danielitocode.facturador.features.projects.ui.screen.ProjectsListRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
+import com.danielitocode.facturador.infrastructure.ui.network.ConnectivityBanner
 import com.danielitocode.facturador.infrastructure.ui.sync.PendingSyncBanner
 
 /** Bundle solo acepta tipos primitivos: persistimos el tab como String. */
@@ -105,7 +106,9 @@ fun AppNavShell(
         },
         modifier = modifier
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(Modifier = Modifier.fillMaxSize()) {
+            // Orden: conectividad (contexto) → pendientes (acción automática)
+            ConnectivityBanner()
             PendingSyncBanner()
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTopLevel) {
