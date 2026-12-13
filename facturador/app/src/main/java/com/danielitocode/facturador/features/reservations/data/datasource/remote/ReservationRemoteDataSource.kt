@@ -52,6 +52,34 @@ class ReservationRemoteDataSource(
         }
     }
 
+    suspend fun createReservation(
+        id: String,
+        customerName: String,
+        customerEmail: String,
+        customerPhone: String,
+        serviceCategory: String,
+        preferredDate: String,
+        preferredTimeSlot: String,
+        address: String,
+        notes: String?
+    ): ReservationDto {
+        clientProvider.assertConfigured()
+        return client.postgrest.rpc(
+            function = "admin_create_reservation",
+            parameters = buildJsonObject {
+                put("p_id", id)
+                put("p_customer_name", customerName)
+                put("p_customer_email", customerEmail)
+                put("p_customer_phone", customerPhone)
+                put("p_service_category", serviceCategory)
+                put("p_preferred_date", preferredDate)
+                put("p_preferred_time_slot", preferredTimeSlot)
+                put("p_address", address)
+                if (notes != null) put("p_notes", notes) else put("p_notes", kotlinx.serialization.json.JsonNull)
+            }
+        ).decodeAs<ReservationDto>()
+    }
+
     suspend fun updateStatus(id: String, status: ReservationStatus): ReservationDto {
         clientProvider.assertConfigured()
         return client.postgrest.rpc(
