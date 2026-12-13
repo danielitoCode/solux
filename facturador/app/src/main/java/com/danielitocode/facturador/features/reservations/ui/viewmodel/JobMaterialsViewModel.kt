@@ -2,6 +2,8 @@ package com.danielitocode.facturador.features.reservations.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
 import com.danielitocode.facturador.features.reservations.domain.usecases.AddJobMaterialUseCase
@@ -18,7 +20,8 @@ class JobMaterialsViewModel(
     private val reservationId: String,
     private val getMaterialsData: GetJobMaterialsDataUseCase,
     private val addMaterial: AddJobMaterialUseCase,
-    private val removeMaterial: RemoveJobMaterialUseCase
+    private val removeMaterial: RemoveJobMaterialUseCase,
+    private val getSessionUser: GetSessionUserUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MaterialsUiState())
@@ -26,6 +29,15 @@ class JobMaterialsViewModel(
 
     init {
         load()
+    }
+
+    private suspend fun isAdmin(): Boolean =
+        getSessionUser().getOrNull()?.let {
+            it.isActive && it.role == UserRole.ADMIN
+        } == true
+
+    private fun denyMutation() {
+        _uiState.update { it.copy(errorMessage = "Permiso denegado: solo administradores pueden modificar consumibles.") }
     }
 
     fun load() {
@@ -94,6 +106,10 @@ class JobMaterialsViewModel(
         }
 
         viewModelScope.launch {
+            if (!isAdmin()) {
+                denyMutation()
+                return@launch
+            }
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
             }
@@ -134,6 +150,10 @@ class JobMaterialsViewModel(
 
     fun remove(materialId: String) {
         viewModelScope.launch {
+            if (!isAdmin()) {
+                denyMutation()
+                return@launch
+            }
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
             }
