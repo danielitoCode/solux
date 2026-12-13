@@ -2,6 +2,8 @@ package com.danielitocode.facturador.features.reservations.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
@@ -17,6 +19,7 @@ class JobCloseoutViewModel(
     private val initialStatus: ReservationStatus,
     private val getCloseoutData: GetJobCloseoutDataUseCase,
     private val closeJob: CloseJobUseCase,
+    private val getSessionUser: GetSessionUserUseCase,
     private val onClosed: () -> Unit = {}
 ) : ViewModel() {
 
@@ -26,6 +29,11 @@ class JobCloseoutViewModel(
     init {
         load()
     }
+
+    private suspend fun isAdmin(): Boolean =
+        getSessionUser().getOrNull()?.let {
+            it.isActive && it.role == UserRole.ADMIN
+        } == true
 
     fun updateStatus(status: ReservationStatus) {
         _uiState.update { it.copy(status = status) }
@@ -73,6 +81,12 @@ class JobCloseoutViewModel(
         if (!state.canClose) return
 
         viewModelScope.launch {
+            if (!isAdmin()) {
+                _uiState.update {
+                    it.copy(errorMessage = "Permiso denegado: solo administradores pueden cerrar trabajos.")
+                }
+                return@launch
+            }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
             closeJob(
                 reservationId = reservationId,
