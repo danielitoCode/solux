@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.danielitocode.facturador.features.auth.domain.usecases.HasFeatureUseCase
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogEditorRoute
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogListRoute
 import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
@@ -41,6 +43,7 @@ import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRou
 import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
 import com.danielitocode.facturador.infrastructure.ui.network.ConnectivityBanner
 import com.danielitocode.facturador.infrastructure.ui.sync.PendingSyncBanner
+import org.koin.compose.koinInject
 
 /** Bundle solo acepta tipos primitivos: persistimos el tab como String. */
 private val TopLevelSaver = Saver<AppDestination.TopLevel, String>(
@@ -68,10 +71,28 @@ private val TopLevelSaver = Saver<AppDestination.TopLevel, String>(
 fun AppNavShell(
     userDisplayName: String,
     onLogout: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hasFeature: HasFeatureUseCase = koinInject()
 ) {
+    val allowedTopLevels = remember(hasFeature) {
+        hasFeature.allowedTopLevels()
+    }
+
     var selectedTopLevel by rememberSaveable(stateSaver = TopLevelSaver) {
-        mutableStateOf(AppDestination.TopLevel.Jobs)
+        mutableStateOf(
+            allowedTopLevels.firstOrNull { it != AppDestination.TopLevel.Account }
+                ?: allowedTopLevels.firstOrNull()
+                ?: AppDestination.TopLevel.Account
+        )
+    }
+
+    // Si el tab guardado ya no está permitido, saltar al primero disponible
+    LaunchedEffect(allowedTopLevels) {
+        if (selectedTopLevel !in allowedTopLevels) {
+            selectedTopLevel = allowedTopLevels.firstOrNull {
+                it != AppDestination.TopLevel.Account
+            } ?: allowedTopLevels.firstOrNull() ?: AppDestination.TopLevel.Account
+        }
     }
 
     val jobsBackStack = remember {
@@ -89,7 +110,9 @@ fun AppNavShell(
 
     AdaptiveNavigationChrome(
         selected = selectedTopLevel,
+        allowedDestinations = allowedTopLevels,
         onSelect = { dest ->
+            if (!hasFeature.canOpen(dest)) return@AdaptiveNavigationChrome
             selectedTopLevel = dest
             if (dest == AppDestination.TopLevel.Jobs && jobsBackStack.isEmpty()) {
                 jobsBackStack.add(AppDestination.TopLevel.Jobs)
@@ -107,25 +130,49 @@ fun AppNavShell(
         modifier = modifier
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Orden: conectividad (contexto) → pendientes (acción automática)
             ConnectivityBanner()
             PendingSyncBanner()
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTopLevel) {
                     AppDestination.TopLevel.Jobs -> {
-                        JobsNavHost(backStack = jobsBackStack, modifier = Modifier.fillMaxSize())
+                        if (hasFeature.canOpen(AppDestination.TopLevel.Jobs)) {
+                            JobsNavHost(backStack = jobsBackStack, modifier = Modifier.fillMaxSize())
+                        } else {
+                            ForbiddenPane("Trabajos")
+                        }
                     }
 
                     AppDestination.TopLevel.Finance -> {
-                        FinanceNavHost(backStack = financeBackStack, modifier = Modifier.fillMaxSize())
+                        if (hasFeature.canOpen(AppDestination.TopLevel.Finance)) {
+                            FinanceNavHost(
+                                backStack = financeBackStack,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            ForbiddenPane("Finanzas")
+                        }
                     }
 
                     AppDestination.TopLevel.Projects -> {
-                        ProjectsNavHost(backStack = projectsBackStack, modifier = Modifier.fillMaxSize())
+                        if (hasFeature.canOpen(AppDestination.TopLevel.Projects)) {
+                            ProjectsNavHost(
+                                backStack = projectsBackStack,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            ForbiddenPane("Proyectos")
+                        }
                     }
 
                     AppDestination.TopLevel.Catalog -> {
-                        CatalogNavHost(backStack = catalogBackStack, modifier = Modifier.fillMaxSize())
+                        if (hasFeature.canOpen(AppDestination.TopLevel.Catalog)) {
+                            CatalogNavHost(
+                                backStack = catalogBackStack,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            ForbiddenPane("Catálogo")
+                        }
                     }
 
                     AppDestination.TopLevel.Account -> {
@@ -134,6 +181,16 @@ fun AppNavShell(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ForbiddenPane(label: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            "Sin permiso de lectura para $label",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

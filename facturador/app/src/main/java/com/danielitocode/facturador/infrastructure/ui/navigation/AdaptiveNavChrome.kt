@@ -21,11 +21,11 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.WindowWidthSizeClass
 
 data class TopLevelNavItem(
@@ -42,10 +42,6 @@ val TopLevelNavItems: List<TopLevelNavItem> = listOf(
     TopLevelNavItem(AppDestination.TopLevel.Account, "Cuenta", Icons.Filled.AccountCircle)
 )
 
-/**
- * Compact → bottom bar.
- * Medium / Expanded → navigation rail.
- */
 @Composable
 fun rememberUseNavigationRail(): Boolean {
     val widthClass = currentWindowAdaptiveInfo()
@@ -58,10 +54,14 @@ fun rememberUseNavigationRail(): Boolean {
 fun AdaptiveNavigationChrome(
     selected: AppDestination.TopLevel,
     onSelect: (AppDestination.TopLevel) -> Unit,
+    allowedDestinations: List<AppDestination.TopLevel> = TopLevelDestinations,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val useRail = rememberUseNavigationRail()
+    val items = remember(allowedDestinations) {
+        TopLevelNavItems.filter { it.destination in allowedDestinations }
+    }
 
     if (useRail) {
         Row(modifier = modifier.fillMaxSize()) {
@@ -76,7 +76,7 @@ fun AdaptiveNavigationChrome(
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    TopLevelNavItems.forEach { item ->
+                    items.forEach { item ->
                         NavigationRailItem(
                             selected = item.destination == selected,
                             onClick = { onSelect(item.destination) },
@@ -94,7 +94,7 @@ fun AdaptiveNavigationChrome(
                 content()
             }
             NavigationBar {
-                TopLevelNavItems.forEach { item ->
+                items.forEach { item ->
                     NavigationBarItem(
                         selected = item.destination == selected,
                         onClick = { onSelect(item.destination) },
