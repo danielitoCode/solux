@@ -124,7 +124,10 @@ export async function refreshAuthPermissions() {
       const sessionUser = await repo().getSessionUser();
       user = sessionUser;
       await loadPermissionsFor(sessionUser);
-      devLog('auth', 'permissions refreshed', sessionUser?.email ?? null, permissions.length);
+      devLog('auth', 'permissions refreshed', {
+        email: sessionUser?.email ?? null,
+        permissions: permissions.length
+      });
     } catch (e) {
       devLog('auth', 'refreshAuthPermissions error', e);
     } finally {
@@ -144,7 +147,10 @@ export async function initAuth() {
     user = await repo().getSessionUser();
     await loadPermissionsFor(user);
     setupPermissionsLive(user);
-    devLog('auth', 'session user', user?.email ?? null, 'perms', permissions.length);
+    devLog('auth', 'session user', {
+      email: user?.email ?? null,
+      permissions: permissions.length
+    });
   } catch (e) {
     devLog('auth', 'initAuth error', e);
     user = null;
@@ -170,7 +176,10 @@ export async function login(email: string, password: string) {
     user = await repo().signIn(email, password);
     await loadPermissionsFor(user);
     setupPermissionsLive(user);
-    devLog('auth', 'login ok', user.email, 'perms', permissions.length);
+    devLog('auth', 'login ok', {
+      email: user.email,
+      permissions: permissions.length
+    });
     return user;
   } catch (e) {
     devLog('auth', 'login error', e);
