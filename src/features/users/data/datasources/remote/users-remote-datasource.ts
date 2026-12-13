@@ -3,8 +3,8 @@ import type { UserDto } from '../../dto/user.dto';
 import type { UserRole } from '$infrastructure/data/database.types';
 import type { FeatureKey, UserPermissionGrant } from '$features/auth/domain/entities';
 import { isFeatureKey } from '$features/auth/domain/entities';
-import type { FeatureCatalogItem } from '../../domain/entities/feature-permission';
-import type { CreateUserInput, SaveUserPermissionInput } from '../../domain/repository/users-repository';
+import type { FeatureCatalogItem } from '../../../domain/entities/feature-permission';
+import type { CreateUserInput, SaveUserPermissionInput } from '../../../domain/repository/users-repository';
 
 type FeatureRow = {
   key: string;
