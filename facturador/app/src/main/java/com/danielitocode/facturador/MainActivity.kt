@@ -4,9 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -14,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielitocode.facturador.features.auth.ui.screen.LoginRoute
 import com.danielitocode.facturador.features.auth.ui.viewmodel.AuthViewModel
 import com.danielitocode.facturador.infrastructure.ui.navigation.AppNavShell
+import com.danielitocode.facturador.ui.foundation.SolarBackdrop
 import com.danielitocode.facturador.ui.theme.FacturadorTheme
 import org.koin.androidx.compose.koinViewModel
 
@@ -23,7 +27,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FacturadorTheme {
-                AuthGate()
+                Box(Modifier.fillMaxSize()) {
+                    SolarBackdrop()
+                    AuthGate()
+                }
             }
         }
     }

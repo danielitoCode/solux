@@ -62,12 +62,14 @@ fun AdaptiveNavigationChrome(
     val items = remember(allowedDestinations) {
         TopLevelNavItems.filter { it.destination in allowedDestinations }
     }
+    // Superficie semitransparente para que el SolarBackdrop se perciba detrás
+    val chromeColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
 
     if (useRail) {
         Row(modifier = modifier.fillMaxSize()) {
             NavigationRail(
                 modifier = Modifier.fillMaxHeight(),
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                containerColor = chromeColor
             ) {
                 Column(
                     modifier = Modifier
@@ -93,7 +95,7 @@ fun AdaptiveNavigationChrome(
             Row(modifier = Modifier.weight(1f)) {
                 content()
             }
-            NavigationBar {
+            NavigationBar(containerColor = chromeColor) {
                 items.forEach { item ->
                     NavigationBarItem(
                         selected = item.destination == selected,
