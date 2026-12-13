@@ -1,44 +1,74 @@
 package com.danielitocode.facturador.features.finance.ui.screen
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielitocode.facturador.features.finance.domain.entities.CustomerCharge
 import com.danielitocode.facturador.features.finance.domain.entities.FinancialSummary
 import com.danielitocode.facturador.features.finance.ui.viewmodel.FinanceListViewModel
+import com.danielitocode.facturador.ui.foundation.SoluxBackdrop
+import com.danielitocode.facturador.ui.foundation.SoluxChoiceChip
+import com.danielitocode.facturador.ui.foundation.SoluxEmptyState
+import com.danielitocode.facturador.ui.foundation.SoluxErrorState
+import com.danielitocode.facturador.ui.foundation.SoluxNavigableCard
+import com.danielitocode.facturador.ui.foundation.SoluxPanelCard
+import com.danielitocode.facturador.ui.foundation.SoluxSpinningRefresh
+import com.danielitocode.facturador.ui.foundation.SoluxStaggered
+import com.danielitocode.facturador.ui.foundation.SoluxStatusDot
+import com.danielitocode.facturador.ui.theme.SoluxTheme
+import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun FinanceListRoute(
@@ -60,6 +90,8 @@ fun FinanceListRoute(
     )
 }
 
+private enum class FinanceScreenState { Loading, Error, Empty, Content }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinanceListScreen(
@@ -76,88 +108,115 @@ fun FinanceListScreen(
     modifier: Modifier = Modifier
 ) {
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val screenState = when {
+        isLoading -> FinanceScreenState.Loading
+        errorMessage != null && items.isEmpty() && summary == null -> FinanceScreenState.Error
+        items.isEmpty() && summary == null && !summaryUnavailable -> FinanceScreenState.Empty
+        else -> FinanceScreenState.Content
+    }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Finanzas") },
-            actions = {
-                IconButton(onClick = onRefresh, enabled = !isLoading) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Actualizar")
-                }
-            }
-        )
+    Box(modifier.fillMaxSize()) {
+        SoluxBackdrop()
 
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
         ) {
-            FilterChip(
-                selected = filterOutstandingOnly,
-                onClick = onToggleFilter,
-                label = { Text(if (filterOutstandingOnly) "Pendientes" else "Todos") }
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            "Finanzas",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        AnimatedVisibility(
+                            visible = screenState == FinanceScreenState.Content,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            Text(
+                                "Saldo pendiente ${money.format(totalOutstanding)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    SoluxSpinningRefresh(
+                        spinning = isLoading,
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                ),
+                scrollBehavior = scrollBehavior,
             )
-            Text(
-                "Saldo pendiente: ${money.format(totalOutstanding)}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
 
-        when {
-            isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SoluxChoiceChip(
+                    label = if (filterOutstandingOnly) "Pendientes" else "Todos",
+                    selected = filterOutstandingOnly,
+                    onClick = onToggleFilter,
+                )
             }
 
-            errorMessage != null && items.isEmpty() && summary == null -> Box(
-                Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onRefresh) { Text("Reintentar") }
-                }
-            }
+            AnimatedContent(
+                targetState = screenState,
+                transitionSpec = {
+                    (fadeIn(tween(220, delayMillis = 60)) +
+                        scaleIn(
+                            initialScale = 0.96f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessLow,
+                            ),
+                        )) togetherWith fadeOut(tween(120))
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "finance-state",
+            ) { target ->
+                when (target) {
+                    FinanceScreenState.Loading -> Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Cargando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
 
-            else -> LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (summary != null) {
-                    item(key = "summary") {
-                        FinancialSummaryCard(summary = summary, money = money)
-                    }
-                } else if (summaryUnavailable) {
-                    item(key = "summary_na") {
-                        Text(
-                            "Resumen del período disponible solo para administradores.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                    FinanceScreenState.Error -> SoluxErrorState(
+                        message = errorMessage.orEmpty(),
+                        onRetry = onRefresh,
+                    )
 
-                if (errorMessage != null) {
-                    item(key = "err") {
-                        Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                    }
-                }
+                    FinanceScreenState.Empty -> SoluxEmptyState(
+                        title = if (filterOutstandingOnly) {
+                            "No hay cargos pendientes"
+                        } else {
+                            "Sin operaciones"
+                        },
+                        icon = Icons.Filled.Payments,
+                    )
 
-                if (items.isEmpty()) {
-                    item(key = "empty") {
-                        Text(
-                            if (filterOutstandingOnly) "No hay cargos pendientes" else "Sin operaciones",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    items(items, key = { it.operation.id }) { charge ->
-                        ChargeListItem(
-                            charge = charge,
-                            money = money,
-                            onClick = { onOpenCharge(charge.operation.id) }
-                        )
-                    }
+                    FinanceScreenState.Content -> FinanceContent(
+                        items = items,
+                        summary = summary,
+                        summaryUnavailable = summaryUnavailable,
+                        errorMessage = errorMessage,
+                        money = money,
+                        filterOutstandingOnly = filterOutstandingOnly,
+                        onOpenCharge = onOpenCharge,
+                    )
                 }
             }
         }
@@ -165,41 +224,86 @@ fun FinanceListScreen(
 }
 
 @Composable
-private fun FinancialSummaryCard(
-    summary: FinancialSummary,
-    money: NumberFormat
+private fun FinanceContent(
+    items: List<CustomerCharge>,
+    summary: FinancialSummary?,
+    summaryUnavailable: Boolean,
+    errorMessage: String?,
+    money: NumberFormat,
+    filterOutstandingOnly: Boolean,
+    onOpenCharge: (String) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text("Resumen del período (mes)", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "RPC get_financial_summary · solo admin",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    var introDone by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1000.milliseconds)
+        introDone = true
+    }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-            SummaryRow("Ventas brutas", money.format(summary.salesGross))
-            SummaryRow("Comisión venta gestionada", money.format(summary.managedSalesCommission))
-            SummaryRow("Cobros de clientes", money.format(summary.customerCashIn))
-            SummaryRow("Reembolsos", money.format(summary.customerRefunds))
-            SummaryRow("Gastos operativos", money.format(summary.operatingExpenses))
-            SummaryRow("Compras inventario", money.format(summary.inventoryPurchases))
-            SummaryRow("MO devengada", money.format(summary.laborAccrued))
-            SummaryRow("Pagos a empleados", money.format(summary.employeeCashOut))
-            SummaryRow("Flujo de caja estimado", money.format(summary.estimatedCashFlow))
-            SummaryRow(
-                "Cargos sin cobrar",
-                money.format(summary.unpaidCustomerCharges),
-                emphasize = true
-            )
+    LazyColumn(
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 8.dp,
+            bottom = 24.dp + navBottom,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (summary != null) {
+            item(key = "summary") {
+                SoluxPanelCard(
+                    title = "Resumen del período",
+                    icon = Icons.Filled.Payments,
+                    subtitle = "Mes en curso · admin",
+                ) {
+                    SummaryRow("Ventas brutas", money.format(summary.salesGross))
+                    SummaryRow("Cobros clientes", money.format(summary.customerCashIn))
+                    SummaryRow("Flujo estimado", money.format(summary.estimatedCashFlow))
+                    SummaryRow(
+                        "Cargos sin cobrar",
+                        money.format(summary.unpaidCustomerCharges),
+                        emphasize = true,
+                    )
+                }
+            }
+        } else if (summaryUnavailable) {
+            item(key = "summary_na") {
+                Text(
+                    "Resumen del período disponible solo para administradores.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (errorMessage != null) {
+            item(key = "err") {
+                Text(errorMessage, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        if (items.isEmpty()) {
+            item(key = "empty_filter") {
+                Text(
+                    if (filterOutstandingOnly) "No hay cargos pendientes" else "Sin operaciones",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            itemsIndexed(items, key = { _, c -> c.operation.id }) { index, charge ->
+                SoluxStaggered(
+                    index = index.coerceAtMost(8),
+                    enabled = !introDone,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ChargeListItem(
+                        charge = charge,
+                        money = money,
+                        onClick = { onOpenCharge(charge.operation.id) },
+                    )
+                }
+            }
         }
     }
 }
@@ -208,16 +312,28 @@ private fun FinancialSummaryCard(
 private fun SummaryRow(label: String, value: String, emphasize: Boolean = false) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             label,
-            style = if (emphasize) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
+            style = if (emphasize) {
+                MaterialTheme.typography.titleSmall
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
         )
         Text(
             value,
-            style = if (emphasize) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-            color = if (emphasize) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            style = if (emphasize) {
+                MaterialTheme.typography.titleSmall
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
+            color = if (emphasize) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
         )
     }
 }
@@ -226,45 +342,50 @@ private fun SummaryRow(label: String, value: String, emphasize: Boolean = false)
 private fun ChargeListItem(
     charge: CustomerCharge,
     money: NumberFormat,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+    val scheme = MaterialTheme.colorScheme
+    val statusLabel = when {
+        charge.isFullyPaid -> "Pagado"
+        charge.isPartiallyPaid -> "Parcial"
+        else -> "Pendiente"
+    }
+    val statusColor = when {
+        charge.isFullyPaid -> SoluxTheme.extra.leaf
+        charge.isPartiallyPaid -> SoluxTheme.extra.sun
+        else -> scheme.error
+    }
+
+    SoluxNavigableCard(onClick = onClick) {
+        Column(Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    charge.trackingCode ?: charge.operation.id.take(8),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    when {
-                        charge.isFullyPaid -> "Pagado"
-                        charge.isPartiallyPaid -> "Parcial"
-                        else -> "Pendiente"
-                    },
-                    style = MaterialTheme.typography.labelMedium
-                )
+                Surface(shape = CircleShape, color = scheme.primaryContainer) {
+                    Text(
+                        text = charge.trackingCode ?: charge.operation.id.take(8),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onPrimaryContainer,
+                        letterSpacing = 0.5.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+                SoluxStatusDot(label = statusLabel, color = statusColor)
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
-                charge.customerName ?: charge.operation.description,
+                text = charge.customerName ?: charge.operation.description,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyLarge
             )
+            Spacer(Modifier.height(4.dp))
             Text(
-                "Cargo ${money.format(charge.operation.amount)} · Pendiente ${money.format(charge.outstanding)}",
+                text = "Cargo ${money.format(charge.operation.amount)} · Pendiente ${money.format(charge.outstanding)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant,
             )
         }
     }
