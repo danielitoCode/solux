@@ -91,8 +91,15 @@
       error = 'Selecciona un consumible del catálogo';
       return;
     }
-    if (!(Number(quantity) > 0) || !(Number(cost) >= 0) || !(Number(adjustmentPercent) >= 0)) {
-      error = 'Revisa cantidad, costo y porcentaje';
+    if (
+      !(Number(quantity) > 0) ||
+      !(Number(cost) >= 0) ||
+      !(Number(adjustmentPercent) >= 0) ||
+      Number(adjustmentPercent) > (adjustmentType === 'discount' ? 100 : 1000)
+    ) {
+      error = adjustmentType === 'discount'
+        ? 'El descuento debe estar entre 0 % y 100 %.'
+        : 'Revisa cantidad, costo y porcentaje';
       return;
     }
     saving = true;
@@ -184,7 +191,7 @@
       <input
         type="number"
         min="0"
-        max="1000"
+        max={adjustmentType === 'discount' ? 100 : 1000}
         step="0.1"
         bind:value={adjustmentPercent}
         disabled={adjustmentType === 'none'}
