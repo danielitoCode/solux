@@ -5,10 +5,23 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 
+data class CreateReservationInput(
+    val id: String,
+    val customerName: String,
+    val customerEmail: String,
+    val customerPhone: String,
+    val serviceCategory: String,
+    val preferredDate: String,
+    val preferredTimeSlot: String,
+    val address: String = "",
+    val notes: String? = null
+)
+
 interface ReservationRepository {
     suspend fun getIncoming(): Result<List<Reservation>>
     suspend fun getById(id: String): Result<Reservation>
     suspend fun getByTrackingCode(code: String): Result<Reservation>
+    suspend fun create(input: CreateReservationInput): Result<SyncWrite<Reservation>>
     suspend fun updateStatus(id: String, status: ReservationStatus): Result<SyncWrite<Reservation>>
     suspend fun updateCriteria(
         id: String,
