@@ -106,7 +106,7 @@ fun AppNavShell(
         },
         modifier = modifier
     ) {
-        Column(Modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
             // Orden: conectividad (contexto) → pendientes (acción automática)
             ConnectivityBanner()
             PendingSyncBanner()
