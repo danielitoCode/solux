@@ -58,7 +58,6 @@ private fun AuthGate(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Solo en arranque en frío; tras el primer resolve no volvemos al splash
     var splashFinished by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, state.isAuthenticated) {
@@ -105,7 +104,7 @@ private fun AuthGate(
             AppEntryPhase.Login -> {
                 LoginRoute(
                     viewModel = viewModel,
-                    // Ya se vio Lottie en splash: evita repetir si el Login lo soporta
+                    animateLogo = false
                 )
             }
         }
