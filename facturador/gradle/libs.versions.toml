@@ -78,8 +78,7 @@ ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "k
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coilCompose" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coilCompose" }
 
-lottie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
-lootie-animation = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
+lottie-animation = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 
 [plugins]
