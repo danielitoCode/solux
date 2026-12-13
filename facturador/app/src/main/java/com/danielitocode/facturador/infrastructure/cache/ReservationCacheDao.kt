@@ -27,6 +27,9 @@ interface ReservationCacheDao {
     @Query("SELECT * FROM cached_reservations WHERE trackingCode = :code LIMIT 1")
     suspend fun getByTrackingCode(code: String): CachedReservationEntity?
 
+    @Query("SELECT * FROM cached_reservations WHERE trackingCode LIKE 'LOCAL-%'")
+    suspend fun listLocalDrafts(): List<CachedReservationEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: CachedReservationEntity)
 
@@ -38,8 +41,11 @@ interface ReservationCacheDao {
 
     @Transaction
     suspend fun replaceAll(entities: List<CachedReservationEntity>) {
+        val remoteIds = entities.mapTo(mutableSetOf()) { it.id }
+        val unsyncedLocal = listLocalDrafts().filterNot { it.id in remoteIds }
         clearAll()
-        if (entities.isNotEmpty()) upsertAll(entities)
+        val merged = entities + unsyncedLocal
+        if (merged.isNotEmpty()) upsertAll(merged)
     }
 }
 
