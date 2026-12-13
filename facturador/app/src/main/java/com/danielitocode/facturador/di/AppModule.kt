@@ -31,7 +31,8 @@ val appModule = module {
         MutationExecutor(
             reservationRemote = get(),
             workRemote = get(),
-            financeRemote = get()
+            financeRemote = get(),
+            reservationCache = get()
         )
     }
     single { SyncScheduler(context = androidContext()) }
