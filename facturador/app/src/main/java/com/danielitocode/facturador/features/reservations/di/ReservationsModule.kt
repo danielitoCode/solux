@@ -82,7 +82,8 @@ val reservationsModule = module {
             reservationId = reservationId,
             getMaterialsData = get(),
             addMaterial = get(),
-            removeMaterial = get()
+            removeMaterial = get(),
+            getSessionUser = get()
         )
     }
     viewModel { (reservationId: String, status: ReservationStatus, onClosed: () -> Unit) ->
@@ -91,6 +92,7 @@ val reservationsModule = module {
             initialStatus = status,
             getCloseoutData = get(),
             closeJob = get(),
+            getSessionUser = get(),
             onClosed = onClosed
         )
     }
@@ -99,6 +101,7 @@ val reservationsModule = module {
             reservationId = reservationId,
             initialStatus = status,
             cancelFinancial = get(),
+            getSessionUser = get(),
             onCancelled = onCancelled
         )
     }
