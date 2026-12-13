@@ -2,6 +2,8 @@ package com.danielitocode.facturador.features.reservations.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobFinancialUseCase
 import com.danielitocode.facturador.features.reservations.ui.model.CancelUiState
@@ -15,11 +17,17 @@ class JobCancelViewModel(
     private val reservationId: String,
     private val initialStatus: ReservationStatus,
     private val cancelFinancial: CancelJobFinancialUseCase,
+    private val getSessionUser: GetSessionUserUseCase,
     private val onCancelled: () -> Unit = {}
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CancelUiState(status = initialStatus))
     val uiState: StateFlow<CancelUiState> = _uiState.asStateFlow()
+
+    private suspend fun isAdmin(): Boolean =
+        getSessionUser().getOrNull()?.let {
+            it.isActive && it.role == UserRole.ADMIN
+        } == true
 
     fun updateStatus(status: ReservationStatus) {
         _uiState.update { it.copy(status = status) }
@@ -46,6 +54,12 @@ class JobCancelViewModel(
         if (!state.canCancel) return
 
         viewModelScope.launch {
+            if (!isAdmin()) {
+                _uiState.update {
+                    it.copy(errorMessage = "Permiso denegado: solo administradores pueden cancelar trabajos.")
+                }
+                return@launch
+            }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
             cancelFinancial(
                 reservationId = reservationId,
