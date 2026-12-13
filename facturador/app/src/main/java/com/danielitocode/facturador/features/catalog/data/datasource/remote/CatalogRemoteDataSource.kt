@@ -1,8 +1,8 @@
 package com.danielitocode.facturador.features.catalog.data.datasource.remote
 
 import com.danielitocode.facturador.features.catalog.data.dto.CatalogItemDto
+import com.danielitocode.facturador.features.catalog.data.mapper.toWriteDto
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogItemDraft
-import com.danielitocode.facturador.features.catalog.data.mapper.toInsertMap
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
@@ -34,7 +34,7 @@ class CatalogRemoteDataSource(
 
     suspend fun insert(draft: CatalogItemDraft): CatalogItemDto {
         clientProvider.assertConfigured()
-        val row = draft.toInsertMap()
+        val row = draft.toWriteDto()
         return client
             .from("catalog_items")
             .insert(row) {
@@ -45,12 +45,10 @@ class CatalogRemoteDataSource(
 
     suspend fun update(id: String, draft: CatalogItemDraft): CatalogItemDto {
         clientProvider.assertConfigured()
-        val row = draft.toInsertMap()
+        val row = draft.toWriteDto()
         return client
             .from("catalog_items")
-            .update({
-                row.forEach { (k, v) -> set(k, v) }
-            }) {
+            .update(row) {
                 filter { eq("id", id) }
                 select()
             }

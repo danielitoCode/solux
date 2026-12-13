@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.catalog.data.mapper
 
 import com.danielitocode.facturador.features.catalog.data.dto.CatalogItemDto
+import com.danielitocode.facturador.features.catalog.data.dto.CatalogItemWriteDto
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogCategory
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogItem
 import com.danielitocode.facturador.features.catalog.domain.entities.CatalogItemDraft
@@ -28,21 +29,21 @@ fun CatalogItemDto.toDomain(): CatalogItem = CatalogItem(
     updatedAt = updatedAt
 )
 
-fun CatalogItemDraft.toInsertMap(): Map<String, Any?> = mapOf(
-    "type" to type.toDb(),
-    "category" to category.db,
-    "name" to name.trim(),
-    "short_description" to shortDescription.trim(),
-    "description" to description.trim(),
-    "price" to price,
-    "currency" to currency,
-    "image_url" to (imageUrl ?: imageUrls.firstOrNull()),
-    "image_urls" to imageUrls,
-    "provider" to provider?.trim()?.ifBlank { null },
-    "scope" to scope.db,
-    "is_active" to isActive,
-    "is_featured" to isFeatured,
-    "sort_order" to sortOrder
+fun CatalogItemDraft.toWriteDto(): CatalogItemWriteDto = CatalogItemWriteDto(
+    type = type.toDb(),
+    category = category.db,
+    name = name.trim(),
+    shortDescription = shortDescription.trim(),
+    description = description.trim(),
+    price = price,
+    currency = currency,
+    imageUrl = imageUrl ?: imageUrls.firstOrNull(),
+    imageUrls = imageUrls,
+    provider = provider?.trim()?.ifBlank { null },
+    scope = scope.db,
+    isActive = isActive,
+    isFeatured = isFeatured,
+    sortOrder = sortOrder
 )
 
 fun CatalogItem.toDraft(): CatalogItemDraft = CatalogItemDraft(
