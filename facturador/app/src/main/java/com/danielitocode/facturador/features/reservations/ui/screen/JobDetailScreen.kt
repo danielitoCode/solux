@@ -95,6 +95,7 @@ fun JobDetailRoute(
     JobDetailScreen(
         isLoading = state.isLoading,
         isSaving = state.isSaving,
+        isAdmin = state.isAdmin,
         job = state.job,
         notesDraft = state.notesDraft,
         errorMessage = state.errorMessage,
@@ -115,6 +116,7 @@ private enum class DetailState { Loading, NotFound, Content }
 fun JobDetailScreen(
     isLoading: Boolean,
     isSaving: Boolean,
+    isAdmin: Boolean,
     job: Reservation?,
     notesDraft: String,
     errorMessage: String?,
@@ -164,6 +166,7 @@ fun JobDetailScreen(
                     DetailContent(
                         job = job,
                         isSaving = isSaving,
+                        isAdmin = isAdmin,
                         notesDraft = notesDraft,
                         errorMessage = errorMessage,
                         successMessage = successMessage,
@@ -185,6 +188,7 @@ fun JobDetailScreen(
 private fun DetailContent(
     job: Reservation,
     isSaving: Boolean,
+    isAdmin: Boolean,
     notesDraft: String,
     errorMessage: String?,
     successMessage: String?,
@@ -326,16 +330,18 @@ private fun DetailContent(
                     style = MaterialTheme.typography.titleSmall,
                     color = scheme.onSurface,
                 )
-                StatusSelector(
-                    current = job.status,
-                    enabled = !isSaving && !terminal,
-                    onChange = onChangeStatus,
-                )
+                if (isAdmin) {
+                    StatusSelector(
+                        current = job.status,
+                        enabled = !isSaving && !terminal,
+                        onChange = onChangeStatus,
+                    )
+                }
             }
         }
 
         // Notas
-        SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
+        if (isAdmin) SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoluxTextField(
                     value = notesDraft,
@@ -357,13 +363,13 @@ private fun DetailContent(
         }
 
         // Paneles (sin cambios de lógica)
-        if (!terminal) {
+        if (isAdmin && !terminal) {
             SoluxStaggered(index = 5, modifier = Modifier.fillMaxWidth()) {
                 JobMaterialsPanel(reservationId = job.id)
             }
         }
 
-        SoluxStaggered(index = 6, modifier = Modifier.fillMaxWidth()) {
+        if (isAdmin) SoluxStaggered(index = 6, modifier = Modifier.fillMaxWidth()) {
             JobCloseoutPanel(
                 reservationId = job.id,
                 status = job.status,
@@ -371,7 +377,7 @@ private fun DetailContent(
             )
         }
 
-        SoluxStaggered(index = 7, modifier = Modifier.fillMaxWidth()) {
+        if (isAdmin) SoluxStaggered(index = 7, modifier = Modifier.fillMaxWidth()) {
             JobCancelPanel(
                 reservationId = job.id,
                 status = job.status,
