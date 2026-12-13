@@ -3,6 +3,9 @@ package com.danielitocode.facturador.infrastructure.sync
 import com.danielitocode.facturador.features.finance.data.datasource.remote.FinanceRemoteDataSource
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEntity
+import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
+import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
@@ -22,6 +25,7 @@ class MutationExecutor(
     private val reservationRemote: ReservationRemoteDataSource,
     private val workRemote: ReservationWorkRemoteDataSource,
     private val financeRemote: FinanceRemoteDataSource,
+    private val reservationCache: ReservationCacheDao,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
 
@@ -29,7 +33,7 @@ class MutationExecutor(
         val root = json.parseToJsonElement(payloadJson).jsonObject
         when (type) {
             MutationTypes.CREATE_RESERVATION -> {
-                reservationRemote.createReservation(
+                val created = reservationRemote.createReservation(
                     id = root.string("reservationId"),
                     customerName = root.string("customerName"),
                     customerEmail = root.string("customerEmail"),
@@ -40,6 +44,7 @@ class MutationExecutor(
                     address = root.stringOrNull("address").orEmpty(),
                     notes = root.stringOrNull("notes")
                 )
+                reservationCache.upsert(created.toDomain().toCacheEntity())
             }
 
             MutationTypes.ADD_RESERVATION_MATERIAL -> {
