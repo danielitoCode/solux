@@ -82,8 +82,10 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                     val remoteRows = closeoutRemote.listConfirmedJobCloseouts()
                         .filter { it.reservationId.isNotBlank() && !it.materialsConfirmedAt.isNullOrBlank() }
                     val synced = remoteRows.map { closeout ->
-                        val reservation = closeout.reservationSnapshot?.toReservation()
-                            ?: closeoutRemote.getInvoiceReservation(closeout.reservationId)?.toInvoiceReservation()
+                        val reservation = closeout.reservationSnapshot?.toDomain()
+                            ?: runCatching {
+                                closeoutRemote.getInvoiceReservation(closeout.reservationId)?.toInvoiceReservation()
+                            }.getOrNull()
                             ?: reservations[closeout.reservationId]?.let { cached ->
                                 Reservation(
                                     id = cached.id,
@@ -104,22 +106,24 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                                     updatedAt = cached.updatedAt
                                 )
                             }
-                        val labor = (closeout.laborSnapshot
-                            ?: closeoutRemote.getJobLabor(closeout.reservationId)).map { it.toDomain() }
-                        val preview = CloseoutPreview(
-                            materials = closeout.materialConsumptionSnapshot.map { it.toMaterialLine() },
-                            labor = labor,
-                            closeout = closeout.toDomain(),
-                            customerMaterials = closeout.customerMaterialsSnapshot.map {
-                                it.toCustomerProvidedMaterial()
-                            }
-                        )
-                        snapshotDao.upsert(
-                            InvoiceSnapshotEntity(
-                                reservationId = closeout.reservationId,
-                                snapshotJson = preview.toInvoiceSnapshotJson(reservation)
+                        val laborRows = closeout.laborSnapshot
+                            ?: runCatching { closeoutRemote.getJobLabor(closeout.reservationId) }.getOrNull()
+                        if (reservation != null && laborRows != null) {
+                            val preview = CloseoutPreview(
+                                materials = closeout.materialConsumptionSnapshot.map { it.toMaterialLine() },
+                                labor = laborRows.map { it.toDomain() },
+                                closeout = closeout.toDomain(),
+                                customerMaterials = closeout.customerMaterialsSnapshot.map {
+                                    it.toCustomerProvidedMaterial()
+                                }
                             )
-                        )
+                            snapshotDao.upsert(
+                                InvoiceSnapshotEntity(
+                                    reservationId = closeout.reservationId,
+                                    snapshotJson = preview.toInvoiceSnapshotJson(reservation)
+                                )
+                            )
+                        }
                         InvoiceDocumentIndexEntity(
                             reservationId = closeout.reservationId,
                             accessUserId = user.id,
@@ -320,24 +324,6 @@ private fun InvoiceHistoryContent(
         }
     }
 }
-
-private fun com.danielitocode.facturador.features.reservations.data.dto.InvoiceReservationSnapshotDto.toReservation(): Reservation =
-    Reservation(
-        id = id,
-        trackingCode = trackingCode,
-        customerName = customerName,
-        customerEmail = customerEmail,
-        customerPhone = customerPhone,
-        serviceCategory = serviceCategory,
-        preferredDate = preferredDate,
-        preferredTimeSlot = preferredTimeSlot,
-        address = address,
-        notes = notes,
-        status = ReservationStatus.fromDb(status),
-        assignedTo = assignedTo,
-        createdAt = createdAt,
-        updatedAt = updatedAt
-    )
 
 private fun ReservationDto.toInvoiceReservation(): Reservation =
     Reservation(
