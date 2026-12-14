@@ -157,8 +157,7 @@ class ConsumableEstimateEditorViewModel(
                 quantity = "1",
                 estimatedUnitCost = "0",
                 notes = "",
-                errorMessage = null,
-                successMessage = null
+                errorMessage = null
             )
         }
     }
