@@ -35,11 +35,13 @@ type CreateBody = {
   fullName?: string;
   phone?: string | null;
   role?: UserRole;
+  operationalRole?: 'engineer' | 'operator' | null;
   isActive?: boolean;
   permissions?: PermissionInput[];
 };
 
 const VALID_ROLES = new Set<UserRole>(["admin", "support", "sales"]);
+const VALID_OPERATIONAL_ROLES = new Set(['engineer', 'operator', null]);
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -104,6 +106,7 @@ Deno.serve(async (req) => {
   const fullName = (body.fullName ?? "").trim();
   const phone = (body.phone ?? "").trim() || null;
   const role = body.role ?? "support";
+  const operationalRole = role === 'admin' ? null : (body.operationalRole ?? null);
   const isActive = body.isActive !== false;
 
   if (!email || !email.includes("@")) {
@@ -117,6 +120,9 @@ Deno.serve(async (req) => {
   }
   if (!VALID_ROLES.has(role)) {
     return json(400, { error: "Rol inválido" });
+  }
+  if (!VALID_OPERATIONAL_ROLES.has(operationalRole)) {
+    return json(400, { error: "Rol operativo inválido" });
   }
 
   const admin = createClient(supabaseUrl, serviceKey);
@@ -150,6 +156,7 @@ Deno.serve(async (req) => {
       full_name: fullName,
       phone,
       role,
+      operational_role: operationalRole,
       is_active: isActive,
       updated_at: new Date().toISOString(),
     },
@@ -200,6 +207,7 @@ Deno.serve(async (req) => {
     email,
     fullName,
     role,
+    operationalRole,
     isActive,
   });
 });
