@@ -120,8 +120,10 @@ class AuthRepositoryImpl(
         val user = profile.toDomain()
         val permissions = loadPermissions(userId)
         mutex.withLock { writeCache(user, permissions) }
-        val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
-        offlineLeaseClient.renew(accessToken, user)
+        runCatching {
+            val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
+            offlineLeaseClient.renew(accessToken, user)
+        }
         user
     }
 
