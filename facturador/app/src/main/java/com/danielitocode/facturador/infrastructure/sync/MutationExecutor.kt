@@ -79,7 +79,8 @@ class MutationExecutor(
                         reservationId = root.string("reservationId"),
                         laborCharge = root.double("laborCharge"),
                         otherCharge = root.doubleOrNull("otherCharge") ?: 0.0,
-                        notes = root.stringOrNull("notes").orEmpty()
+                        notes = root.stringOrNull("notes").orEmpty(),
+                        materialsConfirmed = root["materialsConfirmed"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
                     )
                 )
             }
