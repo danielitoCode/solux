@@ -71,6 +71,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.ui.model.labelEs
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
 import com.danielitocode.facturador.features.reservations.ui.screen.LaborEstimateEditorPanel
+import com.danielitocode.facturador.features.reservations.ui.screen.ConsumableEstimateEditorPanel
 import com.danielitocode.facturador.ui.foundation.SoluxBackdrop
 import com.danielitocode.facturador.ui.foundation.SoluxChoiceChip
 import com.danielitocode.facturador.ui.foundation.SoluxHeroIcon
@@ -336,6 +337,13 @@ private fun DetailContent(
         if (isEngineer && !terminal) {
             SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
                 LaborEstimateEditorPanel(reservationId = job.id)
+            }
+        }
+
+        // Presupuesto de consumibles: Ingeniero responsable u operador asignado.
+        if (canEditConsumables && !terminal) {
+            SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
+                ConsumableEstimateEditorPanel(reservationId = job.id)
             }
         }
 
