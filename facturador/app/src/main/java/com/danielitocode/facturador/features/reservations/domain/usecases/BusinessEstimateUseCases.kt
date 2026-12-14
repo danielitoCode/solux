@@ -8,13 +8,44 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Custom
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateSyncStatus
 import kotlinx.coroutines.flow.Flow
 
 class GetBusinessEstimateUseCase(
     private val repository: BusinessEstimateRepository
 ) {
     suspend operator fun invoke(reservationId: String): Result<BusinessEstimate> =
-        runCatching { repository.getByReservation(reservationId) }
+        runCatching {
+            runCatching { repository.refreshFromRemote(reservationId) }
+            repository.getByReservation(reservationId)
+        }
+}
+
+class GetBusinessEstimateSyncStatusUseCase(
+    private val repository: BusinessEstimateRepository
+) {
+    suspend operator fun invoke(reservationId: String): Result<BusinessEstimateSyncStatus> =
+        runCatching { repository.getSyncStatus(reservationId) }
+}
+
+class ResolveBusinessEstimateConflictUseRemoteUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
+        requireAdmin(getSessionUser)
+        repository.resolveConflictUseRemote(reservationId)
+    }
+}
+
+class ResolveBusinessEstimateConflictKeepLocalUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
+        requireAdmin(getSessionUser)
+        repository.resolveConflictKeepLocal(reservationId)
+    }
 }
 
 class ObserveBusinessEstimateUseCase(
