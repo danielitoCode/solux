@@ -24,7 +24,7 @@ describe('users-usecases', () => {
     expect(await new ListUsers(repo).execute()).toHaveLength(1);
   });
   it('UpdateUser', async () => {
-    const data = { fullName: 'N', phone: null, role: 'sales' as const, isActive: true };
+    const data = { fullName: 'N', phone: null, role: 'sales' as const, operationalRole: null, isActive: true };
     vi.mocked(repo.update).mockResolvedValue(user(data));
     await new UpdateUser(repo).execute('u-1', data);
     expect(repo.update).toHaveBeenCalledWith('u-1', data);
