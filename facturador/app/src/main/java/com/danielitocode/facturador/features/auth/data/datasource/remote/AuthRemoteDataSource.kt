@@ -35,7 +35,7 @@ class AuthRemoteDataSource(
 
     suspend fun currentAccessToken(): String? {
         if (!clientProvider.isConfigured) return null
-        return client.auth.currentAccessTokenOrNull()
+        return client.auth.currentSessionOrNull()?.accessToken
     }
 
     suspend fun getProfile(userId: String): ProfileDto? {
