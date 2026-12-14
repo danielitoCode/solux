@@ -43,16 +43,18 @@ function derEcdsaToRaw(der: Uint8Array): Uint8Array {
   raw.set(s, 64 - s.length);
   return raw;
 }
-async function verifyInstallationProof(spkiB64: string, nonce: string, signatureB64: string) {
+async function verifyInstallationProof(spkiB64: string, operation: string, nonce: string, signatureB64: string) {
+  if (nonce.length < 32 || nonce.length > 128 || signatureB64.length > 512) throw new Error("invalid_installation_proof");
   const spki = fromB64(spkiB64);
+  const thumbprint = await sha256Hex(spki);
   const key = await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   const der = fromB64(signatureB64);
   const raw = derEcdsaToRaw(der);
   const valid = await crypto.subtle.verify(
-    { name: "ECDSA", hash: "SHA-256" }, key, raw, encoder.encode(nonce)
+    { name: "ECDSA", hash: "SHA-256" }, key, raw, encoder.encode(`${operation}:${thumbprint}:${nonce}`)
   );
   if (!valid) throw new Error("invalid_installation_proof");
-  return { spki, thumbprint: await sha256Hex(spki) };
+  return { spki, thumbprint };
 }
 async function signLease(claims: Record<string, unknown>): Promise<string> {
   const pem = Deno.env.get("LEASE_SIGNING_PRIVATE_KEY") ?? "";
@@ -100,7 +102,7 @@ Deno.serve(async (req) => {
       if (typeof body.public_key_spki !== "string" || typeof body.proof_nonce !== "string" || typeof body.proof_signature !== "string") {
         return json(400, { error: "invalid_issue_request" });
       }
-      const proof = await verifyInstallationProof(body.public_key_spki, body.proof_nonce, body.proof_signature);
+      const proof = await verifyInstallationProof(body.public_key_spki, "issue", body.proof_nonce, body.proof_signature);
       const spkiB64 = b64url(proof.spki);
       const { data: existing } = await admin.from("offline_installations")
         .select("id, key_thumbprint, public_key_spki")
@@ -126,13 +128,22 @@ Deno.serve(async (req) => {
         .eq("user_id", authData.user.id).eq("key_thumbprint", body.key_thumbprint)
         .is("revoked_at", null).maybeSingle();
       if (error || !existing) return json(403, { error: "installation_not_registered" });
-      const proof = await verifyInstallationProof(existing.public_key_spki, body.proof_nonce, body.proof_signature);
+      const proof = await verifyInstallationProof(existing.public_key_spki, "renew", body.proof_nonce, body.proof_signature);
       if (proof.thumbprint !== existing.key_thumbprint) return json(403, { error: "installation_key_mismatch" });
       installation = existing;
       await admin.from("offline_installations").update({ last_seen_at: new Date().toISOString() }).eq("id", existing.id);
     } else {
       return json(400, { error: "unsupported_operation" });
     }
+
+    await admin.from("offline_installation_proofs").delete().lt("expires_at", new Date().toISOString());
+    const nonceHash = await sha256Hex(encoder.encode(body.proof_nonce));
+    const { error: proofError } = await admin.from("offline_installation_proofs").insert({
+      nonce_hash: nonceHash,
+      installation_id: installation!.id,
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    if (proofError) return json(proofError.code === "23505" ? 409 : 503, { error: proofError.code === "23505" ? "proof_replayed" : "proof_persistence_failed" });
 
     const { data: grants, error: grantsError } = await admin.from("user_permissions")
       .select("feature_key, can_read, can_write, expires_at")
