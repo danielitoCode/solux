@@ -6,6 +6,8 @@ import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUpl
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import com.danielitocode.facturador.infrastructure.media.ImageCompressor
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import com.danielitocode.facturador.infrastructure.security.OfflineLeaseClient
+import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import com.danielitocode.facturador.infrastructure.sync.MutationExecutor
@@ -26,6 +28,8 @@ val appModule = module {
     single { ImageCompressor(appContext = androidContext().applicationContext) }
 
     single { NetworkMonitor(context = androidContext()) }
+    single { OfflineLeaseStore(context = androidContext()) }
+    single { OfflineLeaseClient(context = androidContext(), store = get()) }
     single { FacturadorDatabase.create(androidContext()) }
     single { get<FacturadorDatabase>().pendingMutationDao() }
 
