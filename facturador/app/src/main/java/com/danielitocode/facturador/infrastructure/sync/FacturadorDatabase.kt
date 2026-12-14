@@ -31,7 +31,7 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
         CustomerProvidedMaterialEntity::class,
         BusinessEstimateSyncStateEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
@@ -49,7 +49,7 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 context.applicationContext,
                 FacturadorDatabase::class.java,
                 DB_NAME
-            ).addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+            ).addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
