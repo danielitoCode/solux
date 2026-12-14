@@ -1,0 +1,90 @@
+package com.danielitocode.facturador.infrastructure.cache
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Transaction
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Persistencia local de presupuestos y aportes del cliente.
+ * No escribe ni consulta la tabla de consumos reales.
+ */
+@Dao
+interface BusinessEstimateDao {
+    @Query("SELECT * FROM labor_estimates WHERE reservationId = :reservationId ORDER BY rowid DESC")
+    suspend fun getLaborEstimates(reservationId: String): List<LaborEstimateEntity>
+
+    @Query("SELECT * FROM labor_estimates WHERE id = :id LIMIT 1")
+    suspend fun getLaborEstimate(id: String): LaborEstimateEntity?
+
+    @Query("SELECT * FROM labor_estimates WHERE reservationId = :reservationId ORDER BY rowid DESC")
+    fun observeLaborEstimates(reservationId: String): Flow<List<LaborEstimateEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLaborEstimate(entity: LaborEstimateEntity)
+
+    @Query("DELETE FROM labor_estimates WHERE id = :id")
+    suspend fun deleteLaborEstimate(id: String)
+
+    @Query("SELECT * FROM reservation_consumable_estimates WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    suspend fun getConsumableEstimates(reservationId: String): List<ConsumableEstimateEntity>
+
+    @Query("SELECT * FROM reservation_consumable_estimates WHERE id = :id LIMIT 1")
+    suspend fun getConsumableEstimate(id: String): ConsumableEstimateEntity?
+
+    @Query("SELECT * FROM reservation_consumable_estimates WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    fun observeConsumableEstimates(reservationId: String): Flow<List<ConsumableEstimateEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertConsumableEstimate(entity: ConsumableEstimateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertConsumableEstimates(entities: List<ConsumableEstimateEntity>)
+
+    @Query("DELETE FROM reservation_consumable_estimates WHERE id = :id")
+    suspend fun deleteConsumableEstimate(id: String)
+
+    @Query("DELETE FROM reservation_consumable_estimates WHERE reservationId = :reservationId")
+    suspend fun deleteConsumableEstimates(reservationId: String)
+
+    @Query("SELECT * FROM customer_provided_materials WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    suspend fun getCustomerProvidedMaterials(reservationId: String): List<CustomerProvidedMaterialEntity>
+
+    @Query("SELECT * FROM customer_provided_materials WHERE id = :id LIMIT 1")
+    suspend fun getCustomerProvidedMaterial(id: String): CustomerProvidedMaterialEntity?
+
+    @Query("SELECT * FROM customer_provided_materials WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    fun observeCustomerProvidedMaterials(reservationId: String): Flow<List<CustomerProvidedMaterialEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomerProvidedMaterial(entity: CustomerProvidedMaterialEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomerProvidedMaterials(entities: List<CustomerProvidedMaterialEntity>)
+
+    @Query("DELETE FROM customer_provided_materials WHERE id = :id")
+    suspend fun deleteCustomerProvidedMaterial(id: String)
+
+    @Query("DELETE FROM customer_provided_materials WHERE reservationId = :reservationId")
+    suspend fun deleteCustomerProvidedMaterials(reservationId: String)
+
+    @Transaction
+    suspend fun replaceConsumableEstimates(
+        reservationId: String,
+        entities: List<ConsumableEstimateEntity>
+    ) {
+        deleteConsumableEstimates(reservationId)
+        if (entities.isNotEmpty()) upsertConsumableEstimates(entities)
+    }
+
+    @Transaction
+    suspend fun replaceCustomerProvidedMaterials(
+        reservationId: String,
+        entities: List<CustomerProvidedMaterialEntity>
+    ) {
+        deleteCustomerProvidedMaterials(reservationId)
+        if (entities.isNotEmpty()) upsertCustomerProvidedMaterials(entities)
+    }
+}
