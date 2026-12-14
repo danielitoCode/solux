@@ -6,6 +6,7 @@ import com.danielitocode.facturador.features.reservations.data.dto.ConsumablePro
 import com.danielitocode.facturador.features.reservations.data.dto.JobCloseoutDto
 import com.danielitocode.facturador.features.reservations.data.dto.JobLaborDto
 import com.danielitocode.facturador.features.reservations.data.dto.ReservationMaterialDto
+import com.danielitocode.facturador.features.reservations.data.dto.ReservationDto
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
@@ -92,6 +93,13 @@ class ReservationWorkRemoteDataSource(
                 order("created_at", Order.ASCENDING)
             }
             .decodeList()
+    }
+
+    suspend fun getInvoiceReservation(reservationId: String): ReservationDto? {
+        clientProvider.assertConfigured()
+        return client.from("reservations").select {
+            filter { eq("id", reservationId) }
+        }.decodeSingleOrNull()
     }
 
     suspend fun getJobLabor(reservationId: String): List<JobLaborDto> {
