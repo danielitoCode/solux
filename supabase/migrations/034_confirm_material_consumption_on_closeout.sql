@@ -10,10 +10,10 @@ drop function if exists public.close_reservation_job(text, uuid, numeric, numeri
 create function public.close_reservation_job(
   p_operation_key text,
   p_reservation_id uuid,
-  p_labor_charge numeric default 0,
-  p_other_charge numeric default 0,
-  p_notes text default '',
-  p_confirm_materials boolean default false
+  p_labor_charge numeric,
+  p_other_charge numeric,
+  p_notes text,
+  p_confirm_materials boolean
 )
 returns uuid
 language plpgsql
@@ -124,6 +124,27 @@ begin
   return v_closeout_id;
 end;
 $$;
+
+-- Clientes Android antiguos reciben error explícito: deben actualizar para confirmar consumo.
+create function public.close_reservation_job(
+  p_operation_key text,
+  p_reservation_id uuid,
+  p_labor_charge numeric,
+  p_other_charge numeric,
+  p_notes text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  raise exception 'material_consumption_confirmation_required';
+end;
+$;
+
+revoke all on function public.close_reservation_job(text, uuid, numeric, numeric, text) from public, anon;
+grant execute on function public.close_reservation_job(text, uuid, numeric, numeric, text) to authenticated;
 
 revoke all on function public.close_reservation_job(text, uuid, numeric, numeric, text, boolean) from public, anon;
 grant execute on function public.close_reservation_job(text, uuid, numeric, numeric, text, boolean) to authenticated;
