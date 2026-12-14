@@ -39,5 +39,6 @@ jobs:
       # local.properties no está en el repo; BuildConfig usa strings vacíos en CI.
       # La app en debug tolera keys vacías hasta tocar Supabase.
       - name: Assemble debug
-        run: ./
-gradlew :app:assembleDebug --stacktrace -Dorg.gradle.jvmargs=-Xmx2g
+        run: ./gradlew :app:assembleDebug --stacktrace
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
