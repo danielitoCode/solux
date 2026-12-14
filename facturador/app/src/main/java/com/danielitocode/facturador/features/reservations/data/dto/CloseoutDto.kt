@@ -24,11 +24,17 @@ data class JobCloseoutDto(
     val notes: String? = null,
     @SerialName("closed_at") val closedAt: String = "",
     @SerialName("materials_confirmed_by") val materialsConfirmedBy: String? = null,
-    @SerialName("materials_confirmed_at") val materialsConfirmedAt: String? = null
+    @SerialName("materials_confirmed_at") val materialsConfirmedAt: String? = null,
+    @SerialName("material_consumption_snapshot")
+    val materialConsumptionSnapshot: List<CloseoutMaterialLineDto> = emptyList(),
+    @SerialName("customer_materials_snapshot")
+    val customerMaterialsSnapshot: List<CustomerProvidedMaterialDto> = emptyList()
 )
 
 @Serializable
 data class CloseoutMaterialLineDto(
+    val id: String = "",
+    @SerialName("product_id") val productId: String? = null,
     @SerialName("product_name") val productName: String = "",
     val unit: String = "u",
     val quantity: Double = 0.0,
