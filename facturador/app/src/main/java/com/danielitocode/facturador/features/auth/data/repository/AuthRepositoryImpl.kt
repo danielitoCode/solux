@@ -9,6 +9,9 @@ import com.danielitocode.facturador.features.auth.domain.entities.User
 import com.danielitocode.facturador.features.auth.domain.entities.UserPermissionGrant
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
+import com.danielitocode.facturador.infrastructure.security.OfflineLeaseClient
+import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
+import com.danielitocode.facturador.infrastructure.sync.PendingMutationDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +20,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class AuthRepositoryImpl(
-    private val remote: AuthRemoteDataSource = AuthRemoteDataSource()
+    private val remote: AuthRemoteDataSource = AuthRemoteDataSource(),
+    private val offlineLeaseClient: OfflineLeaseClient,
+    private val offlineLeaseStore: OfflineLeaseStore,
+    private val pendingMutationDao: PendingMutationDao
 ) : AuthRepository {
 
     private val mutex = Mutex()
@@ -62,12 +68,21 @@ class AuthRepositoryImpl(
         val user = profile.toDomain()
         val permissions = loadPermissions(userId)
         mutex.withLock { writeCache(user, permissions) }
+        runCatching {
+            val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
+            offlineLeaseClient.issue(accessToken, user)
+        }
         user
     }
 
     override suspend fun signOut(): Result<Unit> = runCatching {
-        mutex.withLock { invalidateCache() }
+        val userId = remote.currentUserId()
+        if (userId != null && pendingMutationDao.pendingCount() > 0) {
+            error("pending_mutations_must_sync_before_logout")
+        }
         remote.signOut()
+        offlineLeaseStore.clear()
+        mutex.withLock { invalidateCache() }
     }
 
     override suspend fun getSessionUser(): Result<User?> = runCatching {
@@ -93,31 +108,47 @@ class AuthRepositoryImpl(
     }
 
     private suspend fun loadSessionFromRemote(forcePermissions: Boolean): User? {
-        val userId = remote.currentUserId() ?: run {
+        val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
+        val userId = authenticatedUserId ?: offlineLeaseStore.storedUserId()
+        if (userId == null) {
             mutex.withLock { writeCache(null) }
             return null
         }
+
         val profile = try {
             remote.getProfile(userId)
         } catch (_: Exception) {
-            // Offline: conserva caché si existe
-            return mutex.withLock { cachedUser }
+            return restoreOfflineSession(userId)
         }
         if (profile == null) {
+            // Respuesta remota válida sin perfil activo: revocación/inactivación confirmada.
+            offlineLeaseStore.clear()
             mutex.withLock { writeCache(null) }
             return null
         }
+
         val user = profile.toDomain()
         val permissions = try {
-            if (forcePermissions) {
-                loadPermissions(userId)
-            } else {
-                mutex.withLock { cachedPermissions }.ifEmpty { loadPermissions(userId) }
-            }
+            if (forcePermissions) loadPermissions(userId)
+            else mutex.withLock { cachedPermissions }.ifEmpty { loadPermissions(userId) }
         } catch (_: Exception) {
-            mutex.withLock { cachedPermissions }
+            return restoreOfflineSession(userId)
         }
+
         mutex.withLock { writeCache(user, permissions) }
+        // Renovación online best-effort; nunca invalida una sesión remota válida.
+        runCatching {
+            val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
+            offlineLeaseClient.renew(accessToken, user)
+        }
+        return user
+    }
+
+    private suspend fun restoreOfflineSession(userId: String): User? {
+        val lease = offlineLeaseStore.validate(userId) ?: return null
+        val user = offlineLeaseStore.restoreUser(userId) ?: return null
+        if (!user.isActive || user.id != userId) return null
+        mutex.withLock { writeCache(user, lease.permissions) }
         return user
     }
 
