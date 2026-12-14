@@ -94,6 +94,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${prop("SUPABASE_ANON_KEY")}\"")
+        buildConfigField("String", "OFFLINE_LEASE_PUBLIC_KEY", "\"${prop("OFFLINE_LEASE_PUBLIC_KEY")}\"")
         buildConfigField("String", "CLOUDINARY_CLOUD_NAME", "\"${prop("CLOUDINARY_CLOUD_NAME")}\"")
         buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", "\"${prop("CLOUDINARY_UPLOAD_PRESET")}\"")
     }
@@ -186,6 +187,7 @@ dependencies {
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.realtime)
+    implementation("org.bouncycastle:bcprov-jdk18on:1.84")
     implementation(libs.ktor.client.android)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
