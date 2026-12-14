@@ -29,6 +29,9 @@ sealed interface AppDestination : NavKey {
     data class ChargeDetail(val id: String) : AppDestination
 
     @Serializable
+    data object InvoiceHistory : AppDestination
+
+    @Serializable
     data class CatalogItemEditor(val id: String? = null) : AppDestination
 
     @Serializable
