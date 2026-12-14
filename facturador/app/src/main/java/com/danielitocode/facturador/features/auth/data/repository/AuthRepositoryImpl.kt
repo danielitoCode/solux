@@ -56,11 +56,12 @@ class AuthRepositoryImpl(
         val previousKeys = cachedPermissions.map { it.featureKey to it.canRead to it.canWrite }.toSet()
         val nextKeys = permissions.map { it.featureKey to it.canRead to it.canWrite }.toSet()
         val userChanged = cachedUser?.id != user?.id || cachedUser?.role != user?.role
+        val offlineStateChanged = cachedFromOfflineLease != fromOfflineLease
         cachedUser = user
         cachedPermissions = permissions
         cacheAtMs = System.currentTimeMillis()
         cachedFromOfflineLease = fromOfflineLease
-        if (userChanged || previousKeys != nextKeys) {
+        if (userChanged || offlineStateChanged || previousKeys != nextKeys) {
             bumpPermissionRevision()
         }
     }
