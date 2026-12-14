@@ -154,6 +154,7 @@ class MutationQueue(
     private fun ensureOfflineLeaseScope(type: String, userId: String) {
         val lease = offlineLeaseStore.validate(userId)
             ?: error("offline_lease_invalid_or_expired")
+        if ("jobs.read.assigned" !in lease.offlineScopes) error("offline_scope_not_granted")
         val requiredScope = when (type) {
             MutationTypes.ADD_RESERVATION_MATERIAL -> "materials.update.assigned"
             MutationTypes.CLOSE_RESERVATION_JOB -> "jobs.close.assigned"
