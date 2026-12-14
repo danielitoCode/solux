@@ -18,6 +18,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlin.math.abs
 
 data class OfflineLeaseStatus(
     val userId: String,
@@ -40,6 +41,9 @@ class OfflineLeaseStore(context: Context) {
         require(claims.getString("sub") == userId) { "offline_lease_user_mismatch" }
         require(claims.getString("installation_key_thumbprint") == publicKeyThumbprint) {
             "offline_lease_installation_mismatch"
+        }
+        require(abs(serverTimeEpochSeconds - claims.getLong("iat")) <= CLOCK_SKEW_SECONDS) {
+            "offline_lease_server_time_mismatch"
         }
         val payload = JSONObject()
             .put("user_id", userId)
