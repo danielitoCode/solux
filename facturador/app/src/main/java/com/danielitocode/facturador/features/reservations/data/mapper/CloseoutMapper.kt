@@ -1,9 +1,12 @@
 package com.danielitocode.facturador.features.reservations.data.mapper
 
 import com.danielitocode.facturador.features.reservations.data.dto.CloseoutMaterialLineDto
+import com.danielitocode.facturador.features.reservations.data.dto.CustomerProvidedMaterialDto
 import com.danielitocode.facturador.features.reservations.data.dto.JobCloseoutDto
 import com.danielitocode.facturador.features.reservations.data.dto.JobLaborDto
 import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
+import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
+import java.math.BigDecimal
 import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
 import com.danielitocode.facturador.features.reservations.domain.entities.JobLaborLine
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
@@ -36,5 +39,17 @@ fun CloseoutMaterialLineDto.toMaterialLine(): ReservationMaterialLine = Reservat
     unitCost = unitCost,
     adjustmentType = AdjustmentType.fromDb(adjustmentType),
     adjustmentPercent = adjustmentPercent,
+    notes = notes.orEmpty()
+)
+
+fun CustomerProvidedMaterialDto.toDomain(): CustomerProvidedMaterial = CustomerProvidedMaterial(
+    id = id,
+    reservationId = reservationId,
+    consumableEstimateId = consumableEstimateId,
+    productId = productId,
+    description = description,
+    quantity = BigDecimal.valueOf(quantity),
+    unit = unit,
+    recordedBy = recordedBy,
     notes = notes.orEmpty()
 )
