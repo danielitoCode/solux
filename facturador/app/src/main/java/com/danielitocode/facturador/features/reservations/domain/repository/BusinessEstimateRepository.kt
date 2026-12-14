@@ -5,6 +5,13 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Custom
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
 import kotlinx.coroutines.flow.Flow
 
+data class BusinessEstimateSyncStatus(
+    val remoteVersion: Long,
+    val hasLocalChanges: Boolean,
+    val hasConflict: Boolean,
+    val conflictRemoteVersion: Long?
+)
+
 data class BusinessEstimate(
     val labor: LaborEstimate? = null,
     val consumables: List<ConsumableEstimate> = emptyList(),
@@ -13,6 +20,10 @@ data class BusinessEstimate(
 
 interface BusinessEstimateRepository {
     suspend fun getByReservation(reservationId: String): BusinessEstimate
+    suspend fun refreshFromRemote(reservationId: String): BusinessEstimateSyncStatus
+    suspend fun getSyncStatus(reservationId: String): BusinessEstimateSyncStatus
+    suspend fun resolveConflictUseRemote(reservationId: String)
+    suspend fun resolveConflictKeepLocal(reservationId: String)
     fun observeByReservation(reservationId: String): Flow<BusinessEstimate>
     suspend fun saveLabor(estimate: LaborEstimate)
     suspend fun saveConsumable(estimate: ConsumableEstimate)
