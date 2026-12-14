@@ -85,7 +85,7 @@ interface BusinessEstimateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSyncState(state: BusinessEstimateSyncStateEntity)
 
-    @Query("UPDATE business_estimate_sync_state SET hasLocalChanges = 1 WHERE reservationId = :reservationId")
+    @Query("UPDATE business_estimate_sync_state SET hasLocalChanges = 1, localRevision = localRevision + 1 WHERE reservationId = :reservationId")
     suspend fun markLocalChanges(reservationId: String)
 
     @Query("""
@@ -97,11 +97,17 @@ interface BusinessEstimateDao {
 
     @Query("""
         UPDATE business_estimate_sync_state
-        SET remoteVersion = :version, hasLocalChanges = 0, hasConflict = 0,
-            conflictRemoteVersion = NULL, lastSyncedAtMs = :syncedAt
+        SET remoteVersion = :version,
+            hasLocalChanges = CASE WHEN localRevision = :savedRevision THEN 0 ELSE 1 END,
+            hasConflict = 0, conflictRemoteVersion = NULL, lastSyncedAtMs = :syncedAt
         WHERE reservationId = :reservationId
     """)
-    suspend fun markSynced(reservationId: String, version: Long, syncedAt: Long = System.currentTimeMillis())
+    suspend fun markSyncedIfRevisionMatches(
+        reservationId: String,
+        version: Long,
+        savedRevision: Long,
+        syncedAt: Long = System.currentTimeMillis()
+    )
 
     @Transaction
     suspend fun replaceFromRemote(
