@@ -186,8 +186,10 @@ class BusinessEstimateRepositoryImpl(
     }
 
     private suspend fun enqueueSnapshot(reservationId: String) {
-        val localRevision = dao.getSyncState(reservationId)?.localRevision
+        val syncState = dao.getSyncState(reservationId)
             ?: error("No existe estado local de sincronización.")
+        if (syncState.hasConflict) return
+        val localRevision = syncState.localRevision
         val estimate = getByReservation(reservationId)
         val labor = estimate.labor?.let { item ->
             buildJsonObject {
