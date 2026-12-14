@@ -90,6 +90,34 @@ begin
       p_expected_version, v_version;
   end if;
 
+  if exists (
+    select 1
+    from jsonb_to_recordset(coalesce(p_consumables, '[]'::jsonb)) as x(id uuid)
+    join public.reservation_consumable_estimates existing on existing.id = x.id
+    where existing.reservation_id <> p_reservation_id
+  ) then
+    raise exception 'business_estimate_consumable_id_conflict';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_to_recordset(coalesce(p_customer_materials, '[]'::jsonb)) as x(id uuid)
+    join public.customer_provided_materials existing on existing.id = x.id
+    where existing.reservation_id <> p_reservation_id
+  ) then
+    raise exception 'business_estimate_customer_material_id_conflict';
+  end if;
+
+  if (
+    select count(*) <> count(distinct id)
+    from jsonb_to_recordset(coalesce(p_consumables, '[]'::jsonb)) as x(id uuid)
+  ) or (
+    select count(*) <> count(distinct id)
+    from jsonb_to_recordset(coalesce(p_customer_materials, '[]'::jsonb)) as x(id uuid)
+  ) then
+    raise exception 'business_estimate_duplicate_ids';
+  end if;
+
   perform public.admin_save_business_estimate(
     p_reservation_id, p_labor, p_consumables, p_customer_materials
   );
