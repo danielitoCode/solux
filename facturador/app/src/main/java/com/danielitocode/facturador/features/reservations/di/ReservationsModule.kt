@@ -149,6 +149,7 @@ val reservationsModule = module {
             getCloseoutData = get(),
             closeJob = get(),
             getSessionUser = get(),
+            getWorkAccess = get(),
             onClosed = onClosed
         )
     }
@@ -158,6 +159,7 @@ val reservationsModule = module {
             initialStatus = status,
             cancelFinancial = get(),
             getSessionUser = get(),
+            getWorkAccess = get(),
             onCancelled = onCancelled
         )
     }
