@@ -99,7 +99,7 @@ begin
   if p_reservation_id is null
     or jsonb_typeof(coalesce(p_consumables, '[]'::jsonb)) <> 'array'
     or jsonb_typeof(coalesce(p_customer_materials, '[]'::jsonb)) <> 'array'
-    or (p_labor is not null and jsonb_typeof(p_labor) <> 'object') then
+    or (p_labor is not null and p_labor <> 'null'::jsonb and jsonb_typeof(p_labor) <> 'object') then
     raise exception 'invalid_business_estimate_payload';
   end if;
 
@@ -112,7 +112,7 @@ begin
     raise exception 'terminal_reservation_estimate_immutable';
   end if;
 
-  if p_labor is null then
+  if p_labor is null or p_labor = 'null'::jsonb then
     delete from public.labor_estimates where reservation_id = p_reservation_id;
   else
     insert into public.labor_estimates (
