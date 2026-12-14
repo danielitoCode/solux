@@ -107,7 +107,7 @@ class MutationExecutor(
                 val state = businessEstimateDao.getSyncState(reservationId)
                 val expectedVersion = state?.remoteVersion ?: 0L
                 val savedRevision = root["localRevision"]?.jsonPrimitive?.content?.toLongOrNull()
-                    ?: -1L
+                    ?: (state?.localRevision ?: 0L)
                 if (savedRevision < (state?.localRevision ?: 0L)) {
                     // Snapshot antiguo: una revisión posterior ya representa el estado local vigente.
                     Unit
