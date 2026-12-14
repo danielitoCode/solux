@@ -67,13 +67,17 @@ class LaborPricingCalculatorTest {
 
     @Test
     fun minimumPriceAlertIsNonBlockingAndUsesEightyPercentOfInternalCost() {
-        val result = LaborPricingCalculator.calculate(
+        val belowThreshold = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("10")
+            discountAmount = BigDecimal("10.01")
+        )
+        val atThreshold = LaborPricingCalculator.calculate(
+            panelCount = 2,
+            discountAmount = BigDecimal("10.00")
         )
 
-        assertTrue(result.isBelowMinimumLaborPrice(BigDecimal("50")))
-        assertFalse(result.isBelowMinimumLaborPrice(BigDecimal("50.00").multiply(BigDecimal("0.75"))))
+        assertTrue(belowThreshold.isBelowMinimumLaborPrice(BigDecimal("50")))
+        assertFalse(atThreshold.isBelowMinimumLaborPrice(BigDecimal("50")))
     }
 
     @Test(expected = IllegalArgumentException::class)
