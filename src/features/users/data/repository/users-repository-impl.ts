@@ -18,13 +18,14 @@ export class UsersRepositoryImpl implements UsersRepository {
 
   async update(
     id: string,
-    data: { fullName: string; phone: string | null; role: BackofficeUser['role']; isActive: boolean }
+    data: { fullName: string; phone: string | null; role: BackofficeUser['role']; operationalRole: BackofficeUser['operationalRole']; isActive: boolean }
   ) {
     return mapUserDto(
       await this.remote.update(id, {
         full_name: data.fullName,
         phone: data.phone,
         role: data.role,
+        operational_role: data.role === 'admin' ? null : data.operationalRole,
         is_active: data.isActive
       })
     );
