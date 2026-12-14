@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.infrastructure.pdf
 
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -20,7 +21,12 @@ class InvoicePdfGenerator {
     fun existingFile(filesDir: File, reservationId: String): File =
         File(File(filesDir, "invoices"), "Factura_SOLUX_${safeName(reservationId)}.pdf")
 
-    fun generate(filesDir: File, reservation: Reservation, preview: CloseoutPreview): File {
+    fun generate(
+        filesDir: File,
+        reservation: Reservation,
+        preview: CloseoutPreview,
+        branding: InvoiceBranding = InvoiceBranding()
+    ): File {
         val closeout = requireNotNull(preview.closeout) { "El trabajo todavía no tiene cierre confirmado." }
         require(!closeout.materialsConfirmedAt.isNullOrBlank()) {
             "No existe snapshot confirmado de consumo. No se puede emitir factura."
@@ -30,7 +36,7 @@ class InvoicePdfGenerator {
         output.parentFile?.mkdirs()
         val document = PdfDocument()
         try {
-            val page = InvoicePage(document)
+            val page = InvoicePage(document, branding)
             page.header(reservation, closeout.id, closeout.closedAt)
             page.section("Detalle de mano de obra registrada")
             page.laborTable(preview.labor.filter { it.status != "cancelled" })
@@ -64,7 +70,10 @@ class InvoicePdfGenerator {
     private fun safeName(value: String): String =
         value.replace(Regex("[^A-Za-z0-9_-]"), "_")
 
-    private inner class InvoicePage(private val document: PdfDocument) {
+    private inner class InvoicePage(
+        private val document: PdfDocument,
+        private val branding: InvoiceBranding
+    ) {
         private val width = 595
         private val height = 842
         private val left = 42f
@@ -82,14 +91,35 @@ class InvoicePdfGenerator {
 
         fun header(reservation: Reservation, closeoutId: String, closedAt: String) {
             val c = canvas ?: return
-            c.drawText("SOLUX", left, y + 22f, paint(25f, true))
-            c.drawText("SERVICIOS TÉCNICOS", left, y + 40f, muted)
+            val logo = branding.logoFile?.let { BitmapFactory.decodeFile(it.absolutePath) }
+            if (logo != null) {
+                val targetWidth = 112
+                val ratio = targetWidth.toFloat() / logo.width.coerceAtLeast(1)
+                val scaled = android.graphics.Bitmap.createScaledBitmap(
+                    logo,
+                    targetWidth,
+                    (logo.height * ratio).toInt().coerceAtLeast(1),
+                    true
+                )
+                c.drawBitmap(scaled, left, y, null)
+                if (scaled !== logo) scaled.recycle()
+                logo.recycle()
+            } else {
+                c.drawText(branding.companyName, left, y + 22f, paint(25f, true))
+            }
+            c.drawText(branding.tagline.ifBlank { "SERVICIOS TÉCNICOS" }, left, y + 40f, muted)
+            val issuerDetails = listOf(branding.email, branding.phone, branding.address)
+                .filter(String::isNotBlank)
+                .joinToString(" · ")
+            if (issuerDetails.isNotBlank()) {
+                drawWrapped(issuerDetails, left, y + 54f, 300f, muted, 10f)
+            }
             val title = paint(19f, true)
             val titleText = "FACTURA FINAL"
             c.drawText(titleText, right - title.measureText(titleText), y + 20f, title)
             val subtitle = "Trabajo completado"
             c.drawText(subtitle, right - muted.measureText(subtitle), y + 38f, muted)
-            y += 65f
+            y += 78f
             line()
             y += 18f
 
