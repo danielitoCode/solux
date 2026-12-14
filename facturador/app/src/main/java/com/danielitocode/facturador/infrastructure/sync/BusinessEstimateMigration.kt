@@ -172,3 +172,26 @@ internal val MIGRATION_10_11 = Migration(10, 11) { connection ->
         """.trimIndent()
     )
 }
+
+
+/** Índice sincronizado de documentos; independiente del archivo PDF local. */
+internal val MIGRATION_11_12 = Migration(11, 12) { connection ->
+    connection.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS invoice_document_index (
+            reservationId TEXT NOT NULL,
+            accessUserId TEXT NOT NULL,
+            closeoutId TEXT NOT NULL,
+            closedAt TEXT NOT NULL,
+            totalCharge REAL NOT NULL,
+            materialsConfirmedBy TEXT,
+            materialsConfirmedAt TEXT NOT NULL,
+            syncedAtMs INTEGER NOT NULL,
+            PRIMARY KEY(reservationId, accessUserId)
+        )
+        """.trimIndent()
+    )
+    connection.execSQL(
+        "CREATE INDEX IF NOT EXISTS index_invoice_document_index_accessUserId_closedAt ON invoice_document_index(accessUserId, closedAt)"
+    )
+}
