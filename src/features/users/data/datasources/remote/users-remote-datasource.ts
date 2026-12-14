@@ -33,7 +33,7 @@ export class UsersRemoteDataSource {
 
   async update(
     id: string,
-    data: { full_name: string; phone: string | null; role: UserRole; is_active: boolean }
+    data: { full_name: string; phone: string | null; role: UserRole; operational_role: 'engineer' | 'operator' | null; is_active: boolean }
   ): Promise<UserDto> {
     const { data: row, error } = await supabase
       .from('profiles')
@@ -66,6 +66,7 @@ export class UsersRemoteDataSource {
         fullName: input.fullName,
         phone: input.phone,
         role: input.role,
+        operationalRole: input.operationalRole,
         isActive: input.isActive,
         permissions: input.permissions.map((p) => ({
           featureKey: p.featureKey,
