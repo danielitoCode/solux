@@ -139,7 +139,7 @@ class MutationQueue(
 
     private suspend fun actorUserIdForEnqueue(type: String): String {
         val online = networkMonitor.isOnline()
-        val authenticatedUserId = executor.currentUserId()
+        val authenticatedUserId = runCatching { executor.currentUserId() }.getOrNull()
         if (online) return authenticatedUserId ?: error("Sesión no disponible")
 
         val leaseUserId = offlineLeaseStore.storedUserId()
