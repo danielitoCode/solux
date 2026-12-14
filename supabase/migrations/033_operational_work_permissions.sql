@@ -79,6 +79,110 @@ create policy "Assigned users read business estimate sync state"
   on public.business_estimate_sync_state for select to authenticated
   using (public.can_access_reservation_work(reservation_id));
 
+
+-- Las cuentas operativas no heredan acceso financiero global por su rol legacy.
+drop policy if exists "Staff read financial settings" on public.financial_settings;
+create policy "Backoffice read financial settings"
+  on public.financial_settings for select to authenticated
+  using (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_operational_role() is null
+      and public.current_user_role() in ('support', 'sales')
+    )
+  );
+
+drop policy if exists "Staff read employees" on public.employees;
+create policy "Backoffice read employees"
+  on public.employees for select to authenticated
+  using (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_operational_role() is null
+      and public.current_user_role() in ('support', 'sales')
+    )
+  );
+
+drop policy if exists "Staff read financial operations" on public.financial_operations;
+create policy "Scoped read financial operations"
+  on public.financial_operations for select to authenticated
+  using (
+    (
+      reservation_id is not null
+      and public.can_access_reservation_work(reservation_id)
+    )
+    or (
+      reservation_id is null
+      and (
+        public.current_user_role() = 'admin'
+        or (
+          public.current_operational_role() is null
+          and public.current_user_role() in ('support', 'sales')
+        )
+      )
+    )
+  );
+
+drop policy if exists "Admin and sales insert financial operations" on public.financial_operations;
+create policy "Backoffice insert financial operations"
+  on public.financial_operations for insert to authenticated
+  with check (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_user_role() = 'sales'
+      and public.current_operational_role() is null
+    )
+  );
+
+drop policy if exists "Staff read inventory movements" on public.inventory_movements;
+create policy "Scoped read inventory movements"
+  on public.inventory_movements for select to authenticated
+  using (
+    (
+      reservation_id is not null
+      and public.can_access_reservation_work(reservation_id)
+    )
+    or (
+      reservation_id is null
+      and (
+        public.current_user_role() = 'admin'
+        or (
+          public.current_operational_role() is null
+          and public.current_user_role() in ('support', 'sales')
+        )
+      )
+    )
+  );
+
+drop policy if exists "Admin and sales record inventory movements" on public.inventory_movements;
+create policy "Backoffice record inventory movements"
+  on public.inventory_movements for insert to authenticated
+  with check (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_user_role() = 'sales'
+      and public.current_operational_role() is null
+    )
+  );
+
+drop policy if exists "Admin and sales manage job labor" on public.job_labor;
+create policy "Backoffice manage job labor"
+  on public.job_labor for all to authenticated
+  using (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_user_role() = 'sales'
+      and public.current_operational_role() is null
+    )
+  )
+  with check (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_user_role() = 'sales'
+      and public.current_operational_role() is null
+    )
+  );
+
 drop policy if exists "Staff read job closeouts" on public.job_closeouts;
 create policy "Assigned users read job closeouts"
   on public.job_closeouts for select to authenticated
