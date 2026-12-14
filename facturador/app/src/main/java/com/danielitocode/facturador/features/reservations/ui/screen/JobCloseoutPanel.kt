@@ -114,6 +114,13 @@ private fun CloseoutPanelContent(
                 state.isClosed && state.closeout != null -> {
                     val c = state.closeout!!
                     MaterialConsumptionSummary(state = state, money = money)
+                    c.materialsConfirmedAt?.let { confirmedAt ->
+                        Text(
+                            "Consumo confirmado por ${c.materialsConfirmedBy ?: "usuario"} · $confirmedAt",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     TotalsGrid(
                         items = listOf(
                             "Costo materiales" to money.format(c.materialCost),
