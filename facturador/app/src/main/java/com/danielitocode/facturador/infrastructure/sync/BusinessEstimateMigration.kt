@@ -84,11 +84,27 @@ internal val MIGRATION_4_5 = Migration(4, 5) { connection ->
         CREATE TABLE IF NOT EXISTS business_estimate_sync_state (
             reservationId TEXT NOT NULL,
             remoteVersion INTEGER NOT NULL DEFAULT 0,
+            localRevision INTEGER NOT NULL DEFAULT 0,
             hasLocalChanges INTEGER NOT NULL DEFAULT 0,
             hasConflict INTEGER NOT NULL DEFAULT 0,
             conflictRemoteVersion INTEGER,
             lastSyncedAtMs INTEGER,
             PRIMARY KEY(reservationId)
+        )
+        """.trimIndent()
+    )
+    connection.executeSQL(
+        """
+        INSERT OR IGNORE INTO business_estimate_sync_state (
+            reservationId, remoteVersion, localRevision, hasLocalChanges
+        )
+        SELECT reservationId, 0, 0, 1
+        FROM (
+            SELECT reservationId FROM labor_estimates
+            UNION
+            SELECT reservationId FROM reservation_consumable_estimates
+            UNION
+            SELECT reservationId FROM customer_provided_materials
         )
         """.trimIndent()
     )
