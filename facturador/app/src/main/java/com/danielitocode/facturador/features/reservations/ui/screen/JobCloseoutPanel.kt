@@ -38,6 +38,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.ui.model.CloseoutUiState
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
 import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
+import com.danielitocode.facturador.infrastructure.pdf.InvoiceBrandingProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +64,7 @@ fun JobCloseoutPanel(
     var generatingInvoice by remember { mutableStateOf(false) }
     var invoiceError by remember { mutableStateOf<String?>(null) }
     val generator = remember { InvoicePdfGenerator() }
+    val brandingProvider = remember(context) { InvoiceBrandingProvider(context) }
     val savedInvoice = remember(reservationId, state.closeout?.id, state.status) {
         generator.existingFile(context.filesDir, reservationId)
     }
@@ -86,10 +88,12 @@ fun JobCloseoutPanel(
                 try {
                     val file = withContext(Dispatchers.IO) {
                         if (state.canGenerateInvoice) {
+                            val branding = brandingProvider.load()
                             generator.generate(
                                 context.filesDir,
                                 requireNotNull(state.reservation),
-                                requireNotNull(state.preview)
+                                requireNotNull(state.preview),
+                                branding
                             )
                         } else {
                             savedInvoice.takeIf(File::exists)
