@@ -58,8 +58,8 @@ class BusinessEstimateRepositoryImpl(
     override suspend fun saveCustomerProvidedMaterial(material: CustomerProvidedMaterial) {
         material.consumableEstimateId?.let { estimateId ->
             val estimate = dao.getConsumableEstimate(estimateId)
-            require(estimate == null || estimate.reservationId == material.reservationId) {
-                "La previsión vinculada pertenece a otro trabajo."
+            require(estimate != null && estimate.reservationId == material.reservationId) {
+                "La previsión vinculada no existe o pertenece a otro trabajo."
             }
         }
         dao.upsertCustomerProvidedMaterial(material.toRoomEntity())
