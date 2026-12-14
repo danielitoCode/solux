@@ -33,6 +33,11 @@ class AuthRemoteDataSource(
         return client.auth.currentUserOrNull()?.id
     }
 
+    suspend fun currentAccessToken(): String? {
+        if (!clientProvider.isConfigured) return null
+        return client.auth.currentAccessTokenOrNull()
+    }
+
     suspend fun getProfile(userId: String): ProfileDto? {
         clientProvider.assertConfigured()
         return client
@@ -48,20 +53,15 @@ class AuthRemoteDataSource(
 
     suspend fun getUserPermissions(userId: String): List<PermissionDto> {
         clientProvider.assertConfigured()
-        return try {
-            client
-                .from("user_permissions")
-                .select {
-                    filter {
-                        eq("user_id", userId)
-                        exact("revoked_at", null)
-                    }
+        return client
+            .from("user_permissions")
+            .select {
+                filter {
+                    eq("user_id", userId)
+                    exact("revoked_at", null)
                 }
-                .decodeList<PermissionDto>()
-        } catch (_: Exception) {
-            // Tabla aún no desplegada o sin permisos RLS
-            emptyList()
-        }
+            }
+            .decodeList<PermissionDto>()
     }
 
     /** Emite userId o null según el estado de sesión. */
