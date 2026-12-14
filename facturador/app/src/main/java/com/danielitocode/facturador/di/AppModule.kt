@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.di
 
 import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryConfig
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
 import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUploader
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import com.danielitocode.facturador.infrastructure.media.ImageCompressor
@@ -32,7 +33,8 @@ val appModule = module {
             reservationRemote = get(),
             workRemote = get(),
             financeRemote = get(),
-            reservationCache = get()
+            reservationCache = get(),
+            businessEstimateRemote = get()
         )
     }
     single { SyncScheduler(context = androidContext()) }
