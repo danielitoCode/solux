@@ -52,7 +52,8 @@ class ReservationWorkRepositoryImpl(
                 val list = remote.getReservationMaterials(reservationId).map { it.toDomain() }
                 materialsCache.replaceMaterials(
                     reservationId,
-                    list.map { it.toCacheEntity(reservationId) }
+                    list.map { it.toCacheEntity(reservationId).copy(accessUserId = userId) },
+                    userId
                 )
                 list
             } catch (_: Exception) {
@@ -87,7 +88,8 @@ class ReservationWorkRepositoryImpl(
                                 .map { it.toDomain() }
                             materialsCache.replaceMaterials(
                                 input.reservationId,
-                                list.map { it.toCacheEntity(input.reservationId) }
+                                list.map { it.toCacheEntity(input.reservationId).copy(accessUserId = userId) },
+                                userId
                             )
                         }
                     }
@@ -120,8 +122,9 @@ class ReservationWorkRepositoryImpl(
     }
 
     override suspend fun removeMaterial(id: String): Result<Unit> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         remote.removeMaterial(id)
-        materialsCache.deleteMaterial(id)
+        materialsCache.deleteMaterial(id, userId)
     }
 
     override suspend fun getCloseoutData(reservationId: String): Result<CloseoutPreview> = runCatching {
@@ -130,17 +133,18 @@ class ReservationWorkRepositoryImpl(
                 val materials = remote.getCloseoutMaterials(reservationId).map { it.toMaterialLine() }
                 materialsCache.replaceMaterials(
                     reservationId,
-                    materials.map { it.toCacheEntity(reservationId) }
+                    materials.map { it.toCacheEntity(reservationId).copy(accessUserId = userId) },
+                    userId
                 )
                 val labor = remote.getJobLabor(reservationId).map { it.toDomain() }
                 val closeout = remote.getJobCloseout(reservationId)?.toDomain()
                 CloseoutPreview(materials = materials, labor = labor, closeout = closeout)
             } catch (_: Exception) {
-                val materials = materialsCache.listMaterials(reservationId).map { it.toDomain() }
+                val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
                 CloseoutPreview(materials = materials, labor = emptyList(), closeout = null)
             }
         } else {
-            val materials = materialsCache.listMaterials(reservationId).map { it.toDomain() }
+            val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
             CloseoutPreview(materials = materials, labor = emptyList(), closeout = null)
         }
     }
