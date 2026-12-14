@@ -30,8 +30,14 @@ class JobDetailViewModel(
 
     init {
         viewModelScope.launch {
-            val isAdmin = getSessionUser().getOrNull()?.let { it.isActive && it.role == UserRole.ADMIN } == true
-            _uiState.update { it.copy(isAdmin = isAdmin) }
+            val user = getSessionUser().getOrNull()
+            val isEngineer = user?.let { it.isActive && it.role == UserRole.ENGINEER } == true
+            val canEditConsumables = user?.let {
+                it.isActive && (it.role == UserRole.ENGINEER || it.role == UserRole.OPERATOR)
+            } == true
+            _uiState.update {
+                it.copy(isEngineer = isEngineer, canEditConsumables = canEditConsumables)
+            }
         }
         load()
     }
@@ -62,7 +68,7 @@ class JobDetailViewModel(
     }
 
     fun onNotesChange(value: String) {
-        if (!_uiState.value.isAdmin) return
+        if (!_uiState.value.isEngineer) return
         _uiState.update { it.copy(notesDraft = value) }
     }
 
