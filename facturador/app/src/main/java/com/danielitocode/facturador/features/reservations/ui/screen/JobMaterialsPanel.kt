@@ -138,24 +138,33 @@ private fun MaterialsPanelContent(
             onSelect = onProductSelected,
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.canEditPrices) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoluxTextField(
+                    value = state.quantity,
+                    onValueChange = onQuantityChange,
+                    label = "Cantidad",
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                SoluxTextField(
+                    value = state.unitCost,
+                    onValueChange = onUnitCostChange,
+                    label = "Costo unit.",
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+            }
+        } else {
             SoluxTextField(
                 value = state.quantity,
                 onValueChange = onQuantityChange,
                 label = "Cantidad",
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
-            SoluxTextField(
-                value = state.unitCost,
-                onValueChange = onUnitCostChange,
-                label = "Costo unit.",
-                modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
         }
 
-        Row(
+        if (state.canEditPrices) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
@@ -184,7 +193,7 @@ private fun MaterialsPanelContent(
             }
         }
 
-        AnimatedVisibility(
+        if (state.canEditPrices) AnimatedVisibility(
             visible = state.adjustmentType != AdjustmentType.NONE,
             enter = expandVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeIn(),
             exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
