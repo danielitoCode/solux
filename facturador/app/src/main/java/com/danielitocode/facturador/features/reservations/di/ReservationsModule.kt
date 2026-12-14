@@ -35,6 +35,7 @@ val reservationsModule = module {
 
     single { get<FacturadorDatabase>().reservationCacheDao() }
     single { get<FacturadorDatabase>().materialsCacheDao() }
+    single { get<FacturadorDatabase>().businessEstimateDao() }
 
     single<ReservationRepository> {
         ReservationRepositoryImpl(
