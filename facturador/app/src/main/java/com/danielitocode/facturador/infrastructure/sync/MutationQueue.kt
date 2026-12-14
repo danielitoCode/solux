@@ -49,6 +49,9 @@ class MutationQueue(
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
         val existing = dao.findByKey(idempotencyKey)
+        if (existing?.status == MutationStatus.REJECTED.name) {
+            error(existing.lastError ?: "Operación rechazada por permisos vigentes")
+        }
         if (existing != null && existing.status != MutationStatus.FAILED.name) {
             return@runCatching QueueResult.Queued(existing.id)
         }
