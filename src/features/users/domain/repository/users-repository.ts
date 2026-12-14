@@ -15,6 +15,7 @@ export type CreateUserInput = {
   fullName: string;
   phone: string | null;
   role: BackofficeUser['role'];
+  operationalRole: BackofficeUser['operationalRole'];
   isActive: boolean;
   permissions: SaveUserPermissionInput[];
 };
@@ -23,7 +24,7 @@ export interface UsersRepository {
   list(): Promise<BackofficeUser[]>;
   update(
     id: string,
-    data: { fullName: string; phone: string | null; role: BackofficeUser['role']; isActive: boolean }
+    data: { fullName: string; phone: string | null; role: BackofficeUser['role']; operationalRole: BackofficeUser['operationalRole']; isActive: boolean }
   ): Promise<BackofficeUser>;
   setActive(id: string, active: boolean): Promise<BackofficeUser>;
   create(data: CreateUserInput): Promise<{ userId: string; email: string }>;
