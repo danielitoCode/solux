@@ -393,7 +393,7 @@
         {#if isAdmin || isEngineer}
           <WorkAssignmentPanel
             reservationId={selected.id}
-            assignedTo={selected.assignedTo}
+            assignedTo={selected.assignedTo ?? null}
             onChanged={load}
           />
         {/if}
