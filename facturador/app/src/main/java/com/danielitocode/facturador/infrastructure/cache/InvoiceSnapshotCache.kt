@@ -40,7 +40,7 @@ interface InvoiceDocumentIndexDao {
     suspend fun listForUser(userId: String): List<InvoiceDocumentIndexEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun replaceForUser(rows: List<InvoiceDocumentIndexEntity>)
+    suspend fun upsert(row: InvoiceDocumentIndexEntity)
 
     @Query("DELETE FROM invoice_document_index WHERE accessUserId = :userId")
     suspend fun clearForUser(userId: String)
