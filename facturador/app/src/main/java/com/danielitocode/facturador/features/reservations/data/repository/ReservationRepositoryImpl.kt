@@ -139,7 +139,7 @@ class ReservationRepositoryImpl(
         } else {
             val synced = remote.getById(input.id)?.toDomain()
                 ?: error("Trabajo creado en servidor, pero no se pudo recuperar")
-            cache.upsert(synced.toCacheEntity())
+            cache.upsert(synced.toCacheEntity().copy(accessUserId = userId))
             SyncWrite(data = synced, queued = false)
         }
     }
@@ -180,18 +180,15 @@ class ReservationRepositoryImpl(
         assignedTo: String?
     ): Result<Reservation> = runCatching {
         val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        require(assignedTo == null) { "La asignación de Ingeniero requiere RPC de asignación" }
         val fields = buildMap<String, Any?> {
             if (notes != null) put("notes", notes)
-            if (preferredDate != null) put("preferred_date", preferredDate)
-            if (preferredTimeSlot != null) put("preferred_time_slot", preferredTimeSlot)
-            if (serviceCategory != null) put("service_category", serviceCategory)
-            if (assignedTo != null) put("assigned_to", assignedTo)
         }
         if (fields.isEmpty()) {
             return@runCatching getById(id).getOrThrow()
         }
         val updated = remote.updateFields(id, fields).toDomain()
-        cache.upsert(updated.toCacheEntity())
+        cache.upsert(updated.toCacheEntity().copy(accessUserId = userId))
         updated
     }
 
