@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 data class MaterialsUiState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
+    val canEditPrices: Boolean = false,
     val products: List<ConsumableProduct> = emptyList(),
     val materials: List<ReservationMaterialLine> = emptyList(),
     val selectedProductId: String = "",
