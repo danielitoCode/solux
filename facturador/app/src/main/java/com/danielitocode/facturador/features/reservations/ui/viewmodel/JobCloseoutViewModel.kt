@@ -30,9 +30,9 @@ class JobCloseoutViewModel(
         load()
     }
 
-    private suspend fun isAdmin(): Boolean =
+    private suspend fun isEngineer(): Boolean =
         getSessionUser().getOrNull()?.let {
-            it.isActive && it.role == UserRole.ADMIN
+            it.isActive && it.role == UserRole.ENGINEER
         } == true
 
     fun updateStatus(status: ReservationStatus) {
@@ -81,9 +81,9 @@ class JobCloseoutViewModel(
         if (!state.canClose) return
 
         viewModelScope.launch {
-            if (!isAdmin()) {
+            if (!isEngineer()) {
                 _uiState.update {
-                    it.copy(errorMessage = "Permiso denegado: solo administradores pueden cerrar trabajos.")
+                    it.copy(errorMessage = "Permiso denegado: solo Ingeniero responsable puede cerrar trabajos.")
                 }
                 return@launch
             }
