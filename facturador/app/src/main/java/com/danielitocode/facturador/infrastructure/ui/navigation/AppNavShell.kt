@@ -39,6 +39,7 @@ import com.danielitocode.facturador.features.catalog.ui.screen.CatalogEditorRout
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogListRoute
 import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
 import com.danielitocode.facturador.features.finance.ui.screen.FinanceListRoute
+import com.danielitocode.facturador.features.finance.ui.screen.InvoiceHistoryRoute
 import com.danielitocode.facturador.features.projects.ui.screen.ProjectEditorRoute
 import com.danielitocode.facturador.features.projects.ui.screen.ProjectsListRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
@@ -258,11 +259,21 @@ private fun FinanceNavHost(
                 )
             ) {
                 FinanceListRoute(
+                    onOpenInvoices = {
+                        if (backStack.lastOrNull() != AppDestination.InvoiceHistory) {
+                            backStack.add(AppDestination.InvoiceHistory)
+                        }
+                    },
                     onOpenCharge = { id ->
                         val last = backStack.lastOrNull()
                         if (last is AppDestination.ChargeDetail) backStack.removeAt(backStack.lastIndex)
                         backStack.add(AppDestination.ChargeDetail(id))
                     }
+                )
+            }
+            entry<AppDestination.InvoiceHistory> { 
+                InvoiceHistoryRoute(
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
                 )
             }
             entry<AppDestination.ChargeDetail>(
