@@ -10,7 +10,7 @@ create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
 begin
   insert into public.profiles (id, email, full_name, role)
@@ -30,7 +30,7 @@ $$;
 create or replace function public.generate_tracking_code()
 returns text
 language plpgsql
-set search_path = public, extensions
+set search_path = pg_catalog
 as $$
 begin
   return 'SLX-' || upper(encode(extensions.gen_random_bytes(16), 'hex'));
@@ -44,7 +44,7 @@ returns setof public.reservations
 language sql
 stable
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
   select jsonb_populate_record(
     null::public.reservations,
@@ -69,7 +69,7 @@ returns setof public.support_tickets
 language sql
 stable
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
   select jsonb_populate_record(
     null::public.support_tickets,
@@ -105,7 +105,7 @@ returns table (
 language sql
 stable
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
   select
     rm.product_name,
@@ -156,7 +156,7 @@ create or replace function public.create_ticket_message_by_tracking(
 returns public.ticket_messages
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
 declare
   v_ticket_id uuid;
