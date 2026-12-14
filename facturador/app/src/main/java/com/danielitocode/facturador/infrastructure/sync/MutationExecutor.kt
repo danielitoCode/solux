@@ -3,6 +3,7 @@ package com.danielitocode.facturador.infrastructure.sync
 import com.danielitocode.facturador.features.finance.data.datasource.remote.FinanceRemoteDataSource
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEntity
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
@@ -26,6 +28,7 @@ class MutationExecutor(
     private val workRemote: ReservationWorkRemoteDataSource,
     private val financeRemote: FinanceRemoteDataSource,
     private val reservationCache: ReservationCacheDao,
+    private val businessEstimateRemote: BusinessEstimateRemoteDataSource,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
 
@@ -94,6 +97,17 @@ class MutationExecutor(
                         description = root.stringOrNull("description") ?: "Cobro de cliente",
                         documentReference = root.stringOrNull("documentReference")
                     )
+                )
+            }
+
+            MutationTypes.SAVE_BUSINESS_ESTIMATE -> {
+                businessEstimateRemote.save(
+                    reservationId = root.string("reservationId"),
+                    labor = root["labor"]?.takeUnless { it is kotlinx.serialization.json.JsonNull },
+                    consumables = root["consumables"]?.jsonArray
+                        ?: error("Falta consumables en payload"),
+                    customerMaterials = root["customerMaterials"]?.jsonArray
+                        ?: error("Falta customerMaterials en payload")
                 )
             }
 
