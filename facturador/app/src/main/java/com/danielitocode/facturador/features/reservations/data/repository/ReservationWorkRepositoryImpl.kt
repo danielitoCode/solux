@@ -59,7 +59,7 @@ class ReservationWorkRepositoryImpl(
                 materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
             }
         } else {
-            materialsCache.listMaterials(reservationId).map { it.toDomain() }
+            materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
         }
     }
 
