@@ -74,7 +74,11 @@ class ReservationRepositoryImpl(
                     it.status != ReservationStatus.COMPLETED &&
                         it.status != ReservationStatus.CANCELLED
                 }
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                if (error.isAuthorizationFailure()) {
+                    cache.clearRemoteForUser(userId)
+                    throw error
+                }
                 cache.listIncoming(userId).map { it.toDomain() }
                     .ifEmpty { throw IllegalStateException("Sin trabajos en caché") }
             }
@@ -98,6 +102,10 @@ class ReservationRepositoryImpl(
                 remoteItem
             } catch (e: Exception) {
                 if (e is NoSuchElementException) throw e
+                if (e.isAuthorizationFailure()) {
+                    cache.deleteForUser(id, userId)
+                    throw e
+                }
                 cache.getById(id, userId)?.toDomain() ?: throw e
             }
         } else {
@@ -120,6 +128,10 @@ class ReservationRepositoryImpl(
                 remoteItem
             } catch (e: Exception) {
                 if (e is NoSuchElementException) throw e
+                if (e.isAuthorizationFailure()) {
+                    cache.deleteByTrackingCodeForUser(code, userId)
+                    throw e
+                }
                 cache.getByTrackingCode(code, userId)?.toDomain() ?: throw e
             }
         } else {
@@ -250,4 +262,23 @@ class ReservationRepositoryImpl(
         cache.upsert(updated.toCacheEntity().copy(accessUserId = userId))
         updated
     }
+}
+
+
+private fun Throwable.isAuthorizationFailure(): Boolean {
+    val message = generateSequence(this) { it.cause }
+        .mapNotNull { it.message }
+        .joinToString(" ")
+        .lowercase()
+    return listOf(
+        "forbidden",
+        "unauthorized",
+        "not authorized",
+        "not assigned",
+        "permission denied",
+        "row-level security",
+        "42501",
+        "http 401",
+        "http 403"
+    ).any(message::contains)
 }
