@@ -3,6 +3,7 @@ create table if not exists public.business_estimate_sync_state (
   reservation_id uuid primary key references public.reservations(id) on delete restrict,
   version bigint not null default 0 check (version >= 0),
   updated_by uuid references auth.users(id),
+  last_operation_key text,
   updated_at timestamptz not null default now()
 );
 
@@ -59,6 +60,7 @@ create or replace function public.admin_save_business_estimate_v2(
   p_labor jsonb,
   p_consumables jsonb,
   p_customer_materials jsonb,
+  p_operation_key text,
   p_expected_version bigint
 )
 returns bigint
@@ -72,8 +74,9 @@ begin
   if public.current_user_role() is distinct from 'admin'::public.user_role then
     raise exception 'forbidden';
   end if;
-  if p_expected_version is null or p_expected_version < 0 then
-    raise exception 'invalid_expected_version';
+  if p_reservation_id is null or p_operation_key is null or btrim(p_operation_key) = ''
+    or p_expected_version is null or p_expected_version < 0 then
+    raise exception 'invalid_business_estimate_sync_parameters';
   end if;
 
   insert into public.business_estimate_sync_state(reservation_id, version)
@@ -84,6 +87,15 @@ begin
   from public.business_estimate_sync_state
   where reservation_id = p_reservation_id
   for update;
+
+  -- Reintento de una operación ya confirmada: respuesta idempotente.
+  if exists (
+    select 1 from public.business_estimate_sync_state
+    where reservation_id = p_reservation_id
+      and last_operation_key = p_operation_key
+  ) then
+    return v_version;
+  end if;
 
   if v_version <> p_expected_version then
     raise exception 'business_estimate_conflict: expected %, actual %',
@@ -124,7 +136,8 @@ begin
 
   v_version := v_version + 1;
   update public.business_estimate_sync_state
-  set version = v_version, updated_by = auth.uid(), updated_at = now()
+  set version = v_version, updated_by = auth.uid(),
+      last_operation_key = p_operation_key, updated_at = now()
   where reservation_id = p_reservation_id;
   return v_version;
 end;
@@ -132,9 +145,9 @@ $$;
 
 revoke all on function public.admin_get_business_estimate(uuid) from public, anon;
 grant execute on function public.admin_get_business_estimate(uuid) to authenticated;
-revoke all on function public.admin_save_business_estimate_v2(uuid,jsonb,jsonb,jsonb,bigint)
+revoke all on function public.admin_save_business_estimate_v2(uuid,jsonb,jsonb,jsonb,text,bigint)
   from public, anon;
-grant execute on function public.admin_save_business_estimate_v2(uuid,jsonb,jsonb,jsonb,bigint)
+grant execute on function public.admin_save_business_estimate_v2(uuid,jsonb,jsonb,jsonb,text,bigint)
   to authenticated;
 -- Evita que clientes antiguos evadan el control de versión.
 revoke execute on function public.admin_save_business_estimate(uuid,jsonb,jsonb,jsonb)
