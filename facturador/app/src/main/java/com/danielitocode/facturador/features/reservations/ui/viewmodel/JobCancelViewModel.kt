@@ -24,9 +24,9 @@ class JobCancelViewModel(
     private val _uiState = MutableStateFlow(CancelUiState(status = initialStatus))
     val uiState: StateFlow<CancelUiState> = _uiState.asStateFlow()
 
-    private suspend fun isAdmin(): Boolean =
+    private suspend fun isEngineer(): Boolean =
         getSessionUser().getOrNull()?.let {
-            it.isActive && it.role == UserRole.ADMIN
+            it.isActive && it.role == UserRole.ENGINEER
         } == true
 
     fun updateStatus(status: ReservationStatus) {
@@ -54,9 +54,9 @@ class JobCancelViewModel(
         if (!state.canCancel) return
 
         viewModelScope.launch {
-            if (!isAdmin()) {
+            if (!isEngineer()) {
                 _uiState.update {
-                    it.copy(errorMessage = "Permiso denegado: solo administradores pueden cancelar trabajos.")
+                    it.copy(errorMessage = "Permiso denegado: solo Ingeniero responsable puede cancelar trabajos.")
                 }
                 return@launch
             }
