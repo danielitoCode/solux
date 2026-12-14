@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface BusinessEstimateDao {
-    @Query("SELECT * FROM labor_estimates WHERE reservationId = :reservationId ORDER BY rowid DESC")
+    @Query("SELECT * FROM labor_estimates WHERE reservationId = :reservationId ORDER BY id DESC")
     suspend fun getLaborEstimates(reservationId: String): List<LaborEstimateEntity>
 
     @Query("SELECT * FROM labor_estimates WHERE id = :id LIMIT 1")
     suspend fun getLaborEstimate(id: String): LaborEstimateEntity?
 
-    @Query("SELECT * FROM labor_estimates WHERE reservationId = :reservationId ORDER BY rowid DESC")
+    @Query("SELECT * FROM labor_estimates WHERE reservationId = :reservationId ORDER BY id DESC")
     fun observeLaborEstimates(reservationId: String): Flow<List<LaborEstimateEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -31,13 +31,13 @@ interface BusinessEstimateDao {
     @Query("DELETE FROM labor_estimates WHERE reservationId = :reservationId")
     suspend fun deleteLaborEstimates(reservationId: String)
 
-    @Query("SELECT * FROM reservation_consumable_estimates WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    @Query("SELECT * FROM reservation_consumable_estimates WHERE reservationId = :reservationId ORDER BY id ASC")
     suspend fun getConsumableEstimates(reservationId: String): List<ConsumableEstimateEntity>
 
     @Query("SELECT * FROM reservation_consumable_estimates WHERE id = :id LIMIT 1")
     suspend fun getConsumableEstimate(id: String): ConsumableEstimateEntity?
 
-    @Query("SELECT * FROM reservation_consumable_estimates WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    @Query("SELECT * FROM reservation_consumable_estimates WHERE reservationId = :reservationId ORDER BY id ASC")
     fun observeConsumableEstimates(reservationId: String): Flow<List<ConsumableEstimateEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -52,13 +52,13 @@ interface BusinessEstimateDao {
     @Query("DELETE FROM reservation_consumable_estimates WHERE reservationId = :reservationId")
     suspend fun deleteConsumableEstimates(reservationId: String)
 
-    @Query("SELECT * FROM customer_provided_materials WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    @Query("SELECT * FROM customer_provided_materials WHERE reservationId = :reservationId ORDER BY id ASC")
     suspend fun getCustomerProvidedMaterials(reservationId: String): List<CustomerProvidedMaterialEntity>
 
     @Query("SELECT * FROM customer_provided_materials WHERE id = :id LIMIT 1")
     suspend fun getCustomerProvidedMaterial(id: String): CustomerProvidedMaterialEntity?
 
-    @Query("SELECT * FROM customer_provided_materials WHERE reservationId = :reservationId ORDER BY rowid ASC")
+    @Query("SELECT * FROM customer_provided_materials WHERE reservationId = :reservationId ORDER BY id ASC")
     fun observeCustomerProvidedMaterials(reservationId: String): Flow<List<CustomerProvidedMaterialEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -72,6 +72,12 @@ interface BusinessEstimateDao {
 
     @Query("DELETE FROM customer_provided_materials WHERE reservationId = :reservationId")
     suspend fun deleteCustomerProvidedMaterials(reservationId: String)
+
+    @Transaction
+    suspend fun replaceLaborEstimate(reservationId: String, entity: LaborEstimateEntity) {
+        deleteLaborEstimates(reservationId)
+        upsertLaborEstimate(entity)
+    }
 
     @Transaction
     suspend fun replaceBusinessEstimate(
