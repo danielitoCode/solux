@@ -94,13 +94,13 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                     val cachedSnapshot = snapshots[metadata.reservationId]
                     val preview = cachedSnapshot?.toCloseoutPreview()
                     InvoiceHistoryEntry(
-                        reservationId = reservation.id,
+                        reservationId = metadata.reservationId,
                         trackingCode = reservationCache?.trackingCode ?: metadata.reservationId,
                         customerName = reservationCache?.customerName ?: "Trabajo cerrado",
                         serviceCategory = reservationCache?.serviceCategory ?: "Servicio",
                         closedAt = metadata.closedAt,
                         total = metadata.totalCharge,
-                        pdf = generator.existingFile(context.filesDir, reservation.id),
+                        pdf = generator.existingFile(context.filesDir, metadata.reservationId),
                         reservation = reservationCache?.let { cached -> Reservation(
                             id = cached.id,
                             trackingCode = cached.trackingCode,
