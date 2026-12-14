@@ -35,6 +35,8 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
 import com.danielitocode.facturador.infrastructure.cache.toCloseoutPreview
+import com.danielitocode.facturador.infrastructure.cache.InvoiceDocumentIndexEntity
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import java.io.File
@@ -50,6 +52,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
     val context = LocalContext.current
     val database: FacturadorDatabase = koinInject()
     val getSessionUser: GetSessionUserUseCase = koinInject()
+    val closeoutRemote: ReservationWorkRemoteDataSource = koinInject()
     var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -66,18 +69,37 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
             entries = withContext(Dispatchers.IO) {
                 val reservations = database.reservationCacheDao().listAll(user.id)
                     .associateBy { it.id }
-                database.invoiceSnapshotDao().listAll().mapNotNull { snapshot ->
-                    val reservation = reservations[snapshot.reservationId] ?: return@mapNotNull null
-                    val preview = snapshot.toCloseoutPreview()
-                    val closeout = preview.closeout ?: return@mapNotNull null
-                    if (closeout.materialsConfirmedAt.isNullOrBlank()) return@mapNotNull null
+                val indexDao = database.invoiceDocumentIndexDao()
+                runCatching {
+                    closeoutRemote.listConfirmedJobCloseouts()
+                        .filter { !it.reservationId.isBlank() && !it.materialsConfirmedAt.isNullOrBlank() }
+                        .filter { it.reservationId in reservations }
+                        .forEach { closeout ->
+                            indexDao.upsert(
+                                InvoiceDocumentIndexEntity(
+                                    reservationId = closeout.reservationId,
+                                    accessUserId = user.id,
+                                    closeoutId = closeout.id,
+                                    closedAt = closeout.closedAt,
+                                    totalCharge = closeout.totalCharge,
+                                    materialsConfirmedBy = closeout.materialsConfirmedBy,
+                                    materialsConfirmedAt = closeout.materialsConfirmedAt.orEmpty()
+                                )
+                            )
+                        }
+                }
+                val snapshots = database.invoiceSnapshotDao().listAll().associateBy { it.reservationId }
+                indexDao.listForUser(user.id).mapNotNull { metadata ->
+                    val reservation = reservations[metadata.reservationId] ?: return@mapNotNull null
+                    val cachedSnapshot = snapshots[metadata.reservationId]
+                    val preview = cachedSnapshot?.toCloseoutPreview()
                     InvoiceHistoryEntry(
                         reservationId = reservation.id,
                         trackingCode = reservation.trackingCode,
                         customerName = reservation.customerName,
                         serviceCategory = reservation.serviceCategory,
-                        closedAt = closeout.closedAt,
-                        total = closeout.totalCharge,
+                        closedAt = metadata.closedAt,
+                        total = metadata.totalCharge,
                         pdf = generator.existingFile(context.filesDir, reservation.id),
                         reservation = Reservation(
                             id = reservation.id,
@@ -131,7 +153,10 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                 try {
                     val pdf = withContext(Dispatchers.IO) {
                         if (entry.pdf.isFile) entry.pdf
-                        else generator.generate(context.filesDir, entry.reservation, entry.preview)
+                        else {
+                            val preview = entry.preview ?: error("Snapshot de factura no disponible en este dispositivo.")
+                            generator.generate(context.filesDir, entry.reservation, preview)
+                        }
                     }
                     sharePdf(context, pdf)
                 } catch (failure: Exception) {
@@ -151,7 +176,7 @@ private data class InvoiceHistoryEntry(
     val total: Double,
     val pdf: File,
     val reservation: Reservation,
-    val preview: CloseoutPreview
+    val preview: CloseoutPreview?
 )
 
 private fun sharePdf(context: android.content.Context, file: File) {
@@ -229,7 +254,7 @@ private fun InvoiceHistoryContent(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(money.format(entry.total), style = MaterialTheme.typography.titleMedium)
-                                    Button(onClick = { onOpen(entry) }) {
+                                    Button(onClick = { onOpen(entry) }, enabled = entry.pdf.isFile || entry.preview != null) {
                                         Text(if (entry.pdf.isFile) "Compartir PDF" else "Regenerar PDF")
                                     }
                                 }
