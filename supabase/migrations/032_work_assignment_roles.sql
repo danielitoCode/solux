@@ -335,6 +335,39 @@ begin
 end;
 $$;
 
+
+create or replace function public.get_reservation_work_assignments(p_reservation_id uuid)
+returns table (
+  event_id uuid,
+  event_type text,
+  target_user_id uuid,
+  target_name text,
+  target_role text,
+  actor_id uuid,
+  actor_name text,
+  created_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $
+begin
+  if p_reservation_id is null or not public.can_access_reservation_work(p_reservation_id) then
+    raise exception 'forbidden';
+  end if;
+
+  return query
+  select e.id, e.event_type, e.target_user_id, target.full_name,
+         target.operational_role, e.actor_id, actor.full_name, e.created_at
+  from public.reservation_assignment_events e
+  join public.profiles target on target.id = e.target_user_id
+  join public.profiles actor on actor.id = e.actor_id
+  where e.reservation_id = p_reservation_id
+  order by e.created_at desc, e.id desc;
+end;
+$;
+
 drop policy if exists "Users read reservation operators" on public.reservation_operators;
 create policy "Users read reservation operators"
   on public.reservation_operators for select to authenticated
@@ -358,6 +391,7 @@ revoke all on function public.can_edit_reservation_consumables(uuid) from public
 revoke all on function public.admin_assign_reservation_engineer(uuid, uuid) from public, anon;
 revoke all on function public.engineer_set_reservation_operator(uuid, uuid, boolean) from public, anon;
 revoke all on function public.list_operational_users(text) from public, anon;
+revoke all on function public.get_reservation_work_assignments(uuid) from public, anon;
 
 grant execute on function public.current_operational_role() to authenticated;
 grant execute on function public.is_reservation_engineer(uuid) to authenticated;
@@ -368,3 +402,4 @@ grant execute on function public.can_edit_reservation_consumables(uuid) to authe
 grant execute on function public.admin_assign_reservation_engineer(uuid, uuid) to authenticated;
 grant execute on function public.engineer_set_reservation_operator(uuid, uuid, boolean) to authenticated;
 grant execute on function public.list_operational_users(text) to authenticated;
+grant execute on function public.get_reservation_work_assignments(uuid) to authenticated;
