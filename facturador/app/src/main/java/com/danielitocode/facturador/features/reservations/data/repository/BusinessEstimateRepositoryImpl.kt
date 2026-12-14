@@ -14,6 +14,7 @@ import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateSyncSta
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
+import com.danielitocode.facturador.infrastructure.sync.SyncDeviceIdentity
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -25,7 +26,8 @@ import kotlinx.coroutines.flow.onStart
 class BusinessEstimateRepositoryImpl(
     private val dao: BusinessEstimateDao,
     private val mutationQueue: MutationQueue,
-    private val remote: BusinessEstimateRemoteDataSource
+    private val remote: BusinessEstimateRemoteDataSource,
+    private val deviceIdentity: SyncDeviceIdentity
 ) : BusinessEstimateRepository {
 
     override suspend fun getByReservation(reservationId: String): BusinessEstimate {
@@ -240,7 +242,7 @@ class BusinessEstimateRepositoryImpl(
                 })
             }
         }
-        val operationKey = "business_estimate_" + reservationId + "_r" + localRevision
+        val operationKey = "business_estimate_" + reservationId + "_" + deviceIdentity.get() + "_r" + localRevision
         val payload = buildJsonObject {
             put("reservationId", reservationId)
             put("operationKey", operationKey)
