@@ -39,7 +39,7 @@ class OfflineLeaseClient(
         val body = JSONObject()
             .put("operation", operation)
             .put("proof_nonce", nonce)
-            .put("proof_signature", OfflineInstallationKey.base64Url(installationKey.signNonce(nonce)))
+            .put("proof_signature", OfflineInstallationKey.base64Url(installationKey.signNonce("$operation:${installationKey.thumbprint()}:$nonce")))
         if (operation == "issue") {
             body.put(
                 "public_key_spki",
