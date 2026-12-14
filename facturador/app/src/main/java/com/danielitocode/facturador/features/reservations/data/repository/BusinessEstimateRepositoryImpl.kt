@@ -120,7 +120,8 @@ class BusinessEstimateRepositoryImpl(
                 put("base_installation_amount", item.baseInstallationAmount.toPlainString())
                 put("roof_adjustment_percent", item.roofAdjustmentPercent.toPlainString())
                 put("roof_adjustment_amount", item.roofAdjustmentAmount.toPlainString())
-                put("backup_installation_power_kw", item.backupInstallationPowerKw?.toPlainString() ?: JsonNull)
+                if (item.backupInstallationPowerKw == null) put("backup_installation_power_kw", JsonNull)
+                else put("backup_installation_power_kw", item.backupInstallationPowerKw.toPlainString())
                 put("backup_installation_amount", item.backupInstallationAmount.toPlainString())
                 put("grounding_amount", item.groundingAmount.toPlainString())
                 put("calculated_cost", item.calculatedCost.toPlainString())
@@ -136,7 +137,7 @@ class BusinessEstimateRepositoryImpl(
             estimate.consumables.forEach { item ->
                 add(buildJsonObject {
                     put("id", item.id)
-                    put("product_id", item.productId ?: JsonNull)
+                    if (item.productId == null) put("product_id", JsonNull) else put("product_id", item.productId)
                     put("description", item.description)
                     put("quantity", item.quantity.toPlainString())
                     put("unit", item.unit)
@@ -149,8 +150,9 @@ class BusinessEstimateRepositoryImpl(
             estimate.customerProvidedMaterials.forEach { item ->
                 add(buildJsonObject {
                     put("id", item.id)
-                    put("consumable_estimate_id", item.consumableEstimateId ?: JsonNull)
-                    put("product_id", item.productId ?: JsonNull)
+                    if (item.consumableEstimateId == null) put("consumable_estimate_id", JsonNull)
+                    else put("consumable_estimate_id", item.consumableEstimateId)
+                    if (item.productId == null) put("product_id", JsonNull) else put("product_id", item.productId)
                     put("description", item.description)
                     put("quantity", item.quantity.toPlainString())
                     put("unit", item.unit)
