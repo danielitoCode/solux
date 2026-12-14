@@ -107,7 +107,6 @@ class ReservationWorkRemoteDataSource(
     suspend fun listConfirmedJobCloseouts(): List<JobCloseoutDto> {
         clientProvider.assertConfigured()
         return client.from("job_closeouts").select {
-            filter { neq("materials_confirmed_at", "null") }
             order("closed_at", Order.DESCENDING)
         }.decodeList()
     }
