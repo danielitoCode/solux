@@ -95,7 +95,8 @@ fun JobDetailRoute(
     JobDetailScreen(
         isLoading = state.isLoading,
         isSaving = state.isSaving,
-        isAdmin = state.isAdmin,
+        isEngineer = state.isEngineer,
+        canEditConsumables = state.canEditConsumables,
         job = state.job,
         notesDraft = state.notesDraft,
         errorMessage = state.errorMessage,
@@ -116,7 +117,8 @@ private enum class DetailState { Loading, NotFound, Content }
 fun JobDetailScreen(
     isLoading: Boolean,
     isSaving: Boolean,
-    isAdmin: Boolean,
+    isEngineer: Boolean,
+    canEditConsumables: Boolean,
     job: Reservation?,
     notesDraft: String,
     errorMessage: String?,
@@ -166,7 +168,8 @@ fun JobDetailScreen(
                     DetailContent(
                         job = job,
                         isSaving = isSaving,
-                        isAdmin = isAdmin,
+                        isEngineer = isEngineer,
+                        canEditConsumables = canEditConsumables,
                         notesDraft = notesDraft,
                         errorMessage = errorMessage,
                         successMessage = successMessage,
@@ -188,7 +191,8 @@ fun JobDetailScreen(
 private fun DetailContent(
     job: Reservation,
     isSaving: Boolean,
-    isAdmin: Boolean,
+    isEngineer: Boolean,
+    canEditConsumables: Boolean,
     notesDraft: String,
     errorMessage: String?,
     successMessage: String?,
@@ -330,7 +334,7 @@ private fun DetailContent(
                     style = MaterialTheme.typography.titleSmall,
                     color = scheme.onSurface,
                 )
-                if (isAdmin) {
+                if (isEngineer) {
                     StatusSelector(
                         current = job.status,
                         enabled = !isSaving && !terminal,
