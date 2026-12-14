@@ -107,10 +107,14 @@ Deno.serve(async (req) => {
       }
       const proof = await verifyInstallationProof(body.public_key_spki, "issue", body.proof_nonce, body.proof_signature);
       const spkiB64 = b64url(proof.spki);
-      const { data: existing } = await admin.from("offline_installations")
-        .select("id, key_thumbprint, public_key_spki")
-        .eq("user_id", authData.user.id).eq("key_thumbprint", proof.thumbprint)
+      const { data: existing, error: existingError } = await admin.from("offline_installations")
+        .select("id, user_id, key_thumbprint, public_key_spki")
+        .eq("key_thumbprint", proof.thumbprint)
         .is("revoked_at", null).maybeSingle();
+      if (existingError) return json(503, { error: "installation_lookup_failed" });
+      if (existing && existing.user_id !== authData.user.id) {
+        return json(409, { error: "installation_already_bound_to_another_user" });
+      }
       if (existing && existing.public_key_spki !== spkiB64) return json(409, { error: "installation_key_conflict" });
       if (existing) {
         installation = existing;
