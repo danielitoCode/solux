@@ -124,6 +124,7 @@ class BusinessEstimateUseCasesTest {
         override suspend fun getByReservation(reservationId: String) = BusinessEstimate()
         override suspend fun refreshFromRemote(reservationId: String) =
             BusinessEstimateSyncStatus(0, false, false, null)
+        override suspend fun enqueuePendingLocalChanges() = Unit
         override suspend fun getSyncStatus(reservationId: String) =
             BusinessEstimateSyncStatus(0, false, false, null)
         override suspend fun resolveConflictUseRemote(reservationId: String) {
