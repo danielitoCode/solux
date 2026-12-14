@@ -95,7 +95,7 @@ class InvoiceBrandingProvider(
             }.getInputStream().use { input ->
                 val temporary = File(logoFile.parentFile, "company-logo.tmp")
                 temporary.outputStream().use { output -> input.copyTo(output) }
-                if (temporary.length() in 1..2_097_152) {
+                if (temporary.length() in 1L..2_097_152L) {
                     temporary.copyTo(logoFile, overwrite = true)
                 }
                 temporary.delete()
