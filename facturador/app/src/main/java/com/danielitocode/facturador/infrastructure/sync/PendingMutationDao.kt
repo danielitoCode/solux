@@ -16,7 +16,7 @@ interface PendingMutationDao {
         """
         SELECT * FROM pending_mutations
         WHERE status IN ('PENDING', 'FAILED')
-        ORDER BY createdAtMs ASC
+        ORDER BY createdAtMs ASC, id ASC
         LIMIT :limit
         """
     )
