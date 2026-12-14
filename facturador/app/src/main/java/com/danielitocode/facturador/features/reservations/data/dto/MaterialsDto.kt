@@ -27,3 +27,16 @@ data class ReservationMaterialDto(
     @SerialName("adjustment_percent") val adjustmentPercent: Double = 0.0,
     val notes: String? = null
 )
+
+@Serializable
+data class CustomerProvidedMaterialDto(
+    val id: String,
+    @SerialName("reservation_id") val reservationId: String,
+    @SerialName("consumable_estimate_id") val consumableEstimateId: String? = null,
+    @SerialName("product_id") val productId: String? = null,
+    val description: String,
+    val quantity: Double,
+    val unit: String,
+    @SerialName("recorded_by") val recordedBy: String,
+    val notes: String? = null
+)
