@@ -80,9 +80,12 @@ class JobCloseoutViewModel(
     fun onNotesChange(value: String) =
         _uiState.update { it.copy(notes = value) }
 
+    fun onMaterialsConfirmedChange(confirmed: Boolean) =
+        _uiState.update { it.copy(materialsConfirmed = confirmed, errorMessage = null) }
+
     fun submitClose() {
         val state = _uiState.value
-        if (!state.canClose) return
+        if (!state.canSubmitClose) return
 
         viewModelScope.launch {
             if (!isEngineer()) {
@@ -96,7 +99,8 @@ class JobCloseoutViewModel(
                 reservationId = reservationId,
                 laborCharge = state.laborChargeValue,
                 otherCharge = state.otherChargeValue,
-                notes = state.notes
+                notes = state.notes,
+                materialsConfirmed = state.materialsConfirmed
             ).onSuccess { write ->
                 _uiState.update {
                     it.copy(
