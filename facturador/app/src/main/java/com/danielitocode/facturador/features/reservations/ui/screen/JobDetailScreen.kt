@@ -386,7 +386,7 @@ private fun DetailContent(
             )
         }
 
-        if (isAdmin) SoluxStaggered(index = 8, modifier = Modifier.fillMaxWidth()) {
+        if (isEngineer) SoluxStaggered(index = 8, modifier = Modifier.fillMaxWidth()) {
             JobCancelPanel(
                 reservationId = job.id,
                 status = job.status,
