@@ -173,7 +173,7 @@ class JobMaterialsViewModel(
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
             }
-            removeMaterial(materialId)
+            removeMaterial(reservationId, materialId)
                 .onSuccess {
                     _uiState.update { it.copy(isSaving = false) }
                     load()
