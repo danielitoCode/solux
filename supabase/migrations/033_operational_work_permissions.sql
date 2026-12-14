@@ -171,6 +171,7 @@ begin
   -- Operadores registran cantidades; precios y ajustes proceden de valores ya aprobados
   -- o del catálogo, nunca del payload del dispositivo.
   if public.current_operational_role() = 'operator' then
+    p_notes := '';
     select unit_cost, adjustment_type, adjustment_percent
       into v_cost, v_adjustment_type, v_adjustment_percent
     from public.reservation_materials
