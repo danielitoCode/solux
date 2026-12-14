@@ -120,15 +120,19 @@ class MutationQueue(
         return listOf(
             "forbidden",
             "permission denied",
+            "row-level security",
             "not authorized",
             "unauthorized",
             "only_admin",
             "only_assigned",
             "only_engineer",
+            "engineer_reservation_fields_restricted",
             "invalid_engineer",
             "invalid_operator",
             "terminal_reservation",
+            "terminal_reservation_assignment_immutable",
             "reservation_not_found",
+            "not_in_progress",
             "42501",
             "status_transition"
         ).any(message::contains)
