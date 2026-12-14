@@ -106,6 +106,8 @@ class MutationExecutor(
                 val reservationId = root.string("reservationId")
                 val state = businessEstimateDao.getSyncState(reservationId)
                 val expectedVersion = state?.remoteVersion ?: 0L
+                val savedRevision = root["localRevision"]?.jsonPrimitive?.content?.toLongOrNull()
+                    ?: error("Falta localRevision en snapshot de presupuesto")
                 try {
                     val newVersion = businessEstimateRemote.save(
                         reservationId = reservationId,
@@ -116,16 +118,10 @@ class MutationExecutor(
                             ?: error("Falta customerMaterials en payload"),
                         expectedVersion = expectedVersion
                     )
-                    businessEstimateDao.upsertSyncState(
-                        (state ?: com.danielitocode.facturador.infrastructure.cache.BusinessEstimateSyncStateEntity(
-                            reservationId = reservationId
-                        )).copy(
-                            remoteVersion = newVersion,
-                            hasLocalChanges = false,
-                            hasConflict = false,
-                            conflictRemoteVersion = null,
-                            lastSyncedAtMs = System.currentTimeMillis()
-                        )
+                    businessEstimateDao.markSyncedIfRevisionMatches(
+                        reservationId = reservationId,
+                        version = newVersion,
+                        savedRevision = savedRevision
                     )
                 } catch (error: Exception) {
                     val message = error.message.orEmpty()
