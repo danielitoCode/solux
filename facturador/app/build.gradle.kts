@@ -95,6 +95,7 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${prop("SUPABASE_ANON_KEY")}\"")
         buildConfigField("String", "OFFLINE_LEASE_PUBLIC_KEY", "\"${prop("OFFLINE_LEASE_PUBLIC_KEY")}\"")
+        buildConfigField("String", "OFFLINE_LEASE_PUBLIC_KEY_ID", "\"${prop("OFFLINE_LEASE_PUBLIC_KEY_ID", "solux-lease-1")}\"")
         buildConfigField("String", "CLOUDINARY_CLOUD_NAME", "\"${prop("CLOUDINARY_CLOUD_NAME")}\"")
         buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", "\"${prop("CLOUDINARY_UPLOAD_PRESET")}\"")
     }
