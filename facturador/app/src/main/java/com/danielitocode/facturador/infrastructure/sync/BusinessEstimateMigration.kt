@@ -74,3 +74,21 @@ internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
         "CREATE INDEX IF NOT EXISTS index_customer_provided_materials_consumableEstimateId ON customer_provided_materials(consumableEstimateId)"
     )
 }
+
+
+/** Estado de sincronización y conflictos por trabajo. */
+internal val MIGRATION_4_5 = Migration(4, 5) { connection ->
+    connection.executeSQL(
+        """
+        CREATE TABLE IF NOT EXISTS business_estimate_sync_state (
+            reservationId TEXT NOT NULL,
+            remoteVersion INTEGER NOT NULL DEFAULT 0,
+            hasLocalChanges INTEGER NOT NULL DEFAULT 0,
+            hasConflict INTEGER NOT NULL DEFAULT 0,
+            conflictRemoteVersion INTEGER,
+            lastSyncedAtMs INTEGER,
+            PRIMARY KEY(reservationId)
+        )
+        """.trimIndent()
+    )
+}
