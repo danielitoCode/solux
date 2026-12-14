@@ -18,7 +18,7 @@ begin
 end;
 $$;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -30,7 +30,7 @@ begin
       check (role <> 'admin' or operational_role is null);
   end if;
 end;
-$;
+$$;
 
 create index if not exists profiles_operational_role_active_idx
   on public.profiles (operational_role, full_name)
@@ -351,7 +351,7 @@ language plpgsql
 stable
 security definer
 set search_path = public
-as $
+as $$
 begin
   if p_reservation_id is null or not public.can_access_reservation_work(p_reservation_id) then
     raise exception 'forbidden';
@@ -366,7 +366,7 @@ begin
   where e.reservation_id = p_reservation_id
   order by e.created_at desc, e.id desc;
 end;
-$;
+$$;
 
 drop policy if exists "Users read reservation operators" on public.reservation_operators;
 create policy "Users read reservation operators"
