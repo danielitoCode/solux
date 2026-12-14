@@ -100,10 +100,37 @@ class SaveLaborEstimateUseCase(
 class SaveConsumableEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val getMaterialsData: GetJobMaterialsDataUseCase
 ) {
     suspend operator fun invoke(estimate: ConsumableEstimate): Result<Unit> = runCatching {
-        requireOperationalMember(getSessionUser, getWorkAccess, estimate.reservationId)
+        val user = requireOperationalMember(getSessionUser, getWorkAccess, estimate.reservationId)
+        if (user.role == UserRole.OPERATOR) {
+            val current = repository.getByReservation(estimate.reservationId)
+                .consumables.firstOrNull { it.id == estimate.id }
+            if (current != null) {
+                require(
+                    estimate.estimatedUnitCost.compareTo(current.estimatedUnitCost) == 0 &&
+                        estimate.notes == current.notes
+                ) {
+                    "Operadores solo pueden modificar consumible y cantidad; precio y notas requieren Ingeniero."
+                }
+            } else {
+                val productId = estimate.productId
+                    ?: throw IllegalAccessException("Operadores deben seleccionar un consumible del catálogo.")
+                val product = getMaterialsData(estimate.reservationId).getOrThrow()
+                    .products.firstOrNull { it.id == productId }
+                    ?: throw IllegalArgumentException("Consumible no disponible en catálogo.")
+                require(
+                    estimate.description == product.name &&
+                        estimate.unit == product.unit &&
+                        estimate.estimatedUnitCost.compareTo(java.math.BigDecimal.valueOf(product.defaultCost)) == 0 &&
+                        estimate.notes.isBlank()
+                ) {
+                    "Operadores no pueden modificar precios ni notas del presupuesto."
+                }
+            }
+        }
         repository.saveConsumable(estimate)
     }
 }
