@@ -31,6 +31,7 @@ class AuthRepositoryImpl(
     private var cachedPermissions: List<UserPermissionGrant> = emptyList()
     private var cacheAtMs: Long = 0L
     private var cachedFromOfflineLease: Boolean = false
+    @Volatile private var suppressOfflineRestore: Boolean = false
 
     private val sessionTtlMs = 45_000L
 
@@ -67,10 +68,17 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun signIn(email: String, password: String): Result<User> = runCatching {
+        if (pendingMutationDao.countAll() > 0) {
+            error("pending_mutations_must_sync_before_login")
+        }
         mutex.withLock { invalidateCache() }
         remote.signIn(email, password)
         val userId = remote.currentUserId()
             ?: error("No user returned after sign-in")
+        val previousLeaseUserId = offlineLeaseStore.storedUserId()
+        if (previousLeaseUserId != null && previousLeaseUserId != userId) {
+            offlineLeaseStore.clear()
+        }
         val profile = remote.getProfile(userId)
             ?: error("Perfil staff no encontrado o inactivo")
         val user = profile.toDomain()
@@ -87,9 +95,15 @@ class AuthRepositoryImpl(
         if (pendingMutationDao.countAll() > 0) {
             error("pending_mutations_must_sync_before_logout")
         }
-        remote.signOut()
-        offlineLeaseStore.clear()
-        mutex.withLock { invalidateCache() }
+        suppressOfflineRestore = true
+        try {
+            remote.signOut()
+            offlineLeaseStore.clear()
+            mutex.withLock { invalidateCache() }
+        } catch (error: Throwable) {
+            suppressOfflineRestore = false
+            throw error
+        }
     }
 
     override suspend fun getSessionUser(): Result<User?> = runCatching {
@@ -143,6 +157,7 @@ class AuthRepositoryImpl(
     }
 
     private suspend fun loadSessionFromRemote(forcePermissions: Boolean): User? {
+        if (suppressOfflineRestore) return null
         val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
         if (authenticatedUserId == null) {
             val offlineUserId = offlineLeaseStore.storedUserId()
@@ -218,6 +233,10 @@ class AuthRepositoryImpl(
     override fun observeAuthState(): Flow<User?> {
         return remote.observeAuthUserId().map { userId ->
             if (userId == null) {
+                if (suppressOfflineRestore) {
+                    mutex.withLock { invalidateCache() }
+                    return@map null
+                }
                 val offlineUserId = offlineLeaseStore.storedUserId()
                 val offlineUser = offlineUserId?.let { restoreOfflineSession(it) }
                 if (offlineUser == null) mutex.withLock { invalidateCache() }
