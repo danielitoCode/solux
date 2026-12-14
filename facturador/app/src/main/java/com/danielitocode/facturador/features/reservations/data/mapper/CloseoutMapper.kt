@@ -42,7 +42,7 @@ fun CloseoutMaterialLineDto.toMaterialLine(): ReservationMaterialLine = Reservat
     notes = notes.orEmpty()
 )
 
-fun CustomerProvidedMaterialDto.toDomain(): CustomerProvidedMaterial = CustomerProvidedMaterial(
+fun CustomerProvidedMaterialDto.toCustomerProvidedMaterial(): CustomerProvidedMaterial = CustomerProvidedMaterial(
     id = id,
     reservationId = reservationId,
     consumableEstimateId = consumableEstimateId,
