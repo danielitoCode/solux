@@ -28,6 +28,9 @@ interface BusinessEstimateDao {
     @Query("DELETE FROM labor_estimates WHERE id = :id")
     suspend fun deleteLaborEstimate(id: String)
 
+    @Query("DELETE FROM labor_estimates WHERE reservationId = :reservationId")
+    suspend fun deleteLaborEstimates(reservationId: String)
+
     @Query("SELECT * FROM reservation_consumable_estimates WHERE reservationId = :reservationId ORDER BY rowid ASC")
     suspend fun getConsumableEstimates(reservationId: String): List<ConsumableEstimateEntity>
 
@@ -69,6 +72,19 @@ interface BusinessEstimateDao {
 
     @Query("DELETE FROM customer_provided_materials WHERE reservationId = :reservationId")
     suspend fun deleteCustomerProvidedMaterials(reservationId: String)
+
+    @Transaction
+    suspend fun replaceBusinessEstimate(
+        reservationId: String,
+        labor: LaborEstimateEntity?,
+        consumables: List<ConsumableEstimateEntity>,
+        customerMaterials: List<CustomerProvidedMaterialEntity>
+    ) {
+        deleteLaborEstimates(reservationId)
+        labor?.let { upsertLaborEstimate(it) }
+        replaceConsumableEstimates(reservationId, consumables)
+        replaceCustomerProvidedMaterials(reservationId, customerMaterials)
+    }
 
     @Transaction
     suspend fun replaceConsumableEstimates(
