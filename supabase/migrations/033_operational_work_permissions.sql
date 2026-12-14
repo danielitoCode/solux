@@ -168,6 +168,27 @@ begin
   select * into v_product from public.consumable_products where id = p_product_id and is_active = true;
   if not found then raise exception 'consumable_product_not_active'; end if;
 
+  -- Operadores registran cantidades; precios y ajustes proceden de valores ya aprobados
+  -- o del catálogo, nunca del payload del dispositivo.
+  if public.current_operational_role() = 'operator' then
+    select unit_cost, adjustment_type, adjustment_percent
+      into v_cost, v_adjustment_type, v_adjustment_percent
+    from public.reservation_materials
+    where reservation_id = p_reservation_id and product_id = p_product_id
+    order by created_at, id
+    limit 1;
+
+    if found then
+      p_unit_cost := v_cost;
+      p_adjustment_type := v_adjustment_type;
+      p_adjustment_percent := v_adjustment_percent;
+    else
+      p_unit_cost := v_product.default_cost;
+      p_adjustment_type := case when v_product.default_markup_percent > 0 then 'markup' else 'none' end;
+      p_adjustment_percent := greatest(v_product.default_markup_percent, 0);
+    end if;
+  end if;
+
   v_factor := case p_adjustment_type
     when 'markup' then 1 + coalesce(p_adjustment_percent,0) / 100
     when 'discount' then 1 - coalesce(p_adjustment_percent,0) / 100
@@ -521,7 +542,7 @@ begin
       (p_labor->>'original_amount')::numeric,
       (p_labor->>'discount_amount')::numeric,
       (p_labor->>'final_amount')::numeric,
-      p_labor->>'policy_version', (p_labor->>'created_by')::uuid
+      p_labor->>'policy_version', auth.uid()
     )
     on conflict (reservation_id) do update set
       id = excluded.id,
@@ -548,7 +569,12 @@ begin
     estimated_unit_cost, notes
   )
   select id, p_reservation_id, product_id, description, quantity, unit,
-         estimated_unit_cost, coalesce(notes,'')
+         case
+           when public.current_operational_role() = 'operator' then
+             coalesce((select cp.default_cost from public.consumable_products cp where cp.id = x.product_id), 0)
+           else estimated_unit_cost
+         end,
+         coalesce(notes,'')
   from jsonb_to_recordset(coalesce(p_consumables,'[]'::jsonb)) as x(
     id uuid, product_id uuid, description text, quantity numeric,
     unit text, estimated_unit_cost numeric, notes text
@@ -559,7 +585,11 @@ begin
     description = excluded.description,
     quantity = excluded.quantity,
     unit = excluded.unit,
-    estimated_unit_cost = excluded.estimated_unit_cost,
+    estimated_unit_cost = case
+      when public.current_operational_role() = 'operator'
+        then public.reservation_consumable_estimates.estimated_unit_cost
+      else excluded.estimated_unit_cost
+    end,
     notes = excluded.notes,
     updated_at = now()
   where public.reservation_consumable_estimates.reservation_id = excluded.reservation_id;
@@ -579,7 +609,7 @@ begin
     description, quantity, unit, recorded_by, notes
   )
   select id, p_reservation_id, consumable_estimate_id, product_id,
-         description, quantity, unit, recorded_by, coalesce(notes,'')
+         description, quantity, unit, auth.uid(), coalesce(notes,'')
   from jsonb_to_recordset(coalesce(p_customer_materials,'[]'::jsonb)) as x(
     id uuid, consumable_estimate_id uuid, product_id uuid,
     description text, quantity numeric, unit text, recorded_by uuid, notes text
@@ -688,6 +718,8 @@ $$;
 
 revoke all on function public.admin_update_reservation_status(uuid, public.reservation_status) from public, anon;
 grant execute on function public.admin_update_reservation_status(uuid, public.reservation_status) to authenticated;
+revoke insert, update on public.reservation_materials from anon, authenticated;
+grant select, delete on public.reservation_materials to authenticated;
 revoke all on function public.add_reservation_material(uuid,uuid,numeric,numeric,text,numeric,text) from public, anon;
 grant execute on function public.add_reservation_material(uuid,uuid,numeric,numeric,text,numeric,text) to authenticated;
 revoke all on function public.close_reservation_job(text,uuid,numeric,numeric,text) from public, anon;
