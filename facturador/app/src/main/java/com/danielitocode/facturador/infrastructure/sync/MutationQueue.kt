@@ -89,9 +89,10 @@ class MutationQueue(
         }
     }
 
-    suspend fun processPending(max: Int = 25): Int {
+    suspend fun processPending(max: Int = 25, expectedActorUserId: String? = null): Int {
         if (!networkMonitor.isOnline()) return 0
         val currentActor = executor.currentUserId() ?: return 0
+        if (expectedActorUserId != null && currentActor != expectedActorUserId) return 0
         val batch = dao.listReady(max)
         var done = 0
         for (item in batch) {
