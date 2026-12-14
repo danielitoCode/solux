@@ -12,6 +12,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Closeo
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
 import com.danielitocode.facturador.infrastructure.cache.MaterialsCacheDao
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
@@ -26,7 +27,8 @@ class ReservationWorkRepositoryImpl(
     private val remote: ReservationWorkRemoteDataSource,
     private val mutationQueue: MutationQueue,
     private val materialsCache: MaterialsCacheDao,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val businessEstimateRepository: BusinessEstimateRepository
 ) : ReservationWorkRepository {
 
     override suspend fun getMaterialsProducts(): Result<List<ConsumableProduct>> = runCatching {
@@ -153,11 +155,25 @@ class ReservationWorkRepositoryImpl(
                 )
             } catch (_: Exception) {
                 val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
-                CloseoutPreview(materials = materials, labor = emptyList(), closeout = null)
+                val customerMaterials = businessEstimateRepository.getByReservation(reservationId)
+                    .customerProvidedMaterials
+                CloseoutPreview(
+                    materials = materials,
+                    labor = emptyList(),
+                    closeout = null,
+                    customerMaterials = customerMaterials
+                )
             }
         } else {
             val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
-            CloseoutPreview(materials = materials, labor = emptyList(), closeout = null)
+            val customerMaterials = businessEstimateRepository.getByReservation(reservationId)
+                .customerProvidedMaterials
+            CloseoutPreview(
+                materials = materials,
+                labor = emptyList(),
+                closeout = null,
+                customerMaterials = customerMaterials
+            )
         }
     }
 
