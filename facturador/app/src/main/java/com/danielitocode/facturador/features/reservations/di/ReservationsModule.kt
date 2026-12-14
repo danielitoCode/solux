@@ -2,6 +2,7 @@ package com.danielitocode.facturador.features.reservations.di
 
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.repository.ReservationRepositoryImpl
 import com.danielitocode.facturador.features.reservations.data.repository.BusinessEstimateRepositoryImpl
@@ -41,6 +42,7 @@ import org.koin.dsl.module
 
 val reservationsModule = module {
     single { ReservationRemoteDataSource(clientProvider = get()) }
+    single { BusinessEstimateRemoteDataSource(clientProvider = get()) }
     single { ReservationWorkRemoteDataSource(clientProvider = get()) }
 
     single { get<FacturadorDatabase>().reservationCacheDao() }
