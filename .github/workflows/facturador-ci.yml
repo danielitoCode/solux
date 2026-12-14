@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    name: Assemble debug
+    name: Test + assemble debug
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -36,8 +36,21 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # Unit tests (src/test) — JVM, sin emulador.
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
+
+      - name: Publish unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: facturador-unit-test-results
+          path: facturador/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+
       # local.properties no está en el repo; BuildConfig usa strings vacíos en CI.
-      # La app en debug tolera keys vacías hasta tocar Supabase.
       - name: Assemble debug
         run: ./gradlew :app:assembleDebug --stacktrace
         env:
