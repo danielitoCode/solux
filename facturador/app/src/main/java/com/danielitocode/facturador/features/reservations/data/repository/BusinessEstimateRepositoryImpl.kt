@@ -21,6 +21,7 @@ import kotlinx.serialization.json.put
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 
 class BusinessEstimateRepositoryImpl(
     private val dao: BusinessEstimateDao,
@@ -108,6 +109,8 @@ class BusinessEstimateRepositoryImpl(
                 consumables = consumables.map { it.toDomain() },
                 customerProvidedMaterials = customerMaterials.map { it.toDomain() }
             )
+        }.onStart {
+            runCatching { refreshFromRemote(reservationId) }
         }
     }
 
