@@ -28,6 +28,12 @@ interface PendingMutationDao {
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE status IN ('PENDING', 'FAILED')")
     suspend fun pendingCount(): Int
 
+    @Query("SELECT COUNT(*) FROM pending_mutations WHERE status = 'REJECTED'")
+    fun observeRejectedCount(): Flow<Int>
+
+    @Query("SELECT * FROM pending_mutations WHERE status = 'REJECTED' ORDER BY updatedAtMs DESC LIMIT :limit")
+    suspend fun listRejected(limit: Int = 50): List<PendingMutationEntity>
+
     @Query(
         """
         UPDATE pending_mutations
