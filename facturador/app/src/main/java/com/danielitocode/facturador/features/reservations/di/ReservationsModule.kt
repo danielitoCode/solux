@@ -78,15 +78,15 @@ val reservationsModule = module {
 
     factory { GetBusinessEstimateUseCase(repository = get()) }
     factory { GetBusinessEstimateSyncStatusUseCase(repository = get()) }
-    factory { ResolveBusinessEstimateConflictUseRemoteUseCase(repository = get(), getSessionUser = get()) }
-    factory { ResolveBusinessEstimateConflictKeepLocalUseCase(repository = get(), getSessionUser = get()) }
+    factory { ResolveBusinessEstimateConflictUseRemoteUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { ResolveBusinessEstimateConflictKeepLocalUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { ObserveBusinessEstimateUseCase(repository = get()) }
-    factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get()) }
-    factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get()) }
-    factory { SaveConsumableEstimateUseCase(repository = get(), getSessionUser = get()) }
-    factory { RemoveConsumableEstimateUseCase(repository = get(), getSessionUser = get()) }
-    factory { SaveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get()) }
-    factory { RemoveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get()) }
+    factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { SaveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { RemoveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { SaveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { RemoveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
 
     factory { GetIncomingJobsUseCase(repository = get()) }
     factory { CreateReservationUseCase(repository = get(), getSessionUser = get()) }
