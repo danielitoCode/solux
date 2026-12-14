@@ -3,6 +3,8 @@ package com.danielitocode.facturador.features.reservations.domain.repository
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.entities.OperationalUser
+import com.danielitocode.facturador.features.reservations.domain.entities.WorkAssignmentEvent
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 
 data class CreateReservationInput(
@@ -18,6 +20,10 @@ data class CreateReservationInput(
 )
 
 interface ReservationRepository {
+    suspend fun listOperationalUsers(role: String): Result<List<OperationalUser>>
+    suspend fun getWorkAssignmentHistory(reservationId: String): Result<List<WorkAssignmentEvent>>
+    suspend fun assignEngineer(reservationId: String, engineerId: String?): Result<Unit>
+    suspend fun setOperator(reservationId: String, operatorId: String, assigned: Boolean): Result<Unit>
     suspend fun getIncoming(): Result<List<Reservation>>
     suspend fun getById(id: String): Result<Reservation>
     suspend fun getByTrackingCode(code: String): Result<Reservation>
