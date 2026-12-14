@@ -3,6 +3,7 @@ package com.danielitocode.facturador.infrastructure.security
 import android.content.Context
 import android.util.Base64
 import com.danielitocode.facturador.BuildConfig
+import com.danielitocode.facturador.features.auth.domain.entities.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -16,18 +17,18 @@ class OfflineLeaseClient(
     private val installationKey: OfflineInstallationKey = OfflineInstallationKey(),
     private val store: OfflineLeaseStore = OfflineLeaseStore(context)
 ) {
-    suspend fun issue(accessToken: String, userId: String): OfflineLeaseStatus =
-        request("issue", accessToken, userId)
+    suspend fun issue(accessToken: String, user: User): OfflineLeaseStatus =
+        request("issue", accessToken, user)
 
-    suspend fun renew(accessToken: String, userId: String): OfflineLeaseStatus =
-        request("renew", accessToken, userId)
+    suspend fun renew(accessToken: String, user: User): OfflineLeaseStatus =
+        request("renew", accessToken, user)
 
     private suspend fun request(
         operation: String,
         accessToken: String,
-        userId: String
+        user: User
     ): OfflineLeaseStatus = withContext(Dispatchers.IO) {
-        require(accessToken.isNotBlank() && userId.isNotBlank())
+        require(accessToken.isNotBlank() && user.id.isNotBlank())
         require(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()) {
             "supabase_not_configured"
         }
@@ -70,8 +71,8 @@ class OfflineLeaseClient(
             }
             val token = response.getString("lease")
             val serverTime = response.getLong("server_time")
-            store.save(userId, token, serverTime)
-            store.validate(userId) ?: error("offline_lease_verification_failed")
+            store.save(user.id, token, serverTime, user)
+            store.validate(user.id) ?: error("offline_lease_verification_failed")
         } finally {
             connection.disconnect()
         }
