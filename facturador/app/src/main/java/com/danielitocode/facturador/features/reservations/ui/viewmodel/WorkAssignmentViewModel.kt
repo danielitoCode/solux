@@ -41,7 +41,6 @@ class WorkAssignmentViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val user = getSessionUser().getOrNull()
             val isAdmin = user?.let { it.isActive && it.role == UserRole.ADMIN } == true
-            val isEngineer = user?.let { it.isActive && it.role == UserRole.ENGINEER } == true
             val job = getReservation(reservationId)
             if (job.isFailure) {
                 _uiState.update {
@@ -50,6 +49,14 @@ class WorkAssignmentViewModel(
                 return@launch
             }
 
+            // El Ingeniero solo administra operadores de trabajos bajo su responsabilidad.
+            val accessResult = getWorkAccess(reservationId)
+            val access = accessResult.getOrNull()
+            val isEngineer = user?.let {
+                it.isActive && it.role == UserRole.ENGINEER &&
+                    access?.canManageLabor(it.id) == true
+            } == true
+
             val usersResult: Result<List<OperationalUser>> = when {
                 isAdmin -> listUsers("engineer")
                 isEngineer -> listUsers("operator")
@@ -57,8 +64,6 @@ class WorkAssignmentViewModel(
             }
             val operatorUsersResult = if (isAdmin) listUsers("operator") else usersResult
             val historyResult = getHistory(reservationId)
-            // Actualiza snapshot local para mantener permisos operativos al trabajar offline.
-            getWorkAccess(reservationId)
             val users = usersResult.getOrNull().orEmpty()
             val operatorUsers = operatorUsersResult.getOrNull().orEmpty()
             val history = historyResult.getOrNull().orEmpty()
@@ -82,6 +87,7 @@ class WorkAssignmentViewModel(
                     errorMessage = usersResult.exceptionOrNull()?.message
                         ?: operatorUsersResult.exceptionOrNull()?.message
                         ?: historyResult.exceptionOrNull()?.message
+                        ?: accessResult.exceptionOrNull()?.message
                 )
             }
         }
