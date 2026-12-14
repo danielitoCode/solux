@@ -137,10 +137,10 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 begin
   raise exception 'material_consumption_confirmation_required';
-end;
+$$;
 $;
 
 revoke all on function public.close_reservation_job(text, uuid, numeric, numeric, text) from public, anon;
