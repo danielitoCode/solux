@@ -17,7 +17,14 @@ import org.koin.dsl.module
 
 val authModule = module {
     single { AuthRemoteDataSource(clientProvider = get()) }
-    single<AuthRepository> { AuthRepositoryImpl(remote = get()) }
+    single<AuthRepository> {
+        AuthRepositoryImpl(
+            remote = get(),
+            offlineLeaseClient = get(),
+            offlineLeaseStore = get(),
+            pendingMutationDao = get()
+        )
+    }
 
     factory { SignInUseCase(repository = get()) }
     factory { SignOutUseCase(repository = get()) }
