@@ -116,6 +116,8 @@ class MutationExecutor(
                             ?: error("Falta consumables en payload"),
                         customerMaterials = root["customerMaterials"]?.jsonArray
                             ?: error("Falta customerMaterials en payload"),
+                        operationKey = root["operationKey"]?.jsonPrimitive?.content
+                            ?: "legacy_" + reservationId + "_" + payloadJson.hashCode(),
                         expectedVersion = expectedVersion
                     )
                     businessEstimateDao.markSyncedIfRevisionMatches(
