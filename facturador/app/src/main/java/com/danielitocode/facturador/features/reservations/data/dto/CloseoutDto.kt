@@ -31,7 +31,7 @@ data class JobCloseoutDto(
     @SerialName("customer_materials_snapshot")
     val customerMaterialsSnapshot: List<CustomerProvidedMaterialDto> = emptyList(),
     @SerialName("labor_snapshot")
-    val laborSnapshot: List<JobLaborDto> = emptyList(),
+    val laborSnapshot: List<JobLaborDto>? = null,
     @SerialName("reservation_snapshot")
     val reservationSnapshot: InvoiceReservationSnapshotDto? = null
 )
