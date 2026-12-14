@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -54,6 +55,7 @@ fun JobCloseoutPanel(
         onLaborChargeChange = viewModel::onLaborChargeChange,
         onOtherChargeChange = viewModel::onOtherChargeChange,
         onNotesChange = viewModel::onNotesChange,
+        onMaterialsConfirmedChange = viewModel::onMaterialsConfirmedChange,
         onClose = viewModel::submitClose,
         onRefresh = viewModel::load,
         modifier = modifier
@@ -66,6 +68,7 @@ private fun CloseoutPanelContent(
     onLaborChargeChange: (String) -> Unit,
     onOtherChargeChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
+    onMaterialsConfirmedChange: (Boolean) -> Unit,
     onClose: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
@@ -110,6 +113,7 @@ private fun CloseoutPanelContent(
 
                 state.isClosed && state.closeout != null -> {
                     val c = state.closeout!!
+                    MaterialConsumptionSummary(state = state, money = money)
                     TotalsGrid(
                         items = listOf(
                             "Costo materiales" to money.format(c.materialCost),
@@ -127,6 +131,21 @@ private fun CloseoutPanelContent(
                 }
 
                 state.canClose -> {
+                    MaterialConsumptionSummary(state = state, money = money)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = state.materialsConfirmed,
+                            onCheckedChange = onMaterialsConfirmedChange,
+                            enabled = !state.isSaving
+                        )
+                        Text(
+                            "Confirmo que cantidades mostradas corresponden al consumo real y que aportes del cliente están identificados.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Text(
                         "Cierre atómico: registra cargo, guarda costos y marca el trabajo como Completado.",
                         style = MaterialTheme.typography.bodySmall,
@@ -167,7 +186,7 @@ private fun CloseoutPanelContent(
                     )
                     Button(
                         onClick = onClose,
-                        enabled = !state.isSaving,
+                        enabled = state.canSubmitClose,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (state.isSaving) {
@@ -195,6 +214,57 @@ private fun CloseoutPanelContent(
             }
             if (state.successMessage != null) {
                 Text(state.successMessage, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaterialConsumptionSummary(
+    state: CloseoutUiState,
+    money: NumberFormat
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Consumo real de Solux", style = MaterialTheme.typography.titleSmall)
+        if (state.preview?.materials.isNullOrEmpty()) {
+            Text(
+                "Sin consumibles de Solux registrados.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            state.preview!!.materials.forEach { line ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(line.productName, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "${line.quantity} ${line.unit} × ${money.format(line.unitCost)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(money.format(line.lineTotal), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text("Material aportado por cliente (sin coste Solux)", style = MaterialTheme.typography.titleSmall)
+        if (state.preview?.customerMaterials.isNullOrEmpty()) {
+            Text(
+                "Sin aportes de cliente registrados.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            state.preview!!.customerMaterials.forEach { material ->
+                Text(
+                    "${material.description}: ${material.quantity.toPlainString()} ${material.unit}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
         }
     }
