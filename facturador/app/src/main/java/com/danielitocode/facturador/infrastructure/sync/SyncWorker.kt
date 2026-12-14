@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
 
 class SyncWorker(
     appContext: Context,
@@ -13,10 +14,12 @@ class SyncWorker(
 
     private val mutationQueue: MutationQueue by inject()
     private val dao: PendingMutationDao by inject()
+    private val businessEstimateRepository: BusinessEstimateRepository by inject()
 
     override suspend fun doWork(): Result {
         return try {
             dao.recoverInterruptedMutations()
+            businessEstimateRepository.enqueuePendingLocalChanges()
             mutationQueue.processPending()
             val remaining = dao.pendingCount()
             if (remaining > 0 && runAttemptCount < 5) {
