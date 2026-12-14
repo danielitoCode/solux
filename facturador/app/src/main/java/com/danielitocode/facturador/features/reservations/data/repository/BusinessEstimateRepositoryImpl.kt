@@ -180,6 +180,8 @@ class BusinessEstimateRepositoryImpl(
     private suspend fun enqueueSnapshot(reservationId: String) {
         dao.insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
         dao.markLocalChanges(reservationId)
+        val localRevision = dao.getSyncState(reservationId)?.localRevision
+            ?: error("No existe estado local de sincronización.")
         val estimate = getByReservation(reservationId)
         val labor = estimate.labor?.let { item ->
             buildJsonObject {
@@ -232,6 +234,7 @@ class BusinessEstimateRepositoryImpl(
         }
         val payload = buildJsonObject {
             put("reservationId", reservationId)
+            put("localRevision", localRevision)
             put("labor", labor)
             put("consumables", consumables)
             put("customerMaterials", customerMaterials)
