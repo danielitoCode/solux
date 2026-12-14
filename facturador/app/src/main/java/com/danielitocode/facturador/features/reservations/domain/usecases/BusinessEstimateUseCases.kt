@@ -1,0 +1,103 @@
+package com.danielitocode.facturador.features.reservations.domain.usecases
+
+import com.danielitocode.facturador.features.auth.domain.entities.User
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
+import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
+import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimate
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
+import kotlinx.coroutines.flow.Flow
+
+class GetBusinessEstimateUseCase(
+    private val repository: BusinessEstimateRepository
+) {
+    suspend operator fun invoke(reservationId: String): Result<BusinessEstimate> =
+        runCatching { repository.getByReservation(reservationId) }
+}
+
+class ObserveBusinessEstimateUseCase(
+    private val repository: BusinessEstimateRepository
+) {
+    operator fun invoke(reservationId: String): Flow<BusinessEstimate> =
+        repository.observeByReservation(reservationId)
+}
+
+class SaveBusinessEstimateUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(
+        reservationId: String,
+        estimate: BusinessEstimate
+    ): Result<Unit> = runCatching {
+        requireAdmin(getSessionUser)
+        repository.saveAll(reservationId, estimate)
+    }
+}
+
+class SaveLaborEstimateUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(estimate: LaborEstimate): Result<Unit> = runCatching {
+        requireAdmin(getSessionUser)
+        repository.saveLabor(estimate)
+    }
+}
+
+class SaveConsumableEstimateUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(estimate: ConsumableEstimate): Result<Unit> = runCatching {
+        requireAdmin(getSessionUser)
+        repository.saveConsumable(estimate)
+    }
+}
+
+class RemoveConsumableEstimateUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(reservationId: String, estimateId: String): Result<Unit> =
+        runCatching {
+            requireAdmin(getSessionUser)
+            repository.removeConsumable(reservationId, estimateId)
+        }
+}
+
+class SaveCustomerProvidedMaterialUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(material: CustomerProvidedMaterial): Result<Unit> =
+        runCatching {
+            val admin = requireAdmin(getSessionUser)
+            require(material.recordedBy == admin.id) {
+                "El autor del aporte debe coincidir con el usuario administrador activo."
+            }
+            repository.saveCustomerProvidedMaterial(material)
+        }
+}
+
+class RemoveCustomerProvidedMaterialUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase
+) {
+    suspend operator fun invoke(reservationId: String, materialId: String): Result<Unit> =
+        runCatching {
+            requireAdmin(getSessionUser)
+            repository.removeCustomerProvidedMaterial(reservationId, materialId)
+        }
+}
+
+private suspend fun requireAdmin(getSessionUser: GetSessionUserUseCase): User {
+    val user = getSessionUser().getOrThrow()
+        ?: throw IllegalAccessException("Sesión requerida.")
+    if (!user.isActive || user.role != UserRole.ADMIN) {
+        throw IllegalAccessException("Solo administradores pueden modificar presupuestos.")
+    }
+    return user
+}
