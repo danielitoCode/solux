@@ -12,7 +12,6 @@ import org.json.JSONObject
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.MessageDigest
-import java.security.Security
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.Cipher
@@ -95,9 +94,11 @@ class OfflineLeaseStore(context: Context) {
                     for (index in 0 until scopesJson.length()) add(scopesJson.getString(index))
                 }
             }
+            val role = payload.getString("role")
+            if (role !in setOf("admin", "ingeniero", "operador")) return null
             OfflineLeaseStatus(
                 userId = userId,
-                role = payload.getString("role"),
+                role = role,
                 expiresAtEpochSeconds = expiresAt,
                 offlineScopes = scopes
             )
@@ -109,13 +110,16 @@ class OfflineLeaseStore(context: Context) {
     @Synchronized
     fun clear() {
         preferences.edit().remove(KEY_ENVELOPE).commit()
+        OfflineInstallationKey().delete()
     }
 
     private fun verifySignature(token: String) {
         val parts = token.split('.')
         require(parts.size == 3) { "offline_lease_invalid_jwt" }
         val header = JSONObject(decodeUrl(parts[0]).toString(Charsets.UTF_8))
-        require(header.optString("alg") == "EdDSA" && header.optString("typ") == "JWT") {
+        require(header.optString("alg") == "EdDSA" && header.optString("typ") == "JWT" &&
+            header.optString("kid") == "solux-lease-1"
+        ) {
             "offline_lease_invalid_algorithm"
         }
         require(BuildConfig.OFFLINE_LEASE_PUBLIC_KEY.isNotBlank()) {
