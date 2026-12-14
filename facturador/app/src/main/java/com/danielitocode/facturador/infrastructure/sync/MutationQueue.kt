@@ -18,6 +18,8 @@ class MutationQueue(
 ) {
 
     fun observePendingCount(): Flow<Int> = dao.observePendingCount()
+    fun observeRejectedCount(): Flow<Int> = dao.observeRejectedCount()
+    suspend fun listRejected(limit: Int = 50): List<PendingMutationEntity> = dao.listRejected(limit)
 
     /** Encola snapshots en orden, incluso con red, para evitar sobrescrituras fuera de orden. */
     suspend fun enqueuePending(
@@ -26,6 +28,9 @@ class MutationQueue(
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
         val existing = dao.findByKey(idempotencyKey)
+        if (existing?.status == MutationStatus.REJECTED.name) {
+            error(existing.lastError ?: "Operación rechazada por permisos vigentes")
+        }
         if (existing != null && existing.status != MutationStatus.FAILED.name) {
             return@runCatching QueueResult.Queued(existing.id)
         }
