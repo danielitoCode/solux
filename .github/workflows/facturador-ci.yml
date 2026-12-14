@@ -84,5 +84,4 @@ jobs:
           api-level: 35
           arch: x86_64
           disable-animations: true
-          working-directory: facturador
-          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace
+          script: cd facturador && ./gradlew :app:connectedDebugAndroidTest --stacktrace
