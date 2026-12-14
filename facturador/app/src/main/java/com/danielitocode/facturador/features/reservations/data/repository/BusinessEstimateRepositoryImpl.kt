@@ -227,8 +227,10 @@ class BusinessEstimateRepositoryImpl(
                 })
             }
         }
+        val operationKey = "business_estimate_" + reservationId + "_" + UUID.randomUUID()
         val payload = buildJsonObject {
             put("reservationId", reservationId)
+            put("operationKey", operationKey)
             put("localRevision", localRevision)
             put("labor", labor)
             put("consumables", consumables)
@@ -237,7 +239,7 @@ class BusinessEstimateRepositoryImpl(
         mutationQueue.enqueuePending(
             type = MutationTypes.SAVE_BUSINESS_ESTIMATE,
             payload = payload,
-            idempotencyKey = "business_estimate_${reservationId}_${UUID.randomUUID()}"
+            idempotencyKey = operationKey
         ).getOrThrow()
     }
 }
