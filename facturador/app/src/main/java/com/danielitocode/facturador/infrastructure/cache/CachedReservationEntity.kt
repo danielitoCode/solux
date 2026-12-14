@@ -59,5 +59,6 @@ data class CachedReservationMaterialEntity(
     val notes: String,
     /** true = línea local aún no confirmada en servidor */
     val pendingSync: Boolean = false,
+    val accessUserId: String? = null,
     val cachedAtMs: Long = System.currentTimeMillis()
 )
