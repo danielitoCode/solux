@@ -36,6 +36,7 @@ import com.danielitocode.facturador.features.reservations.domain.usecases.Update
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ListOperationalUsersUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetWorkAssignmentHistoryUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.AssignEngineerUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.SetWorkOperatorUseCase
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCancelViewModel
@@ -95,6 +96,7 @@ val reservationsModule = module {
     factory { CancelJobUseCase(repository = get()) }
     factory { ListOperationalUsersUseCase(repository = get()) }
     factory { GetWorkAssignmentHistoryUseCase(repository = get()) }
+    factory { GetReservationWorkAccessUseCase(repository = get()) }
     factory { AssignEngineerUseCase(repository = get()) }
     factory { SetWorkOperatorUseCase(repository = get()) }
 
@@ -125,7 +127,8 @@ val reservationsModule = module {
             updateStatus = get(),
             updateCriteria = get(),
             cancelJob = get(),
-            getSessionUser = get()
+            getSessionUser = get(),
+            getWorkAccess = get()
         )
     }
     viewModel { (reservationId: String) ->
@@ -134,7 +137,8 @@ val reservationsModule = module {
             getMaterialsData = get(),
             addMaterial = get(),
             removeMaterial = get(),
-            getSessionUser = get()
+            getSessionUser = get(),
+            getWorkAccess = get()
         )
     }
     viewModel { (reservationId: String, status: ReservationStatus, onClosed: () -> Unit) ->
