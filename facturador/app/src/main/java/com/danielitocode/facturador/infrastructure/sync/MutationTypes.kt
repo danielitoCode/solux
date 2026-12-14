@@ -8,6 +8,7 @@ object MutationTypes {
     const val RECORD_CUSTOMER_PAYMENT = "record_customer_payment"
     const val UPDATE_RESERVATION_STATUS = "update_reservation_status"
     const val CREATE_RESERVATION = "create_reservation"
+    const val SAVE_BUSINESS_ESTIMATE = "save_business_estimate"
 }
 
 enum class MutationStatus {
