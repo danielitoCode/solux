@@ -29,7 +29,11 @@ data class JobCloseoutDto(
     @SerialName("material_consumption_snapshot")
     val materialConsumptionSnapshot: List<CloseoutMaterialLineDto> = emptyList(),
     @SerialName("customer_materials_snapshot")
-    val customerMaterialsSnapshot: List<CustomerProvidedMaterialDto> = emptyList()
+    val customerMaterialsSnapshot: List<CustomerProvidedMaterialDto> = emptyList(),
+    @SerialName("labor_snapshot")
+    val laborSnapshot: List<JobLaborDto> = emptyList(),
+    @SerialName("reservation_snapshot")
+    val reservationSnapshot: InvoiceReservationSnapshotDto? = null
 )
 
 @Serializable
@@ -43,4 +47,22 @@ data class CloseoutMaterialLineDto(
     @SerialName("adjustment_type") val adjustmentType: String = "none",
     @SerialName("adjustment_percent") val adjustmentPercent: Double = 0.0,
     val notes: String? = null
+)
+
+@Serializable
+data class InvoiceReservationSnapshotDto(
+    val id: String = "",
+    @SerialName("tracking_code") val trackingCode: String = "",
+    @SerialName("customer_name") val customerName: String = "",
+    @SerialName("customer_email") val customerEmail: String = "",
+    @SerialName("customer_phone") val customerPhone: String = "",
+    @SerialName("service_category") val serviceCategory: String = "",
+    @SerialName("preferred_date") val preferredDate: String = "",
+    @SerialName("preferred_time_slot") val preferredTimeSlot: String = "",
+    val address: String = "",
+    val notes: String? = null,
+    val status: String = "completed",
+    @SerialName("assigned_to") val assignedTo: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = ""
 )
