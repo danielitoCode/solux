@@ -45,6 +45,22 @@ interface ReservationCacheDao {
     @Query("DELETE FROM cached_reservations WHERE trackingCode = :code AND accessUserId = :userId")
     suspend fun deleteByTrackingCodeForUser(code: String, userId: String)
 
+    @Query(
+        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId AND accessUserId = :userId LIMIT 1"
+    )
+    suspend fun getWorkAccess(reservationId: String, userId: String): CachedReservationWorkAccessEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWorkAccess(entity: CachedReservationWorkAccessEntity)
+
+    @Query(
+        "DELETE FROM cached_reservation_work_access WHERE reservationId = :reservationId AND accessUserId = :userId"
+    )
+    suspend fun deleteWorkAccess(reservationId: String, userId: String)
+
+    @Query("DELETE FROM cached_reservation_work_access WHERE accessUserId = :userId")
+    suspend fun clearWorkAccessForUser(userId: String)
+
     @Transaction
     suspend fun replaceAll(entities: List<CachedReservationEntity>, userId: String) {
         clearRemoteForUser(userId)
