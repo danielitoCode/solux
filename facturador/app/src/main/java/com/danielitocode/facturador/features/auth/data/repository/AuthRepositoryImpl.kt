@@ -107,6 +107,24 @@ class AuthRepositoryImpl(
         loadSessionFromRemote(forcePermissions = true)
     }
 
+    override suspend fun revalidateSessionForSync(): Result<User?> = runCatching {
+        val userId = remote.currentUserId() ?: run {
+            mutex.withLock { writeCache(null) }
+            return@runCatching null
+        }
+        val profile = remote.getProfile(userId) ?: run {
+            offlineLeaseStore.clear()
+            mutex.withLock { writeCache(null) }
+            return@runCatching null
+        }
+        val user = profile.toDomain()
+        val permissions = loadPermissions(userId)
+        mutex.withLock { writeCache(user, permissions) }
+        val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
+        offlineLeaseClient.renew(accessToken, user)
+        user
+    }
+
     private suspend fun loadSessionFromRemote(forcePermissions: Boolean): User? {
         val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
         val userId = authenticatedUserId ?: offlineLeaseStore.storedUserId()
