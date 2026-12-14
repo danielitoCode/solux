@@ -8,6 +8,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.AddMat
 import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
 import com.danielitocode.facturador.features.reservations.domain.usecases.AddJobMaterialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveJobMaterialUseCase
 import com.danielitocode.facturador.features.reservations.ui.model.MaterialsUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,26 +22,23 @@ class JobMaterialsViewModel(
     private val getMaterialsData: GetJobMaterialsDataUseCase,
     private val addMaterial: AddJobMaterialUseCase,
     private val removeMaterial: RemoveJobMaterialUseCase,
-    private val getSessionUser: GetSessionUserUseCase
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MaterialsUiState())
     val uiState: StateFlow<MaterialsUiState> = _uiState.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            val canEditPrices = getSessionUser().getOrNull()?.let {
-                it.isActive && it.role == UserRole.ENGINEER
-            } == true
-            _uiState.update { it.copy(canEditPrices = canEditPrices) }
-        }
         load()
     }
 
-    private suspend fun canEditConsumables(): Boolean =
-        getSessionUser().getOrNull()?.let {
-            it.isActive && (it.role == UserRole.ENGINEER || it.role == UserRole.OPERATOR)
-        } == true
+    private suspend fun canEditConsumables(): Boolean {
+        val user = getSessionUser().getOrNull() ?: return false
+        if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) return false
+        val access = getWorkAccess(reservationId).getOrNull() ?: return false
+        return access.canEditConsumables(user.id)
+    }
 
     private fun denyMutation() {
         _uiState.update { it.copy(errorMessage = "Permiso denegado: solo Ingeniero responsable u operador asignado pueden modificar consumibles.") }
@@ -48,7 +46,15 @@ class JobMaterialsViewModel(
 
     fun load() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val user = getSessionUser().getOrNull()
+            val access = getWorkAccess(reservationId).getOrNull()
+            val canEditPrices = user?.let {
+                it.isActive && it.role == UserRole.ENGINEER &&
+                    access?.canManageLabor(it.id) == true
+            } == true
+            _uiState.update {
+                it.copy(isLoading = true, errorMessage = null, canEditPrices = canEditPrices)
+            }
             getMaterialsData(reservationId)
                 .onSuccess { data ->
                     _uiState.update {
