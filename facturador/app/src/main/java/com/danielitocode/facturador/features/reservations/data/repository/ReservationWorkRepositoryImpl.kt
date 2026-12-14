@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.reservations.data.datasource.remote
 import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEntity
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.data.mapper.toMaterialLine
+import com.danielitocode.facturador.features.reservations.data.mapper.toDomain as toCustomerMaterialDomain
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
@@ -141,8 +142,15 @@ class ReservationWorkRepositoryImpl(
                     userId
                 )
                 val labor = remote.getJobLabor(reservationId).map { it.toDomain() }
+                val customerMaterials = remote.getCustomerProvidedMaterials(reservationId)
+                    .map { it.toCustomerMaterialDomain() }
                 val closeout = remote.getJobCloseout(reservationId)?.toDomain()
-                CloseoutPreview(materials = materials, labor = labor, closeout = closeout)
+                CloseoutPreview(
+                    materials = materials,
+                    labor = labor,
+                    closeout = closeout,
+                    customerMaterials = customerMaterials
+                )
             } catch (_: Exception) {
                 val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
                 CloseoutPreview(materials = materials, labor = emptyList(), closeout = null)
