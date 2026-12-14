@@ -111,7 +111,10 @@ class ReservationRepositoryImpl(
         if (networkMonitor.isOnline()) {
             try {
                 val dto = remote.getByTrackingCode(code)
-                if (dto == null) throw NoSuchElementException("Código de seguimiento no encontrado")
+                if (dto == null) {
+                    cache.deleteByTrackingCodeForUser(code, userId)
+                    throw NoSuchElementException("Código de seguimiento no encontrado")
+                }
                 val remoteItem = dto.toDomain()
                 cache.upsert(remoteItem.toCacheEntity().copy(accessUserId = userId))
                 remoteItem
