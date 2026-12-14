@@ -76,7 +76,7 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun signOut(): Result<Unit> = runCatching {
-        val userId = remote.currentUserId()
+        val userId = remote.currentUserId() ?: offlineLeaseStore.storedUserId()
         if (userId != null && pendingMutationDao.countForActor(userId) > 0) {
             error("pending_mutations_must_sync_before_logout")
         }
@@ -122,7 +122,8 @@ class AuthRepositoryImpl(
         mutex.withLock { writeCache(user, permissions) }
         runCatching {
             val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
-            offlineLeaseClient.renew(accessToken, user)
+            runCatching { offlineLeaseClient.renew(accessToken, user) }
+                .recoverCatching { offlineLeaseClient.issue(accessToken, user) }
         }
         user
     }
@@ -159,7 +160,8 @@ class AuthRepositoryImpl(
         // Renovación online best-effort; nunca invalida una sesión remota válida.
         runCatching {
             val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
-            offlineLeaseClient.renew(accessToken, user)
+            runCatching { offlineLeaseClient.renew(accessToken, user) }
+                .recoverCatching { offlineLeaseClient.issue(accessToken, user) }
         }
         return user
     }
