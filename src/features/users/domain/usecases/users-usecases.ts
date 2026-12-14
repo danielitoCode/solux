@@ -18,7 +18,7 @@ export class UpdateUser {
   constructor(private readonly repository: UsersRepository) {}
   execute(
     id: string,
-    data: { fullName: string; phone: string | null; role: BackofficeUser['role']; isActive: boolean }
+    data: { fullName: string; phone: string | null; role: BackofficeUser['role']; operationalRole: BackofficeUser['operationalRole']; isActive: boolean }
   ) {
     return this.repository.update(id, data);
   }
