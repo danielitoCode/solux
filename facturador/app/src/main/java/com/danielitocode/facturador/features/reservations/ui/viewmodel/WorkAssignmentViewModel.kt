@@ -3,6 +3,7 @@ package com.danielitocode.facturador.features.reservations.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.reservations.domain.entities.OperationalUser
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.AssignEngineerUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
@@ -47,7 +48,7 @@ class WorkAssignmentViewModel(
                 return@launch
             }
 
-            val usersResult = when {
+            val usersResult: Result<List<OperationalUser>> = when {
                 isAdmin -> listUsers("engineer")
                 isEngineer -> listUsers("operator")
                 else -> Result.success(emptyList())
