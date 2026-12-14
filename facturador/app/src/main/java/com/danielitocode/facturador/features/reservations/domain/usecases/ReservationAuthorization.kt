@@ -20,3 +20,20 @@ internal suspend fun requireAssignedEngineer(
     }
     return user
 }
+
+internal suspend fun requireConsumableEditor(
+    getSessionUser: GetSessionUserUseCase,
+    getWorkAccess: GetReservationWorkAccessUseCase,
+    reservationId: String
+): User {
+    val user = getSessionUser().getOrThrow()
+        ?: throw IllegalAccessException("Sesión requerida.")
+    if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) {
+        throw IllegalAccessException("Solo Ingeniero responsable u operador asignado pueden modificar consumibles.")
+    }
+    val access = getWorkAccess(reservationId).getOrThrow()
+    if (!access.canEditConsumables(user.id)) {
+        throw IllegalAccessException("Trabajo no asignado al usuario activo.")
+    }
+    return user
+}
