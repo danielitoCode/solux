@@ -96,7 +96,11 @@ class MutationQueue(
         val batch = dao.listReady(max)
         var done = 0
         for (item in batch) {
-            if (item.actorUserId.isNullOrBlank() || item.actorUserId != currentActor) {
+            val actorBeforeMutation = executor.currentUserId() ?: return done
+            if (actorBeforeMutation != currentActor ||
+                (expectedActorUserId != null && actorBeforeMutation != expectedActorUserId)
+            ) return done
+            if (item.actorUserId.isNullOrBlank() || item.actorUserId != actorBeforeMutation) {
                 dao.updateProgress(
                     id = item.id,
                     status = MutationStatus.REJECTED.name,
@@ -111,6 +115,18 @@ class MutationQueue(
                 attempts = item.attempts + 1,
                 lastError = null
             )
+            // Releer actor inmediatamente antes de ejecutar; RPC/RLS vuelve a validar permisos y asignación.
+            val actorAtExecution = executor.currentUserId()
+            if (actorAtExecution != item.actorUserId) {
+                dao.updateProgress(
+                    id = item.id,
+                    status = if (actorAtExecution == null) MutationStatus.FAILED.name else MutationStatus.REJECTED.name,
+                    attempts = item.attempts + 1,
+                    lastError = if (actorAtExecution == null) "session_unavailable_before_sync" else "actor_session_changed"
+                )
+                if (actorAtExecution == null) return done
+                continue
+            }
             val result = executor.execute(item.type, item.payloadJson)
             if (result.isSuccess) {
                 dao.delete(item.id)
