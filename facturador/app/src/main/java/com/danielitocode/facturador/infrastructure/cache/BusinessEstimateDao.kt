@@ -79,6 +79,9 @@ interface BusinessEstimateDao {
     @Query("SELECT * FROM business_estimate_sync_state WHERE reservationId = :reservationId LIMIT 1")
     suspend fun getSyncState(reservationId: String): BusinessEstimateSyncStateEntity?
 
+    @Query("SELECT * FROM business_estimate_sync_state WHERE hasLocalChanges = 1 AND hasConflict = 0 ORDER BY reservationId ASC")
+    suspend fun getUnsyncedEstimateStates(): List<BusinessEstimateSyncStateEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSyncStateIfAbsent(state: BusinessEstimateSyncStateEntity)
 
