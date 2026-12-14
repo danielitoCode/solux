@@ -134,6 +134,7 @@ private data class ReservationSnapshotDto(
     val updatedAt: String
 )
 
+@Serializable
 private data class CustomerMaterialSnapshotDto(
     val id: String,
     val reservationId: String,
