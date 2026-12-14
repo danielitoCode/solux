@@ -33,6 +33,7 @@
   let password = $state('');
   let phone = $state('');
   let role = $state<UserRole>('support');
+  let operationalRole = $state<'none' | 'engineer' | 'operator'>('none');
   let isActive = $state(true);
   let showForm = $state(false);
   let formNotice = $state('');
@@ -95,6 +96,7 @@
     password = '';
     phone = '';
     role = 'support';
+    operationalRole = 'none';
     isActive = true;
     formNotice = '';
     permRows = emptyPermRows();
@@ -109,6 +111,7 @@
     password = '';
     phone = user.phone ?? '';
     role = user.role;
+    operationalRole = user.operationalRole ?? 'none';
     isActive = user.isActive;
     showForm = true;
     formNotice = '';
@@ -199,6 +202,7 @@
           fullName: fullName.trim(),
           phone: phone.trim() || null,
           role,
+          operationalRole: role === 'admin' || operationalRole === 'none' ? null : operationalRole,
           isActive,
           permissions: role === 'admin' ? [] : buildGrants()
         });
@@ -223,6 +227,7 @@
         fullName: fullName.trim(),
         phone: phone.trim() || null,
         role,
+        operationalRole: role === 'admin' || operationalRole === 'none' ? null : operationalRole,
         isActive
       });
 
@@ -369,6 +374,15 @@
             <option value="sales">Ventas</option>
           </select>
         </div>
+        <div>
+          <label>Rol operativo Android</label>
+          <select bind:value={operationalRole} disabled={role === 'admin'}>
+            <option value="none">Sin acceso operativo</option>
+            <option value="engineer">Ingeniero</option>
+            <option value="operator">Operador</option>
+          </select>
+          <small>Admin global conserva acceso de supervisión. Ingeniero y operador requieren asignación a cada trabajo.</small>
+        </div>
         <label class="active-toggle">
           <input type="checkbox" bind:checked={isActive} />
           Cuenta activa
@@ -489,7 +503,14 @@
                     </div>
                   </div>
                 </td>
-                <td><span class="role">{roleLabels[user.role]}</span></td>
+                <td>
+                  <span class="role">{roleLabels[user.role]}</span>
+                  {#if user.operationalRole}
+                    <small class="operational-role">
+                      Android: {user.operationalRole === 'engineer' ? 'Ingeniero' : 'Operador'}
+                    </small>
+                  {/if}
+                </td>
                 <td><span class="status">{user.isActive ? 'Activo' : 'Inactivo'}</span></td>
                 <td>{date(user.createdAt)}</td>
                 <td>
@@ -672,6 +693,7 @@
     font-weight: 700;
     background: var(--color-surface-2);
   }
+  .operational-role { display: block; margin-top: 5px; color: var(--color-muted); font-size: 11px; }
   .actions {
     display: flex;
     gap: 6px;
