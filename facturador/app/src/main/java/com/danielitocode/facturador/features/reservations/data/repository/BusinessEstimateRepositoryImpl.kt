@@ -61,6 +61,7 @@ class BusinessEstimateRepositoryImpl(
     override suspend fun removeConsumable(reservationId: String, estimateId: String) {
         dao.getConsumableEstimate(estimateId)?.let {
             require(it.reservationId == reservationId) { "El consumible no pertenece al trabajo." }
+            dao.unlinkCustomerMaterialsFromEstimate(estimateId)
             dao.deleteConsumableEstimate(estimateId)
             enqueueSnapshot(reservationId)
         }
