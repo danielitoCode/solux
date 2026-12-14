@@ -90,35 +90,35 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                 }
                 val snapshots = database.invoiceSnapshotDao().listAll().associateBy { it.reservationId }
                 indexDao.listForUser(user.id).mapNotNull { metadata ->
-                    val reservation = reservations[metadata.reservationId] ?: return@mapNotNull null
+                    val reservationCache = reservations[metadata.reservationId]
                     val cachedSnapshot = snapshots[metadata.reservationId]
                     val preview = cachedSnapshot?.toCloseoutPreview()
                     InvoiceHistoryEntry(
                         reservationId = reservation.id,
-                        trackingCode = reservation.trackingCode,
-                        customerName = reservation.customerName,
-                        serviceCategory = reservation.serviceCategory,
+                        trackingCode = reservationCache?.trackingCode ?: metadata.reservationId,
+                        customerName = reservationCache?.customerName ?: "Trabajo cerrado",
+                        serviceCategory = reservationCache?.serviceCategory ?: "Servicio",
                         closedAt = metadata.closedAt,
                         total = metadata.totalCharge,
                         pdf = generator.existingFile(context.filesDir, reservation.id),
-                        reservation = Reservation(
-                            id = reservation.id,
-                            trackingCode = reservation.trackingCode,
-                            customerName = reservation.customerName,
-                            customerEmail = reservation.customerEmail,
-                            customerPhone = reservation.customerPhone,
-                            serviceCategory = reservation.serviceCategory,
-                            preferredDate = reservation.preferredDate,
-                            preferredTimeSlot = reservation.preferredTimeSlot,
-                            address = reservation.address,
-                            notes = reservation.notes,
-                            status = ReservationStatus.fromDb(reservation.status),
-                            assignedTo = reservation.assignedTo,
-                            source = reservation.source,
-                            intent = reservation.intent,
-                            createdAt = reservation.createdAt,
-                            updatedAt = reservation.updatedAt
-                        ),
+                        reservation = reservationCache?.let { cached -> Reservation(
+                            id = cached.id,
+                            trackingCode = cached.trackingCode,
+                            customerName = cached.customerName,
+                            customerEmail = cached.customerEmail,
+                            customerPhone = cached.customerPhone,
+                            serviceCategory = cached.serviceCategory,
+                            preferredDate = cached.preferredDate,
+                            preferredTimeSlot = cached.preferredTimeSlot,
+                            address = cached.address,
+                            notes = cached.notes,
+                            status = ReservationStatus.fromDb(cached.status),
+                            assignedTo = cached.assignedTo,
+                            source = cached.source,
+                            intent = cached.intent,
+                            createdAt = cached.createdAt,
+                            updatedAt = cached.updatedAt
+                        ) },
                         preview = preview
                     )
                 }
@@ -154,8 +154,9 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                     val pdf = withContext(Dispatchers.IO) {
                         if (entry.pdf.isFile) entry.pdf
                         else {
+                            val reservation = entry.reservation ?: error("Datos del trabajo no disponibles en este dispositivo.")
                             val preview = entry.preview ?: error("Snapshot de factura no disponible en este dispositivo.")
-                            generator.generate(context.filesDir, entry.reservation, preview)
+                            generator.generate(context.filesDir, reservation, preview)
                         }
                     }
                     sharePdf(context, pdf)
@@ -175,7 +176,7 @@ private data class InvoiceHistoryEntry(
     val closedAt: String,
     val total: Double,
     val pdf: File,
-    val reservation: Reservation,
+    val reservation: Reservation?,
     val preview: CloseoutPreview?
 )
 
@@ -254,11 +255,11 @@ private fun InvoiceHistoryContent(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(money.format(entry.total), style = MaterialTheme.typography.titleMedium)
-                                    Button(onClick = { onOpen(entry) }, enabled = entry.pdf.isFile || entry.preview != null) {
+                                    Button(onClick = { onOpen(entry) }, enabled = entry.pdf.isFile || (entry.preview != null && entry.reservation != null)) {
                                         Text(
                                             when {
                                                 entry.pdf.isFile -> "Compartir PDF"
-                                                entry.preview != null -> "Regenerar PDF"
+                                                entry.preview != null && entry.reservation != null -> "Regenerar PDF"
                                                 else -> "Metadatos sincronizados"
                                             }
                                         )
