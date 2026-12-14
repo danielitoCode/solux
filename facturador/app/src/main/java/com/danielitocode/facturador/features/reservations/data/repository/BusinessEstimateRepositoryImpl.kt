@@ -41,7 +41,7 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun saveLabor(estimate: LaborEstimate) {
-        dao.upsertLaborEstimate(estimate.toRoomEntity())
+        dao.replaceLaborEstimate(estimate.reservationId, estimate.toRoomEntity())
     }
 
     override suspend fun saveConsumable(estimate: ConsumableEstimate) {
