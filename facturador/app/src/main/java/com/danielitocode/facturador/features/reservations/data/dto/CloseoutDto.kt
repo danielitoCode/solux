@@ -14,6 +14,7 @@ data class JobLaborDto(
 @Serializable
 data class JobCloseoutDto(
     val id: String,
+    @SerialName("reservation_id") val reservationId: String = "",
     @SerialName("material_cost") val materialCost: Double = 0.0,
     @SerialName("materials_charge") val materialsCharge: Double = 0.0,
     @SerialName("labor_cost") val laborCost: Double = 0.0,
