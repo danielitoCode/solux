@@ -206,11 +206,13 @@ private fun MaterialsPanelContent(
             )
         }
 
-        SoluxTextField(
-            value = state.notes,
-            onValueChange = onNotesChange,
-            label = "Nota (opcional)",
-        )
+        if (state.canEditPrices) {
+            SoluxTextField(
+                value = state.notes,
+                onValueChange = onNotesChange,
+                label = "Nota (opcional)",
+            )
+        }
 
         SoluxSubmitButton(
             text = "Agregar material al trabajo",
