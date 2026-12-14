@@ -175,7 +175,8 @@ begin
     unit = excluded.unit,
     estimated_unit_cost = excluded.estimated_unit_cost,
     notes = excluded.notes,
-    updated_at = now();
+    updated_at = now()
+  where public.reservation_consumable_estimates.reservation_id = excluded.reservation_id;
 
   -- Materiales aportados pueden referenciar previsiones que se eliminan en este snapshot.
   delete from public.customer_provided_materials
