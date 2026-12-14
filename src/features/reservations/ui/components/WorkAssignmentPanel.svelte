@@ -139,7 +139,7 @@
     }
   }
 
-  onMount(load);
+  onMount(() => { void load(); });
 </script>
 
 {#if canManage}
