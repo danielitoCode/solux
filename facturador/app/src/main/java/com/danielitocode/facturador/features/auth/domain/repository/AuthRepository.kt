@@ -25,6 +25,9 @@ interface AuthRepository {
      */
     suspend fun refreshSession(force: Boolean = true): Result<User?>
 
+    /** Revalidación estrictamente online antes de ejecutar mutaciones en cola. */
+    suspend fun revalidateSessionForSync(): Result<User?>
+
     /** Grants de permisos del usuario (user_permissions). */
     suspend fun getUserPermissions(userId: String): Result<List<UserPermissionGrant>>
 
