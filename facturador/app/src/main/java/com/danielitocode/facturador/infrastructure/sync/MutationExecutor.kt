@@ -49,7 +49,11 @@ class MutationExecutor(
                     address = root.stringOrNull("address").orEmpty(),
                     notes = root.stringOrNull("notes")
                 )
-                reservationCache.upsert(created.toDomain().toCacheEntity())
+                val userId = reservationRemote.currentUserId()
+                    ?: error("Sesión no disponible")
+                reservationCache.upsert(
+                    created.toDomain().toCacheEntity().copy(accessUserId = userId)
+                )
             }
 
             MutationTypes.ADD_RESERVATION_MATERIAL -> {
