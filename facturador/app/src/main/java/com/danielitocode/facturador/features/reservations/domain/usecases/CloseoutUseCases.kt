@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.reservations.domain.usecases
 
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
@@ -15,25 +16,22 @@ class GetJobCloseoutDataUseCase(
 }
 
 class CloseJobUseCase(
-    private val repository: ReservationWorkRepository
+    private val repository: ReservationWorkRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(
         reservationId: String,
         laborCharge: Double,
         otherCharge: Double,
         notes: String
-    ): Result<SyncWrite<Unit>> {
-        if (laborCharge < 0.0 || otherCharge < 0.0) {
-            return Result.failure(
-                IllegalArgumentException(
-                    "Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos."
-                )
-            )
+    ): Result<SyncWrite<Unit>> = runCatching {
+        requireAssignedEngineer(getSessionUser, getWorkAccess, reservationId)
+        require(laborCharge >= 0.0 && otherCharge >= 0.0) {
+            "Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos."
         }
-        if (!laborCharge.isFinite() || !otherCharge.isFinite()) {
-            return Result.failure(IllegalArgumentException("Importes inválidos"))
-        }
-        return repository.closeJob(
+        require(laborCharge.isFinite() && otherCharge.isFinite()) { "Importes inválidos" }
+        repository.closeJob(
             CloseJobInput(
                 reservationId = reservationId,
                 laborCharge = laborCharge,
@@ -41,29 +39,28 @@ class CloseJobUseCase(
                 notes = notes.trim(),
                 operationKey = UUID.randomUUID().toString()
             )
-        )
+        ).getOrThrow()
     }
 }
 
 class CancelJobFinancialUseCase(
-    private val repository: ReservationWorkRepository
+    private val repository: ReservationWorkRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(
         reservationId: String,
         customerCharge: Double,
         reason: String,
         notes: String
-    ): Result<SyncWrite<String>> {
+    ): Result<SyncWrite<String>> = runCatching {
+        requireAssignedEngineer(getSessionUser, getWorkAccess, reservationId)
         val trimmedReason = reason.trim()
-        if (trimmedReason.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Indica el motivo de cancelación"))
+        require(trimmedReason.isNotEmpty()) { "Indica el motivo de cancelación" }
+        require(customerCharge >= 0.0 && customerCharge.isFinite()) {
+            "El cargo al cliente debe ser cero o positivo"
         }
-        if (customerCharge < 0.0 || !customerCharge.isFinite()) {
-            return Result.failure(
-                IllegalArgumentException("El cargo al cliente debe ser cero o positivo")
-            )
-        }
-        return repository.cancelJobFinancial(
+        repository.cancelJobFinancial(
             CancelJobFinancialInput(
                 reservationId = reservationId,
                 customerCharge = customerCharge,
@@ -71,6 +68,6 @@ class CancelJobFinancialUseCase(
                 notes = notes.trim(),
                 operationKey = UUID.randomUUID().toString()
             )
-        )
+        ).getOrThrow()
     }
 }
