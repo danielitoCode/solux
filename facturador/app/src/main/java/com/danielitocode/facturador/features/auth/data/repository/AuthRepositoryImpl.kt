@@ -95,7 +95,7 @@ class AuthRepositoryImpl(
         mutex.withLock {
             val now = System.currentTimeMillis()
             if (cachedUser != null && now - cacheAtMs < sessionTtlMs &&
-                (!cachedFromOfflineLease || offlineLeaseStore.validate(cachedUser!!.id) != null)
+                !cachedFromOfflineLease
             ) {
                 return@runCatching cachedUser
             }
