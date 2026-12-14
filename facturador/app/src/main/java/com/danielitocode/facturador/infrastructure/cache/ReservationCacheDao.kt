@@ -36,9 +36,6 @@ interface ReservationCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<CachedReservationEntity>)
 
-    @Query("DELETE FROM cached_reservations WHERE accessUserId = :userId AND trackingCode NOT LIKE 'LOCAL-%' AND id NOT IN (:remoteIds)")
-    suspend fun deleteStaleRemoteForUser(userId: String, remoteIds: List<String>)
-
     @Query("DELETE FROM cached_reservations WHERE accessUserId = :userId AND trackingCode NOT LIKE 'LOCAL-%'")
     suspend fun clearRemoteForUser(userId: String)
 
@@ -50,12 +47,7 @@ interface ReservationCacheDao {
 
     @Transaction
     suspend fun replaceAll(entities: List<CachedReservationEntity>, userId: String) {
-        val remoteIds = entities.map { it.id }
-        if (remoteIds.isEmpty()) {
-            clearRemoteForUser(userId)
-        } else {
-            deleteStaleRemoteForUser(userId, remoteIds)
-        }
+        clearRemoteForUser(userId)
         if (entities.isNotEmpty()) upsertAll(entities)
     }
 }
