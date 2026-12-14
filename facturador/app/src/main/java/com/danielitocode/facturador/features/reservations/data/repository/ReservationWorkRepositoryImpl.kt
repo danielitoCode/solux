@@ -5,6 +5,7 @@ import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEnt
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.data.mapper.toMaterialLine
 import com.danielitocode.facturador.features.reservations.data.mapper.toCustomerProvidedMaterial
+import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
@@ -18,6 +19,7 @@ import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotDao
 import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotEntity
 import com.danielitocode.facturador.infrastructure.cache.toInvoiceSnapshotJson
 import com.danielitocode.facturador.infrastructure.cache.toCloseoutPreview
+import com.danielitocode.facturador.infrastructure.cache.toReservation
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
@@ -155,7 +157,7 @@ class ReservationWorkRepositoryImpl(
                         userId
                     )
                 }
-                val labor = remote.getJobLabor(reservationId).map { it.toDomain() }
+                val labor = (closeoutDto?.laborSnapshot ?: remote.getJobLabor(reservationId)).map { it.toDomain() }
                 val customerMaterials = if (closeoutDto != null) {
                     closeoutDto.customerMaterialsSnapshot.map { it.toCustomerProvidedMaterial() }
                 } else {
@@ -172,7 +174,10 @@ class ReservationWorkRepositoryImpl(
                     invoiceSnapshotDao.upsert(
                         InvoiceSnapshotEntity(
                             reservationId = reservationId,
-                            snapshotJson = preview.toInvoiceSnapshotJson()
+                            snapshotJson = preview.toInvoiceSnapshotJson(
+                                closeoutDto.reservationSnapshot?.toDomain()
+                                    ?: invoiceSnapshotDao.get(reservationId)?.toReservation()
+                            )
                         )
                     )
                 }
