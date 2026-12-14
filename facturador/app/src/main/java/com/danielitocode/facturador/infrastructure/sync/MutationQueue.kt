@@ -19,6 +19,21 @@ class MutationQueue(
 
     fun observePendingCount(): Flow<Int> = dao.observePendingCount()
 
+    /** Encola snapshots en orden, incluso con red, para evitar sobrescrituras fuera de orden. */
+    suspend fun enqueuePending(
+        type: String,
+        payload: JsonObject,
+        idempotencyKey: String
+    ): Result<QueueResult> = runCatching {
+        val existing = dao.findByKey(idempotencyKey)
+        if (existing != null && existing.status != MutationStatus.FAILED.name) {
+            return@runCatching QueueResult.Queued(existing.id)
+        }
+        val id = insertPending(type, payload.toString(), idempotencyKey, lastError = null)
+        syncScheduler.enqueueNow()
+        QueueResult.Queued(id)
+    }
+
     /**
      * @return [QueueResult.Executed] si se aplicó en remoto,
      * [QueueResult.Queued] si quedó pendiente para sync automático.
