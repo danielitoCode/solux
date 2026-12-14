@@ -13,6 +13,7 @@ import com.danielitocode.facturador.infrastructure.cache.LaborEstimateEntity
 import com.danielitocode.facturador.infrastructure.cache.ConsumableEstimateEntity
 import com.danielitocode.facturador.infrastructure.cache.CustomerProvidedMaterialEntity
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
+import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateSyncStateEntity
 import com.danielitocode.facturador.infrastructure.cache.FinanceCacheDao
 import com.danielitocode.facturador.infrastructure.cache.MaterialsCacheDao
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
@@ -27,9 +28,10 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
         CachedFinancialOperationEntity::class,
         LaborEstimateEntity::class,
         ConsumableEstimateEntity::class,
-        CustomerProvidedMaterialEntity::class
+        CustomerProvidedMaterialEntity::class,
+        BusinessEstimateSyncStateEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
@@ -47,7 +49,7 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 context.applicationContext,
                 FacturadorDatabase::class.java,
                 DB_NAME
-            ).addMigrations(MIGRATION_3_4)
+            ).addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
