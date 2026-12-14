@@ -107,8 +107,11 @@ class MutationExecutor(
                 val state = businessEstimateDao.getSyncState(reservationId)
                 val expectedVersion = state?.remoteVersion ?: 0L
                 val savedRevision = root["localRevision"]?.jsonPrimitive?.content?.toLongOrNull()
-                    ?: error("Falta localRevision en snapshot de presupuesto")
-                try {
+                    ?: -1L
+                if (savedRevision < (state?.localRevision ?: 0L)) {
+                    // Snapshot antiguo: una revisión posterior ya representa el estado local vigente.
+                    Unit
+                } else try {
                     val newVersion = businessEstimateRemote.save(
                         reservationId = reservationId,
                         labor = root["labor"]?.takeUnless { it is kotlinx.serialization.json.JsonNull },
