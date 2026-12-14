@@ -25,11 +25,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
 import com.danielitocode.facturador.infrastructure.cache.toCloseoutPreview
 import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
@@ -37,6 +41,7 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
@@ -50,6 +55,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var entries by remember { mutableStateOf(emptyList<InvoiceHistoryEntry>()) }
     val generator = remember { InvoicePdfGenerator() }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         loading = true
@@ -72,7 +78,26 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                         serviceCategory = reservation.serviceCategory,
                         closedAt = closeout.closedAt,
                         total = closeout.totalCharge,
-                        pdf = generator.existingFile(context.filesDir, reservation.id)
+                        pdf = generator.existingFile(context.filesDir, reservation.id),
+                        reservation = Reservation(
+                            id = reservation.id,
+                            trackingCode = reservation.trackingCode,
+                            customerName = reservation.customerName,
+                            customerEmail = reservation.customerEmail,
+                            customerPhone = reservation.customerPhone,
+                            serviceCategory = reservation.serviceCategory,
+                            preferredDate = reservation.preferredDate,
+                            preferredTimeSlot = reservation.preferredTimeSlot,
+                            address = reservation.address,
+                            notes = reservation.notes,
+                            status = ReservationStatus.fromDb(reservation.status),
+                            assignedTo = reservation.assignedTo,
+                            source = reservation.source,
+                            intent = reservation.intent,
+                            createdAt = reservation.createdAt,
+                            updatedAt = reservation.updatedAt
+                        ),
+                        preview = preview
                     )
                 }
             }
@@ -101,7 +126,19 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
         entries = filtered,
         money = money,
         onBack = onBack,
-        onOpen = { entry -> sharePdf(context, entry.pdf) }
+        onOpen = { entry ->
+            scope.launch {
+                try {
+                    val pdf = withContext(Dispatchers.IO) {
+                        if (entry.pdf.isFile) entry.pdf
+                        else generator.generate(context.filesDir, entry.reservation, entry.preview)
+                    }
+                    sharePdf(context, pdf)
+                } catch (failure: Exception) {
+                    errorMessage = failure.message ?: "No se pudo preparar el PDF."
+                }
+            }
+        }
     )
 }
 
@@ -112,7 +149,9 @@ private data class InvoiceHistoryEntry(
     val serviceCategory: String,
     val closedAt: String,
     val total: Double,
-    val pdf: File
+    val pdf: File,
+    val reservation: Reservation,
+    val preview: CloseoutPreview
 )
 
 private fun sharePdf(context: android.content.Context, file: File) {
