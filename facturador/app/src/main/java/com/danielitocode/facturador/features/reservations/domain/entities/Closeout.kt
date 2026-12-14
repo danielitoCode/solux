@@ -17,7 +17,9 @@ data class JobCloseout(
     val totalCharge: Double,
     val estimatedMargin: Double,
     val notes: String,
-    val closedAt: String
+    val closedAt: String,
+    val materialsConfirmedBy: String? = null,
+    val materialsConfirmedAt: String? = null
 )
 
 data class CloseoutPreview(
