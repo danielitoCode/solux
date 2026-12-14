@@ -140,3 +140,20 @@ internal val MIGRATION_7_8 = Migration(7, 8) { connection ->
         """.trimIndent()
     )
 }
+
+
+/** Guarda permisos de asignación por usuario para operaciones offline. */
+internal val MIGRATION_8_9 = Migration(8, 9) { connection ->
+    connection.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS cached_reservation_work_access (
+            reservationId TEXT NOT NULL,
+            accessUserId TEXT NOT NULL,
+            engineerId TEXT,
+            activeOperatorIds TEXT NOT NULL,
+            cachedAtMs INTEGER NOT NULL,
+            PRIMARY KEY(reservationId, accessUserId)
+        )
+        """.trimIndent()
+    )
+}
