@@ -21,6 +21,7 @@ data class BusinessEstimate(
 interface BusinessEstimateRepository {
     suspend fun getByReservation(reservationId: String): BusinessEstimate
     suspend fun refreshFromRemote(reservationId: String): BusinessEstimateSyncStatus
+    suspend fun enqueuePendingLocalChanges()
     suspend fun getSyncStatus(reservationId: String): BusinessEstimateSyncStatus
     suspend fun resolveConflictUseRemote(reservationId: String)
     suspend fun resolveConflictKeepLocal(reservationId: String)
