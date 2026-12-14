@@ -71,10 +71,11 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                     .associateBy { it.id }
                 val indexDao = database.invoiceDocumentIndexDao()
                 runCatching {
-                    closeoutRemote.listConfirmedJobCloseouts()
+                    val remoteRows = closeoutRemote.listConfirmedJobCloseouts()
                         .filter { !it.reservationId.isBlank() && !it.materialsConfirmedAt.isNullOrBlank() }
                         .filter { it.reservationId in reservations }
-                        .forEach { closeout ->
+                    indexDao.clearForUser(user.id)
+                    remoteRows.forEach { closeout ->
                             indexDao.upsert(
                                 InvoiceDocumentIndexEntity(
                                     reservationId = closeout.reservationId,
@@ -255,7 +256,13 @@ private fun InvoiceHistoryContent(
                                 ) {
                                     Text(money.format(entry.total), style = MaterialTheme.typography.titleMedium)
                                     Button(onClick = { onOpen(entry) }, enabled = entry.pdf.isFile || entry.preview != null) {
-                                        Text(if (entry.pdf.isFile) "Compartir PDF" else "Regenerar PDF")
+                                        Text(
+                                            when {
+                                                entry.pdf.isFile -> "Compartir PDF"
+                                                entry.preview != null -> "Regenerar PDF"
+                                                else -> "Metadatos sincronizados"
+                                            }
+                                        )
                                     }
                                 }
                             }
