@@ -135,7 +135,9 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                         )
                     }
                     indexDao.clearForUser(user.id)
-                    synced.forEach(indexDao::upsert)
+                    for (row in synced) {
+                        indexDao.upsert(row)
+                    }
                 }
                 val snapshots = snapshotDao.listAll().associateBy { it.reservationId }
                 indexDao.listForUser(user.id).mapNotNull { metadata ->
