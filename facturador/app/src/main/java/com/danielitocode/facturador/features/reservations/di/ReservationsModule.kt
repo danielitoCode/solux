@@ -40,6 +40,7 @@ import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetail
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
+import com.danielitocode.facturador.infrastructure.sync.SyncDeviceIdentity
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -51,7 +52,7 @@ val reservationsModule = module {
     single { get<FacturadorDatabase>().reservationCacheDao() }
     single { get<FacturadorDatabase>().materialsCacheDao() }
     single { get<FacturadorDatabase>().businessEstimateDao() }
-    single<BusinessEstimateRepository> { BusinessEstimateRepositoryImpl(dao = get(), mutationQueue = get(), remote = get()) }
+    single<BusinessEstimateRepository> { BusinessEstimateRepositoryImpl(dao = get(), mutationQueue = get(), remote = get(), deviceIdentity = get()) }
 
     single<ReservationRepository> {
         ReservationRepositoryImpl(
