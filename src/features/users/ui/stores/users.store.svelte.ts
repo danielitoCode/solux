@@ -64,7 +64,7 @@ export async function loadUserPermissions(userId: string): Promise<UserPermissio
 
 export async function updateUser(
   id: string,
-  data: { fullName: string; phone: string | null; role: BackofficeUser['role']; isActive: boolean }
+  data: { fullName: string; phone: string | null; role: BackofficeUser['role']; operationalRole: BackofficeUser['operationalRole']; isActive: boolean }
 ) {
   if (saving) return;
   saving = true;
