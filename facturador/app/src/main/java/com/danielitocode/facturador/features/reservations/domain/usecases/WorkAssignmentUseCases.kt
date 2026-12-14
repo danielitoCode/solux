@@ -34,3 +34,10 @@ class SetWorkOperatorUseCase(
         assigned: Boolean
     ): Result<Unit> = repository.setOperator(reservationId, operatorId, assigned)
 }
+
+
+class GetReservationWorkAccessUseCase(
+    private val repository: ReservationRepository
+) {
+    suspend operator fun invoke(reservationId: String) = repository.getWorkAccess(reservationId)
+}
