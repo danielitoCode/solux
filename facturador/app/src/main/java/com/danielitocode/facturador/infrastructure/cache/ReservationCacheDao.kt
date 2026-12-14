@@ -45,6 +45,9 @@ interface ReservationCacheDao {
     @Query("DELETE FROM cached_reservations WHERE id = :id AND accessUserId = :userId")
     suspend fun deleteForUser(id: String, userId: String)
 
+    @Query("DELETE FROM cached_reservations WHERE trackingCode = :code AND accessUserId = :userId")
+    suspend fun deleteByTrackingCodeForUser(code: String, userId: String)
+
     @Transaction
     suspend fun replaceAll(entities: List<CachedReservationEntity>, userId: String) {
         val remoteIds = entities.map { it.id }
