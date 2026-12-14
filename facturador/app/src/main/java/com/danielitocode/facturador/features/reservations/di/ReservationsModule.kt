@@ -171,6 +171,7 @@ val reservationsModule = module {
             reservationId = reservationId,
             initialStatus = status,
             getCloseoutData = get(),
+            getReservationById = get(),
             closeJob = get(),
             getSessionUser = get(),
             getWorkAccess = get(),
