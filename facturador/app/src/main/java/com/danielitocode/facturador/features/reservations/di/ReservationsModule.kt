@@ -43,6 +43,7 @@ import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCancel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.LaborEstimateEditorViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.WorkAssignmentViewModel
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
@@ -109,6 +110,14 @@ val reservationsModule = module {
     factory { CancelJobFinancialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
 
     viewModel { JobsListViewModel(getIncomingJobs = get()) }
+    viewModel { (reservationId: String) ->
+        LaborEstimateEditorViewModel(
+            reservationId = reservationId,
+            observeEstimate = get(),
+            saveLaborEstimate = get(),
+            getSessionUser = get()
+        )
+    }
     viewModel { (reservationId: String) ->
         WorkAssignmentViewModel(
             reservationId = reservationId,
