@@ -116,7 +116,7 @@ class ReservationWorkRepositoryImpl(
                         optimistic.toCacheEntity(
                             reservationId = input.reservationId,
                             pendingSync = true
-                        )
+                        ).copy(accessUserId = userId)
                     )
                     SyncWrite(Unit, queued = true)
                 }
