@@ -2,12 +2,14 @@ package com.danielitocode.facturador.features.reservations.ui.model
 
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
 import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 
 data class CloseoutUiState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val preview: CloseoutPreview? = null,
+    val reservation: Reservation? = null,
     val laborCharge: String = "0",
     val otherCharge: String = "0",
     val notes: String = "",
@@ -21,6 +23,8 @@ data class CloseoutUiState(
     val canClose: Boolean
         get() = !isLoading && !isSaving && preview != null && !isClosed && status == ReservationStatus.IN_PROGRESS
     val canSubmitClose: Boolean get() = canClose && materialsConfirmed
+    val canGenerateInvoice: Boolean
+        get() = !isLoading && !isSaving && closeout?.materialsConfirmedAt != null && reservation != null && preview != null
 
     val laborChargeValue: Double get() = laborCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val otherChargeValue: Double get() = otherCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
