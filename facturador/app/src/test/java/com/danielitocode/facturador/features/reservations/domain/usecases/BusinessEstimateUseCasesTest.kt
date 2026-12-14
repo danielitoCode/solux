@@ -66,6 +66,34 @@ class BusinessEstimateUseCasesTest {
         assertFalse(repository.saveAllCalled)
     }
 
+    @Test
+    fun resolveConflictUseRemote_allowsActiveAdmin() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val useCase = ResolveBusinessEstimateConflictUseRemoteUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN, active = true)))
+        )
+
+        val result = useCase("job-1")
+
+        assertTrue(result.isSuccess)
+        assertTrue(repository.resolveRemoteCalled)
+    }
+
+    @Test
+    fun resolveConflictKeepLocal_rejectsOperator() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val useCase = ResolveBusinessEstimateConflictKeepLocalUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.SUPPORT, active = true)))
+        )
+
+        val result = useCase("job-1")
+
+        assertTrue(result.isFailure)
+        assertFalse(repository.keepLocalCalled)
+    }
+
     private fun user(role: UserRole, active: Boolean) = User(
         id = "staff-1",
         email = "staff@example.com",
@@ -90,14 +118,20 @@ class BusinessEstimateUseCasesTest {
     private class FakeBusinessEstimateRepository : BusinessEstimateRepository {
         var saveAllCalled = false
         var savedReservationId: String? = null
+        var resolveRemoteCalled = false
+        var keepLocalCalled = false
 
         override suspend fun getByReservation(reservationId: String) = BusinessEstimate()
         override suspend fun refreshFromRemote(reservationId: String) =
             BusinessEstimateSyncStatus(0, false, false, null)
         override suspend fun getSyncStatus(reservationId: String) =
             BusinessEstimateSyncStatus(0, false, false, null)
-        override suspend fun resolveConflictUseRemote(reservationId: String) = Unit
-        override suspend fun resolveConflictKeepLocal(reservationId: String) = Unit
+        override suspend fun resolveConflictUseRemote(reservationId: String) {
+            resolveRemoteCalled = true
+        }
+        override suspend fun resolveConflictKeepLocal(reservationId: String) {
+            keepLocalCalled = true
+        }
         override fun observeByReservation(reservationId: String): Flow<BusinessEstimate> = emptyFlow()
         override suspend fun saveLabor(estimate: LaborEstimate) = Unit
         override suspend fun saveConsumable(estimate: ConsumableEstimate) = Unit
