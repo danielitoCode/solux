@@ -1,6 +1,6 @@
 # Políticas de negocio
 
-**Estado:** política funcional acordada; pendiente de implementación y validación técnica.  
+**Estado:** política funcional acordada; implementación parcial en ui-updates, pendiente de aplicar migraciones y validar extremo a extremo.  
 **Ámbito:** aplicación Android `facturador/` y back office web.  
 **Moneda de referencia:** USD.
 
@@ -14,10 +14,18 @@ Ambas plataformas deben compartir las mismas reglas de negocio, cálculos, lími
 
 ## 2. Roles y permisos
 
-- **Administrador:** único rol autorizado para crear trabajos y cambiar sus estados.
-- **Operador:** puede consultar trabajos y abrir sus detalles. No puede crear trabajos, cambiar estados ni ejecutar acciones administrativas de modificación.
-- Las restricciones deben aplicarse en interfaz, lógica de aplicación y backend. Ocultar controles en pantalla no constituye control de acceso suficiente.
-- Las operaciones pendientes sin conexión deben conservar identidad del usuario y validarse de nuevo al sincronizar. Una operación creada por un usuario que no tenga autorización vigente no debe ejecutarse.
+Android utiliza exactamente tres roles operativos: **Administrador**, **Ingeniero** y **Operador**.
+
+- **Administrador:** crea trabajos, asigna y reasigna al Ingeniero responsable, administra usuarios y supervisa todos los trabajos. No obtiene permiso operativo automático para modificar presupuestos, consumos, estados ni cierres.
+- **Ingeniero:** responsable único de cada trabajo asignado. Modifica mano de obra, precios y presupuesto no consumible; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de su trabajo.
+- **Operador:** solo accede a trabajos donde fue asignado por el Ingeniero responsable. Puede añadir, retirar y modificar consumibles y cantidades. No modifica precios, mano de obra, estados ni cierre.
+- Cada trabajo tiene como máximo un Ingeniero responsable y puede tener varios operadores asignados.
+- Solo el Administrador puede asignar o reasignar al Ingeniero. Solo el Ingeniero responsable puede asignar o retirar operadores.
+- Otros Ingenieros y Operadores no pueden consultar ni modificar trabajos no asignados.
+- Las asignaciones, reasignaciones, altas y bajas deben conservar actor, destinatario, fecha e historial.
+- Los permisos se validan en backend mediante RPC y RLS, además de la interfaz. Ocultar controles no constituye control de acceso suficiente.
+- Los roles globales admin, support y sales del back office se conservan por compatibilidad. El rol operativo Android se almacena por separado. admin se deriva del rol global; support y sales no reciben permisos operativos por defecto.
+- Las operaciones pendientes sin conexión conservan identidad, trabajo, operación y versión. El servidor revalida asignación y permisos al sincronizar. Si cambiaron, rechaza la operación sin reintentos infinitos.
 
 ## 3. Estados y cierre del trabajo
 
@@ -29,7 +37,7 @@ Estados de trabajo existentes:
 - `completed`
 - `cancelled`
 
-Solo administradores pueden cambiar estados. Deben conservarse las transiciones válidas y las protecciones de integridad existentes.
+Solo el Ingeniero responsable puede cambiar estados y ejecutar el cierre. El Administrador gestiona asignaciones, no estados. Deben conservarse las transiciones válidas y las protecciones de integridad existentes.
 
 El cierre confirma trabajo realizado y registra el cargo final. **Cerrar un trabajo no significa que el cliente haya pagado.** Cargo registrado y pago recibido son datos distintos y deben mantenerse separados.
 
@@ -85,7 +93,7 @@ Los límites 2, 4 y 8 kW pertenecen al tramo inferior.
 
 ## 5. Política de descuentos
 
-El equipo puede ajustar el precio final de mano de obra.
+El Ingeniero responsable puede ajustar el precio final de mano de obra.
 
 El precio final de mano de obra no debe quedar por debajo del **80% de su coste calculado**.
 
@@ -144,7 +152,7 @@ Las cantidades siguientes son referencias iniciales de previsión. Deben poder a
 
 ### 7.4. Ajuste según condiciones reales
 
-La previsión debe contemplar tipo de techo, necesidad de soldadura, existencia de vigas de apoyo y configuraciones mixtas. El administrador puede ajustar cantidades antes y durante el trabajo; los cambios deben quedar registrados.
+La previsión debe contemplar tipo de techo, necesidad de soldadura, existencia de vigas de apoyo y configuraciones mixtas. El Ingeniero responsable puede ajustar cantidades y previsiones antes y durante el trabajo; los cambios deben quedar registrados. Los Operadores asignados pueden actualizar cantidades de consumibles, sin alterar precios.
 
 Las referencias anteriores no definen todavía una fórmula exacta para seleccionar 4, 5 o 6 expansores, escalar expansores y varillas de soldar, combinar tipos de techo ni resolver todos los casos de transición entre una y dos bases. No se deben inventar cantidades automáticas para esos casos: requieren criterio operativo documentado.
 
@@ -162,7 +170,7 @@ La previsión y el consumo real son registros distintos.
 
 ### 9.1. Reporte parcial durante `in_progress`
 
-Mientras el trabajo esté en `in_progress`, un administrador debe poder generar un reporte de consumibles para informar al cliente.
+Mientras el trabajo esté en `in_progress`, el Ingeniero responsable debe poder generar un reporte de consumibles para informar al cliente.
 
 El reporte:
 - No cierra el trabajo.
@@ -202,7 +210,7 @@ La factura final solo puede considerarse confirmada cuando exista un cierre vál
 
 ## 11. Responsabilidad del back office
 
-El back office es principalmente administrativo: cuentas, soporte, supervisión y resúmenes operativos. Cuando consulte o modifique información de trabajos, debe respetar las mismas políticas de permisos, tarifas, descuentos, previsiones, consumos, cierre y semántica financiera.
+El back office es principalmente administrativo: cuentas, soporte, supervisión y resúmenes operativos. El Administrador puede consultar todos los trabajos y gestionar asignaciones, pero no obtiene permisos operativos de modificación. Los usuarios legacy support y sales conservan lectura administrativa global cuando no tienen rol operativo; no pueden modificar trabajos. Las modificaciones operativas corresponden al Ingeniero responsable o, para consumibles y cantidades, a Operadores asignados. Toda plataforma debe respetar las mismas políticas de tarifas, descuentos, previsiones, consumos, cierre y semántica financiera.
 
 No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Android. Las correcciones administrativas deben conservar autoría, motivo e historial.
 
