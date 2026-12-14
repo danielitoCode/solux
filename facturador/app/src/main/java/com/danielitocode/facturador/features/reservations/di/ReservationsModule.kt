@@ -34,11 +34,16 @@ import com.danielitocode.facturador.features.reservations.domain.usecases.GetRes
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveJobMaterialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateJobCriteriaUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ListOperationalUsersUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetWorkAssignmentHistoryUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.AssignEngineerUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SetWorkOperatorUseCase
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCancelViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.WorkAssignmentViewModel
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -88,6 +93,10 @@ val reservationsModule = module {
     factory { UpdateReservationStatusUseCase(repository = get()) }
     factory { UpdateJobCriteriaUseCase(repository = get()) }
     factory { CancelJobUseCase(repository = get()) }
+    factory { ListOperationalUsersUseCase(repository = get()) }
+    factory { GetWorkAssignmentHistoryUseCase(repository = get()) }
+    factory { AssignEngineerUseCase(repository = get()) }
+    factory { SetWorkOperatorUseCase(repository = get()) }
 
     factory { GetJobMaterialsDataUseCase(repository = get()) }
     factory { AddJobMaterialUseCase(repository = get()) }
@@ -98,6 +107,17 @@ val reservationsModule = module {
     factory { CancelJobFinancialUseCase(repository = get()) }
 
     viewModel { JobsListViewModel(getIncomingJobs = get()) }
+    viewModel { (reservationId: String) ->
+        WorkAssignmentViewModel(
+            reservationId = reservationId,
+            getReservation = get(),
+            listUsers = get(),
+            getHistory = get(),
+            assignEngineer = get(),
+            setOperator = get(),
+            getSessionUser = get()
+        )
+    }
     viewModel { (jobId: String) ->
         JobDetailViewModel(
             jobId = jobId,
