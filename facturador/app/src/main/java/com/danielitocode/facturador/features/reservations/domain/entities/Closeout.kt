@@ -23,7 +23,8 @@ data class JobCloseout(
 data class CloseoutPreview(
     val materials: List<ReservationMaterialLine>,
     val labor: List<JobLaborLine>,
-    val closeout: JobCloseout?
+    val closeout: JobCloseout?,
+    val customerMaterials: List<CustomerProvidedMaterial> = emptyList()
 ) {
     val materialCost: Double
         get() = materials.sumOf {
@@ -50,7 +51,8 @@ data class CloseJobInput(
     val laborCharge: Double,
     val otherCharge: Double,
     val notes: String,
-    val operationKey: String
+    val operationKey: String,
+    val materialsConfirmed: Boolean
 )
 
 /** Cancelación financiera atómica (RPC cancel_reservation_job). */
