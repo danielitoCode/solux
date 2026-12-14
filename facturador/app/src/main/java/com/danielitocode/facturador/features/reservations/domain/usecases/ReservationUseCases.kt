@@ -35,16 +35,23 @@ class CreateReservationUseCase(
 }
 
 class UpdateReservationStatusUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(
         id: String,
         status: ReservationStatus
-    ): Result<SyncWrite<Reservation>> = repository.updateStatus(id, status)
+    ): Result<SyncWrite<Reservation>> = runCatching {
+        requireAssignedEngineer(getSessionUser, getWorkAccess, id)
+        repository.updateStatus(id, status).getOrThrow()
+    }
 }
 
 class UpdateJobCriteriaUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(
         id: String,
@@ -53,14 +60,17 @@ class UpdateJobCriteriaUseCase(
         preferredTimeSlot: String? = null,
         serviceCategory: String? = null,
         assignedTo: String? = null
-    ): Result<Reservation> = repository.updateCriteria(
-        id = id,
-        notes = notes,
-        preferredDate = preferredDate,
-        preferredTimeSlot = preferredTimeSlot,
-        serviceCategory = serviceCategory,
-        assignedTo = assignedTo
-    )
+    ): Result<Reservation> = runCatching {
+        requireAssignedEngineer(getSessionUser, getWorkAccess, id)
+        repository.updateCriteria(
+            id = id,
+            notes = notes,
+            preferredDate = preferredDate,
+            preferredTimeSlot = preferredTimeSlot,
+            serviceCategory = serviceCategory,
+            assignedTo = assignedTo
+        ).getOrThrow()
+    }
 }
 
 class SetJobMaterialsUseCase(
@@ -71,8 +81,12 @@ class SetJobMaterialsUseCase(
 }
 
 class CancelJobUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
-    suspend operator fun invoke(id: String, reason: String? = null): Result<Reservation> =
-        repository.cancel(id, reason)
+    suspend operator fun invoke(id: String, reason: String? = null): Result<Reservation> = runCatching {
+        requireAssignedEngineer(getSessionUser, getWorkAccess, id)
+        repository.cancel(id, reason).getOrThrow()
+    }
 }
