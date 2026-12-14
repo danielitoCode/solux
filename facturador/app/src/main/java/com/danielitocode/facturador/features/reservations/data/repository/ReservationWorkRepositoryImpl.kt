@@ -47,6 +47,7 @@ class ReservationWorkRepositoryImpl(
     override suspend fun getReservationMaterials(
         reservationId: String
     ): Result<List<ReservationMaterialLine>> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         if (networkMonitor.isOnline()) {
             try {
                 val list = remote.getReservationMaterials(reservationId).map { it.toDomain() }
@@ -65,6 +66,8 @@ class ReservationWorkRepositoryImpl(
     }
 
     override suspend fun addMaterial(input: AddMaterialInput): Result<SyncWrite<Unit>> {
+        val userId = remote.currentUserId()
+            ?: return Result.failure(IllegalStateException("Sesión no disponible"))
         val key = "add_mat_${input.reservationId}_${input.productId}_${UUID.randomUUID()}"
         val payload = buildJsonObject {
             put("reservationId", input.reservationId)
@@ -128,6 +131,7 @@ class ReservationWorkRepositoryImpl(
     }
 
     override suspend fun getCloseoutData(reservationId: String): Result<CloseoutPreview> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         if (networkMonitor.isOnline()) {
             try {
                 val materials = remote.getCloseoutMaterials(reservationId).map { it.toMaterialLine() }
