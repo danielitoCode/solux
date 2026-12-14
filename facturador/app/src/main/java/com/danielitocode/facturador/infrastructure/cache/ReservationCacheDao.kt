@@ -9,26 +9,26 @@ import androidx.room3.Transaction
 @Dao
 interface ReservationCacheDao {
 
-    @Query("SELECT * FROM cached_reservations ORDER BY updatedAt DESC")
-    suspend fun listAll(): List<CachedReservationEntity>
+    @Query("SELECT * FROM cached_reservations WHERE accessUserId = :userId ORDER BY updatedAt DESC")
+    suspend fun listAll(userId: String): List<CachedReservationEntity>
 
     @Query(
         """
         SELECT * FROM cached_reservations
-        WHERE status NOT IN ('completed', 'cancelled')
+        WHERE accessUserId = :userId AND status NOT IN ('completed', 'cancelled')
         ORDER BY updatedAt DESC
         """
     )
-    suspend fun listIncoming(): List<CachedReservationEntity>
+    suspend fun listIncoming(userId: String): List<CachedReservationEntity>
 
-    @Query("SELECT * FROM cached_reservations WHERE id = :id LIMIT 1")
-    suspend fun getById(id: String): CachedReservationEntity?
+    @Query("SELECT * FROM cached_reservations WHERE id = :id AND accessUserId = :userId LIMIT 1")
+    suspend fun getById(id: String, userId: String): CachedReservationEntity?
 
-    @Query("SELECT * FROM cached_reservations WHERE trackingCode = :code LIMIT 1")
-    suspend fun getByTrackingCode(code: String): CachedReservationEntity?
+    @Query("SELECT * FROM cached_reservations WHERE trackingCode = :code AND accessUserId = :userId LIMIT 1")
+    suspend fun getByTrackingCode(code: String, userId: String): CachedReservationEntity?
 
-    @Query("SELECT * FROM cached_reservations WHERE trackingCode LIKE 'LOCAL-%'")
-    suspend fun listLocalDrafts(): List<CachedReservationEntity>
+    @Query("SELECT * FROM cached_reservations WHERE trackingCode LIKE 'LOCAL-%' AND accessUserId = :userId")
+    suspend fun listLocalDrafts(userId: String): List<CachedReservationEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: CachedReservationEntity)
@@ -36,16 +36,24 @@ interface ReservationCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<CachedReservationEntity>)
 
-    @Query("DELETE FROM cached_reservations")
-    suspend fun clearAll()
+    @Query("DELETE FROM cached_reservations WHERE accessUserId = :userId AND trackingCode NOT LIKE 'LOCAL-%' AND id NOT IN (:remoteIds)")
+    suspend fun deleteStaleRemoteForUser(userId: String, remoteIds: List<String>)
+
+    @Query("DELETE FROM cached_reservations WHERE accessUserId = :userId AND trackingCode NOT LIKE 'LOCAL-%'")
+    suspend fun clearRemoteForUser(userId: String)
+
+    @Query("DELETE FROM cached_reservations WHERE id = :id AND accessUserId = :userId")
+    suspend fun deleteForUser(id: String, userId: String)
 
     @Transaction
-    suspend fun replaceAll(entities: List<CachedReservationEntity>) {
-        val remoteIds = entities.mapTo(mutableSetOf()) { it.id }
-        val unsyncedLocal = listLocalDrafts().filterNot { it.id in remoteIds }
-        clearAll()
-        val merged = entities + unsyncedLocal
-        if (merged.isNotEmpty()) upsertAll(merged)
+    suspend fun replaceAll(entities: List<CachedReservationEntity>, userId: String) {
+        val remoteIds = entities.map { it.id }
+        if (remoteIds.isEmpty()) {
+            clearRemoteForUser(userId)
+        } else {
+            deleteStaleRemoteForUser(userId, remoteIds)
+        }
+        if (entities.isNotEmpty()) upsertAll(entities)
     }
 }
 
