@@ -22,7 +22,9 @@ data class JobCloseoutDto(
     @SerialName("total_charge") val totalCharge: Double = 0.0,
     @SerialName("estimated_margin") val estimatedMargin: Double = 0.0,
     val notes: String? = null,
-    @SerialName("closed_at") val closedAt: String = ""
+    @SerialName("closed_at") val closedAt: String = "",
+    @SerialName("materials_confirmed_by") val materialsConfirmedBy: String? = null,
+    @SerialName("materials_confirmed_at") val materialsConfirmedAt: String? = null
 )
 
 @Serializable
