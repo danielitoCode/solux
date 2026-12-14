@@ -1,12 +1,13 @@
 name: Facturador Android CI
 
-# Solo se dispara si el push toca facturador/ (cualquier rama).
-# Cambios fuera de ese directorio no ejecutan este workflow.
+# CI estable: pruebas JVM y compilación. No requiere emulador.
 on:
   push:
     paths:
       - "facturador/**"
       - ".github/workflows/facturador-ci.yml"
+      - ".github/workflows/facturador-e2e.yml"
+  workflow_dispatch:
 
 concurrency:
   group: facturador-ci-${{ github.ref }}
@@ -14,8 +15,9 @@ concurrency:
 
 jobs:
   build:
-    name: Test + assemble debug
+    name: Unit tests + assemble debug
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: facturador
@@ -36,7 +38,6 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      # Unit tests (src/test) — JVM, sin emulador.
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
         env:
@@ -50,38 +51,15 @@ jobs:
           path: facturador/app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
 
-      # local.properties no está en el repo; BuildConfig usa strings vacíos en CI.
       - name: Assemble debug
         run: ./gradlew :app:assembleDebug --stacktrace
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
 
-  instrumented:
-    name: Android emulator E2E
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: facturador
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Publish debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Run instrumented tests on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          disable-animations: true
-          script: cd facturador && ./gradlew :app:connectedDebugAndroidTest --stacktrace
+          name: facturador-debug-apk
+          path: facturador/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
