@@ -7,6 +7,7 @@ export interface User {
   fullName: string;
   phone?: string;
   role: UserRole;
+  operationalRole: 'engineer' | 'operator' | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
