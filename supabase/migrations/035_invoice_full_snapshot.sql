@@ -1,8 +1,8 @@
 -- Snapshot documental inmutable para regenerar facturas en otros dispositivos.
 -- No crea cargos ni altera cierres existentes.
 alter table public.job_closeouts
-  add column if not exists labor_snapshot jsonb not null default '[]'::jsonb,
-  add column if not exists reservation_snapshot jsonb not null default '{}'::jsonb;
+  add column if not exists labor_snapshot jsonb,
+  add column if not exists reservation_snapshot jsonb;
 
 create or replace function public.capture_job_closeout_invoice_snapshot()
 returns trigger
