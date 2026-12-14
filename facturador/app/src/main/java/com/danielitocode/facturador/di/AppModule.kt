@@ -6,6 +6,7 @@ import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUpl
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import com.danielitocode.facturador.infrastructure.media.ImageCompressor
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import com.danielitocode.facturador.infrastructure.sync.MutationExecutor
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
@@ -34,7 +35,8 @@ val appModule = module {
             workRemote = get(),
             financeRemote = get(),
             reservationCache = get(),
-            businessEstimateRemote = get()
+            businessEstimateRemote = get(),
+            businessEstimateDao = get()
         )
     }
     single { SyncScheduler(context = androidContext()) }
