@@ -34,6 +34,8 @@ class MutationExecutor(
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
 
+    suspend fun currentUserId(): String? = reservationRemote.currentUserId()
+
     suspend fun execute(type: String, payloadJson: String): Result<Unit> = runCatching {
         val root = json.parseToJsonElement(payloadJson).jsonObject
         when (type) {
