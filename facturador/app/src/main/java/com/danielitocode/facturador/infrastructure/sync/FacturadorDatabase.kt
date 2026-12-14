@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import com.danielitocode.facturador.features.exchange.data.dao.ExchangeDao
+import com.danielitocode.facturador.features.exchange.data.dto.CupExchangeLocalDto
 import com.danielitocode.facturador.infrastructure.cache.CachedConsumableProductEntity
 import com.danielitocode.facturador.infrastructure.cache.CachedCustomerChargeEntity
 import com.danielitocode.facturador.infrastructure.cache.CachedFinancialOperationEntity
@@ -31,9 +33,10 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
         LaborEstimateEntity::class,
         ConsumableEstimateEntity::class,
         CustomerProvidedMaterialEntity::class,
-        BusinessEstimateSyncStateEntity::class
+        BusinessEstimateSyncStateEntity::class,
+        CupExchangeLocalDto::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
@@ -42,6 +45,7 @@ abstract class FacturadorDatabase : RoomDatabase() {
     abstract fun materialsCacheDao(): MaterialsCacheDao
     abstract fun financeCacheDao(): FinanceCacheDao
     abstract fun businessEstimateDao(): BusinessEstimateDao
+    abstract fun exchangeDao(): ExchangeDao
 
     companion object {
         private const val DB_NAME = "facturador.db"
@@ -51,7 +55,15 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 context.applicationContext,
                 FacturadorDatabase::class.java,
                 DB_NAME
-            ).addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            ).addMigrations(
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+                MIGRATION_7_8,
+                MIGRATION_8_9,
+                MIGRATION_9_10
+            )
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }

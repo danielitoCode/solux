@@ -112,16 +112,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // mapping para desofuscar crashlytics / logcat
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
             }
         }
-    }
-
-    // Genera mapping.txt en outputs/mapping/release/
-    androidResources {
-        // evita strip agresivo de raw Lottie / mipmaps referenciados por código
     }
 
     compileOptions {
@@ -193,6 +187,8 @@ dependencies {
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.realtime)
     implementation(libs.ktor.client.android)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

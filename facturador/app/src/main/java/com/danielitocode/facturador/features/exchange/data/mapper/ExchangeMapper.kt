@@ -3,7 +3,7 @@ package com.danielitocode.facturador.features.exchange.data.mapper
 import com.danielitocode.facturador.features.exchange.data.dto.CupExchangeDto
 import com.danielitocode.facturador.features.exchange.data.dto.CupExchangeLocalDto
 import com.danielitocode.facturador.features.exchange.domain.entities.CupExchange
-import kotlinx.datetime.Clock
+import java.time.Instant
 
 fun CupExchangeDto.toDomain(): CupExchange {
     val usdReference = tasas["USD"]?.CUP
@@ -13,7 +13,10 @@ fun CupExchangeDto.toDomain(): CupExchange {
         throw IllegalStateException("No se pudieron obtener las tasas USD/CUP y EUR/CUP.")
     }
 
-    val updatedAtValue = actualizado ?: Clock.System.now().toString()
+    val updatedAtValue = actualizado?.takeIf { it.isNotBlank() }
+        ?: listOf(fecha, hora).filter { it.isNotBlank() }.joinToString(" ").ifBlank {
+            Instant.now().toString()
+        }
 
     return CupExchange(
         id = "directorioCubano-${updatedAtValue.take(10)}",
