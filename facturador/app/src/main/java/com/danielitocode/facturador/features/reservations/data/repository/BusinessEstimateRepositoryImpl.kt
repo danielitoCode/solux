@@ -8,11 +8,19 @@ import com.danielitocode.facturador.features.reservations.domain.entities.LaborE
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
+import com.danielitocode.facturador.infrastructure.sync.MutationQueue
+import com.danielitocode.facturador.infrastructure.sync.MutationTypes
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
 class BusinessEstimateRepositoryImpl(
-    private val dao: BusinessEstimateDao
+    private val dao: BusinessEstimateDao,
+    private val mutationQueue: MutationQueue
 ) : BusinessEstimateRepository {
 
     override suspend fun getByReservation(reservationId: String): BusinessEstimate {
@@ -42,16 +50,19 @@ class BusinessEstimateRepositoryImpl(
 
     override suspend fun saveLabor(estimate: LaborEstimate) {
         dao.replaceLaborEstimate(estimate.reservationId, estimate.toRoomEntity())
+        enqueueSnapshot(estimate.reservationId)
     }
 
     override suspend fun saveConsumable(estimate: ConsumableEstimate) {
         dao.upsertConsumableEstimate(estimate.toRoomEntity())
+        enqueueSnapshot(estimate.reservationId)
     }
 
     override suspend fun removeConsumable(reservationId: String, estimateId: String) {
         dao.getConsumableEstimate(estimateId)?.let {
             require(it.reservationId == reservationId) { "El consumible no pertenece al trabajo." }
             dao.deleteConsumableEstimate(estimateId)
+            enqueueSnapshot(reservationId)
         }
     }
 
@@ -63,12 +74,14 @@ class BusinessEstimateRepositoryImpl(
             }
         }
         dao.upsertCustomerProvidedMaterial(material.toRoomEntity())
+        enqueueSnapshot(material.reservationId)
     }
 
     override suspend fun removeCustomerProvidedMaterial(reservationId: String, materialId: String) {
         dao.getCustomerProvidedMaterial(materialId)?.let {
             require(it.reservationId == reservationId) { "El material no pertenece al trabajo." }
             dao.deleteCustomerProvidedMaterial(materialId)
+            enqueueSnapshot(reservationId)
         }
     }
 
@@ -94,5 +107,68 @@ class BusinessEstimateRepositoryImpl(
             consumables = estimate.consumables.map { it.toRoomEntity() },
             customerMaterials = estimate.customerProvidedMaterials.map { it.toRoomEntity() }
         )
+        enqueueSnapshot(reservationId)
+    }
+
+    private suspend fun enqueueSnapshot(reservationId: String) {
+        val estimate = getByReservation(reservationId)
+        val labor = estimate.labor?.let { item ->
+            buildJsonObject {
+                put("id", item.id)
+                put("panel_count", item.panelCount)
+                put("panel_installation_amount", item.panelInstallationAmount.toPlainString())
+                put("base_installation_amount", item.baseInstallationAmount.toPlainString())
+                put("roof_adjustment_percent", item.roofAdjustmentPercent.toPlainString())
+                put("roof_adjustment_amount", item.roofAdjustmentAmount.toPlainString())
+                put("backup_installation_power_kw", item.backupInstallationPowerKw?.toPlainString() ?: JsonNull)
+                put("backup_installation_amount", item.backupInstallationAmount.toPlainString())
+                put("grounding_amount", item.groundingAmount.toPlainString())
+                put("calculated_cost", item.calculatedCost.toPlainString())
+                put("original_amount", item.originalAmount.toPlainString())
+                put("discount_amount", item.discountAmount.toPlainString())
+                put("final_amount", item.finalAmount.toPlainString())
+                put("policy_version", item.policyVersion)
+                put("created_by", item.createdBy)
+            }
+        } ?: JsonNull
+
+        val consumables = buildJsonArray {
+            estimate.consumables.forEach { item ->
+                add(buildJsonObject {
+                    put("id", item.id)
+                    put("product_id", item.productId ?: JsonNull)
+                    put("description", item.description)
+                    put("quantity", item.quantity.toPlainString())
+                    put("unit", item.unit)
+                    put("estimated_unit_cost", item.estimatedUnitCost.toPlainString())
+                    put("notes", item.notes)
+                })
+            }
+        }
+        val customerMaterials = buildJsonArray {
+            estimate.customerProvidedMaterials.forEach { item ->
+                add(buildJsonObject {
+                    put("id", item.id)
+                    put("consumable_estimate_id", item.consumableEstimateId ?: JsonNull)
+                    put("product_id", item.productId ?: JsonNull)
+                    put("description", item.description)
+                    put("quantity", item.quantity.toPlainString())
+                    put("unit", item.unit)
+                    put("recorded_by", item.recordedBy)
+                    put("notes", item.notes)
+                })
+            }
+        }
+        val payload = buildJsonObject {
+            put("reservationId", reservationId)
+            put("labor", labor)
+            put("consumables", consumables)
+            put("customerMaterials", customerMaterials)
+        }
+        mutationQueue.enqueuePending(
+            type = MutationTypes.SAVE_BUSINESS_ESTIMATE,
+            payload = payload,
+            idempotencyKey = "business_estimate_${reservationId}_${UUID.randomUUID()}"
+        ).getOrThrow()
     }
 }
