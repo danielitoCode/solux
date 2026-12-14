@@ -78,11 +78,11 @@ interface MaterialsCacheDao {
     @Query(
         """
         SELECT * FROM cached_reservation_materials
-        WHERE reservationId = :reservationId
+        WHERE reservationId = :reservationId AND accessUserId = :userId
         ORDER BY cachedAtMs ASC
         """
     )
-    suspend fun listMaterials(reservationId: String): List<CachedReservationMaterialEntity>
+    suspend fun listMaterials(reservationId: String, userId: String): List<CachedReservationMaterialEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMaterial(entity: CachedReservationMaterialEntity)
@@ -90,18 +90,19 @@ interface MaterialsCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMaterials(entities: List<CachedReservationMaterialEntity>)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId")
-    suspend fun clearMaterials(reservationId: String)
+    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId AND accessUserId = :userId")
+    suspend fun clearMaterials(reservationId: String, userId: String)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE id = :id")
-    suspend fun deleteMaterial(id: String)
+    @Query("DELETE FROM cached_reservation_materials WHERE id = :id AND accessUserId = :userId")
+    suspend fun deleteMaterial(id: String, userId: String)
 
     @Transaction
     suspend fun replaceMaterials(
         reservationId: String,
-        entities: List<CachedReservationMaterialEntity>
+        entities: List<CachedReservationMaterialEntity>,
+        userId: String
     ) {
-        clearMaterials(reservationId)
+        clearMaterials(reservationId, userId)
         if (entities.isNotEmpty()) upsertMaterials(entities)
     }
 }
