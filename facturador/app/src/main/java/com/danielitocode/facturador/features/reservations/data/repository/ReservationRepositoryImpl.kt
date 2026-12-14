@@ -244,7 +244,7 @@ class ReservationRepositoryImpl(
             if (reason != null) put("notes", reason)
         }
         val updated = remote.updateFields(id, fields).toDomain()
-        cache.upsert(updated.toCacheEntity())
+        cache.upsert(updated.toCacheEntity().copy(accessUserId = userId))
         updated
     }
 }
