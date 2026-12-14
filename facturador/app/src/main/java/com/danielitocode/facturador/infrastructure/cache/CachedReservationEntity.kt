@@ -62,3 +62,17 @@ data class CachedReservationMaterialEntity(
     val accessUserId: String? = null,
     val cachedAtMs: Long = System.currentTimeMillis()
 )
+
+
+@Entity(
+    tableName = "cached_reservation_work_access",
+    primaryKeys = ["reservationId", "accessUserId"]
+)
+data class CachedReservationWorkAccessEntity(
+    val reservationId: String,
+    val accessUserId: String,
+    val engineerId: String?,
+    /** UUIDs separados por coma; IDs UUID no contienen comas. */
+    val activeOperatorIds: String,
+    val cachedAtMs: Long = System.currentTimeMillis()
+)
