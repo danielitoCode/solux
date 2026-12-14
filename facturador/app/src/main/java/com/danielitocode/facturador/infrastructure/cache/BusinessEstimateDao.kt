@@ -131,6 +131,82 @@ interface BusinessEstimateDao {
     }
 
     @Transaction
+    suspend fun replaceLaborEstimateAndMarkLocal(
+        reservationId: String,
+        entity: LaborEstimateEntity
+    ) {
+        insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
+        replaceLaborEstimate(reservationId, entity)
+        markLocalChanges(reservationId)
+    }
+
+    @Transaction
+    suspend fun upsertConsumableAndMarkLocal(entity: ConsumableEstimateEntity) {
+        insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = entity.reservationId))
+        upsertConsumableEstimate(entity)
+        markLocalChanges(entity.reservationId)
+    }
+
+    @Transaction
+    suspend fun removeConsumableAndMarkLocal(reservationId: String, estimateId: String) {
+        insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
+        unlinkCustomerMaterialsFromEstimate(estimateId)
+        deleteConsumableEstimate(estimateId)
+        markLocalChanges(reservationId)
+    }
+
+    @Transaction
+    suspend fun upsertCustomerMaterialAndMarkLocal(entity: CustomerProvidedMaterialEntity) {
+        insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = entity.reservationId))
+        upsertCustomerProvidedMaterial(entity)
+        markLocalChanges(entity.reservationId)
+    }
+
+    @Transaction
+    suspend fun removeCustomerMaterialAndMarkLocal(reservationId: String, materialId: String) {
+        insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
+        deleteCustomerProvidedMaterial(materialId)
+        markLocalChanges(reservationId)
+    }
+
+    @Transaction
+    suspend fun replaceBusinessEstimateAndMarkLocal(
+        reservationId: String,
+        labor: LaborEstimateEntity?,
+        consumables: List<ConsumableEstimateEntity>,
+        customerMaterials: List<CustomerProvidedMaterialEntity>
+    ) {
+        insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
+        replaceBusinessEstimate(reservationId, labor, consumables, customerMaterials)
+        markLocalChanges(reservationId)
+    }
+
+    @Transaction
+    suspend fun applyRemoteIfNoLocalChanges(
+        reservationId: String,
+        labor: LaborEstimateEntity?,
+        consumables: List<ConsumableEstimateEntity>,
+        customerMaterials: List<CustomerProvidedMaterialEntity>,
+        version: Long
+    ): Boolean {
+        val state = getSyncState(reservationId)
+        if (state?.hasLocalChanges == true) return false
+        replaceBusinessEstimate(reservationId, labor, consumables, customerMaterials)
+        upsertSyncState(
+            BusinessEstimateSyncStateEntity(
+                reservationId = reservationId,
+                remoteVersion = version,
+                localRevision = state?.localRevision ?: 0,
+                hasLocalChanges = false,
+                hasConflict = false,
+                conflictRemoteVersion = null,
+                lastSyncedAtMs = System.currentTimeMillis()
+            )
+        )
+        return true
+    }
+
+    @Transaction
     suspend fun replaceLaborEstimate(reservationId: String, entity: LaborEstimateEntity) {
         deleteLaborEstimates(reservationId)
         upsertLaborEstimate(entity)
