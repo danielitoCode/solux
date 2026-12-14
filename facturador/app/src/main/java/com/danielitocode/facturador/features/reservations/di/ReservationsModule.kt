@@ -40,7 +40,6 @@ import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetail
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMaterialsViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
-import com.danielitocode.facturador.infrastructure.sync.SyncDeviceIdentity
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
