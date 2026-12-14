@@ -18,6 +18,34 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
+
+@Entity(
+    tableName = "invoice_document_index",
+    primaryKeys = ["reservationId", "accessUserId"]
+)
+data class InvoiceDocumentIndexEntity(
+    val reservationId: String,
+    val accessUserId: String,
+    val closeoutId: String,
+    val closedAt: String,
+    val totalCharge: Double,
+    val materialsConfirmedBy: String?,
+    val materialsConfirmedAt: String,
+    val syncedAtMs: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface InvoiceDocumentIndexDao {
+    @Query("SELECT * FROM invoice_document_index WHERE accessUserId = :userId ORDER BY closedAt DESC")
+    suspend fun listForUser(userId: String): List<InvoiceDocumentIndexEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceForUser(rows: List<InvoiceDocumentIndexEntity>)
+
+    @Query("DELETE FROM invoice_document_index WHERE accessUserId = :userId")
+    suspend fun clearForUser(userId: String)
+}
+
 @Entity(tableName = "invoice_snapshots")
 data class InvoiceSnapshotEntity(
     @PrimaryKey val reservationId: String,
