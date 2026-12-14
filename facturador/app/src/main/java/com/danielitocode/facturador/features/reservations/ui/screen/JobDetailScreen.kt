@@ -345,7 +345,7 @@ private fun DetailContent(
         }
 
         // Notas
-        if (isAdmin) SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
+        if (isEngineer) SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoluxTextField(
                     value = notesDraft,
@@ -367,7 +367,7 @@ private fun DetailContent(
         }
 
         // Paneles (sin cambios de lógica)
-        if (isAdmin && !terminal) {
+        if (canEditConsumables && !terminal) {
             SoluxStaggered(index = 5, modifier = Modifier.fillMaxWidth()) {
                 JobMaterialsPanel(reservationId = job.id)
             }
