@@ -34,7 +34,8 @@ fun JobCloseoutDto.toDomain(): JobCloseout = JobCloseout(
 )
 
 fun CloseoutMaterialLineDto.toMaterialLine(): ReservationMaterialLine = ReservationMaterialLine(
-    id = "${productName}_${unit}_${quantity}",
+    id = id.ifBlank { "${productName}_${unit}_${quantity}" },
+    productId = productId,
     productName = productName,
     unit = unit,
     quantity = quantity,
