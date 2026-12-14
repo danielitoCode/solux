@@ -30,6 +30,9 @@ interface InvoiceSnapshotDao {
     @Query("SELECT * FROM invoice_snapshots WHERE reservationId = :reservationId LIMIT 1")
     suspend fun get(reservationId: String): InvoiceSnapshotEntity?
 
+    @Query("SELECT * FROM invoice_snapshots ORDER BY savedAtMs DESC")
+    suspend fun listAll(): List<InvoiceSnapshotEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(snapshot: InvoiceSnapshotEntity)
 
