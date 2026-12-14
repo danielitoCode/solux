@@ -51,7 +51,8 @@ val appModule = module {
             dao = get(),
             executor = get(),
             networkMonitor = get(),
-            syncScheduler = get()
+            syncScheduler = get(),
+            offlineLeaseStore = get()
         )
     }
 
