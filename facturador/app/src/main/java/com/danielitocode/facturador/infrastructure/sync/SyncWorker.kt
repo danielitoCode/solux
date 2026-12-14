@@ -16,6 +16,7 @@ class SyncWorker(
 
     override suspend fun doWork(): Result {
         return try {
+            dao.recoverInterruptedMutations()
             mutationQueue.processPending()
             val remaining = dao.pendingCount()
             if (remaining > 0 && runAttemptCount < 5) {
