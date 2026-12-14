@@ -64,7 +64,7 @@ class InvoicePdfGenerator {
     private fun safeName(value: String): String =
         value.replace(Regex("[^A-Za-z0-9_-]"), "_")
 
-    private class InvoicePage(private val document: PdfDocument) {
+    private inner class InvoicePage(private val document: PdfDocument) {
         private val width = 595
         private val height = 842
         private val left = 42f
@@ -129,12 +129,12 @@ class InvoicePdfGenerator {
                 y += 22f
                 return
             }
-            lines.forEach { line ->
+            lines.forEach { laborLine ->
                 ensure(26f)
-                val descriptionLines = drawWrapped(line.roleDescription, left, y + 12f, 300f, body, 12f)
-                val hours = NumberFormat.getNumberInstance(Locale.US).format(line.hours)
+                val descriptionLines = drawWrapped(laborLine.roleDescription, left, y + 12f, 300f, body, 12f)
+                val hours = NumberFormat.getNumberInstance(Locale.US).format(laborLine.hours)
                 (canvas ?: return).drawText(hours, 460f - body.measureText(hours), y + 12f, body)
-                val status = when (line.status) {
+                val status = when (laborLine.status) {
                     "paid" -> "Pagada"
                     "partially_paid" -> "Pago parcial"
                     else -> "Devengada"
