@@ -18,7 +18,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
@@ -51,8 +50,14 @@ class BusinessEstimateRepositoryImpl(
             customerMaterials = snapshot.customerMaterials,
             version = snapshot.version
         )
-        if (!applied && snapshot.version != state.remoteVersion) {
-            dao.markConflict(reservationId, snapshot.version)
+        if (!applied) {
+            val currentState = dao.getSyncState(reservationId)
+                ?: BusinessEstimateSyncStateEntity(reservationId = reservationId)
+            if (snapshot.version != currentState.remoteVersion) {
+                dao.markConflict(reservationId, snapshot.version)
+            } else if (!currentState.hasConflict) {
+                enqueueSnapshot(reservationId)
+            }
         }
         return getSyncStatus(reservationId)
     }
@@ -227,7 +232,7 @@ class BusinessEstimateRepositoryImpl(
                 })
             }
         }
-        val operationKey = "business_estimate_" + reservationId + "_" + UUID.randomUUID()
+        val operationKey = "business_estimate_" + reservationId + "_r" + localRevision
         val payload = buildJsonObject {
             put("reservationId", reservationId)
             put("operationKey", operationKey)
