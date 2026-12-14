@@ -1,6 +1,8 @@
 package com.danielitocode.facturador.features.reservations.data.datasource.remote
 
 import com.danielitocode.facturador.features.reservations.data.dto.ReservationDto
+import com.danielitocode.facturador.features.reservations.data.dto.OperationalUserDto
+import com.danielitocode.facturador.features.reservations.data.dto.WorkAssignmentEventDto
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
@@ -49,6 +51,47 @@ class ReservationRemoteDataSource(
                 filter { eq("tracking_code", code) }
             }
             .decodeSingleOrNull()
+    }
+
+
+    suspend fun listOperationalUsers(role: String): List<OperationalUserDto> {
+        clientProvider.assertConfigured()
+        return client.postgrest.rpc(
+            function = "list_operational_users",
+            parameters = buildJsonObject { put("p_operational_role", role) }
+        ).decodeList()
+    }
+
+    suspend fun getWorkAssignmentHistory(reservationId: String): List<WorkAssignmentEventDto> {
+        clientProvider.assertConfigured()
+        return client.postgrest.rpc(
+            function = "get_reservation_work_assignments",
+            parameters = buildJsonObject { put("p_reservation_id", reservationId) }
+        ).decodeList()
+    }
+
+    suspend fun assignEngineer(reservationId: String, engineerId: String?) {
+        clientProvider.assertConfigured()
+        client.postgrest.rpc(
+            function = "admin_assign_reservation_engineer",
+            parameters = buildJsonObject {
+                put("p_reservation_id", reservationId)
+                if (engineerId == null) put("p_engineer_id", kotlinx.serialization.json.JsonNull)
+                else put("p_engineer_id", engineerId)
+            }
+        )
+    }
+
+    suspend fun setOperator(reservationId: String, operatorId: String, assigned: Boolean) {
+        clientProvider.assertConfigured()
+        client.postgrest.rpc(
+            function = "engineer_set_reservation_operator",
+            parameters = buildJsonObject {
+                put("p_reservation_id", reservationId)
+                put("p_operator_id", operatorId)
+                put("p_assigned", assigned)
+            }
+        )
     }
 
     suspend fun createReservation(
