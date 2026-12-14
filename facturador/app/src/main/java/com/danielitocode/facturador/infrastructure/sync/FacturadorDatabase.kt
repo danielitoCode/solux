@@ -9,6 +9,10 @@ import com.danielitocode.facturador.infrastructure.cache.CachedCustomerChargeEnt
 import com.danielitocode.facturador.infrastructure.cache.CachedFinancialOperationEntity
 import com.danielitocode.facturador.infrastructure.cache.CachedReservationEntity
 import com.danielitocode.facturador.infrastructure.cache.CachedReservationMaterialEntity
+import com.danielitocode.facturador.infrastructure.cache.LaborEstimateEntity
+import com.danielitocode.facturador.infrastructure.cache.ConsumableEstimateEntity
+import com.danielitocode.facturador.infrastructure.cache.CustomerProvidedMaterialEntity
+import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.infrastructure.cache.FinanceCacheDao
 import com.danielitocode.facturador.infrastructure.cache.MaterialsCacheDao
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
@@ -20,9 +24,12 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
         CachedConsumableProductEntity::class,
         CachedReservationMaterialEntity::class,
         CachedCustomerChargeEntity::class,
-        CachedFinancialOperationEntity::class
+        CachedFinancialOperationEntity::class,
+        LaborEstimateEntity::class,
+        ConsumableEstimateEntity::class,
+        CustomerProvidedMaterialEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
@@ -30,6 +37,7 @@ abstract class FacturadorDatabase : RoomDatabase() {
     abstract fun reservationCacheDao(): ReservationCacheDao
     abstract fun materialsCacheDao(): MaterialsCacheDao
     abstract fun financeCacheDao(): FinanceCacheDao
+    abstract fun businessEstimateDao(): BusinessEstimateDao
 
     companion object {
         private const val DB_NAME = "facturador.db"
@@ -39,7 +47,8 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 context.applicationContext,
                 FacturadorDatabase::class.java,
                 DB_NAME
-            ).fallbackToDestructiveMigration(dropAllTables = true)
+            ).addMigrations(MIGRATION_3_4)
+                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
 }
