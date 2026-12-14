@@ -64,6 +64,7 @@ interface ReservationCacheDao {
     @Transaction
     suspend fun replaceAll(entities: List<CachedReservationEntity>, userId: String) {
         clearRemoteForUser(userId)
+        clearWorkAccessForUser(userId)
         if (entities.isNotEmpty()) upsertAll(entities)
     }
 }
