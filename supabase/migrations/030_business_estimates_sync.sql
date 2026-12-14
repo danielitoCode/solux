@@ -177,6 +177,10 @@ begin
     notes = excluded.notes,
     updated_at = now();
 
+  -- Materiales aportados pueden referenciar previsiones que se eliminan en este snapshot.
+  delete from public.customer_provided_materials
+  where reservation_id = p_reservation_id;
+
   delete from public.reservation_consumable_estimates
   where reservation_id = p_reservation_id
     and id not in (
@@ -202,13 +206,8 @@ begin
     unit = excluded.unit,
     recorded_by = excluded.recorded_by,
     notes = excluded.notes,
-    updated_at = now();
-
-  delete from public.customer_provided_materials
-  where reservation_id = p_reservation_id
-    and id not in (
-      select id from jsonb_to_recordset(coalesce(p_customer_materials,'[]'::jsonb)) as x(id uuid)
-    );
+    updated_at = now()
+  where public.customer_provided_materials.reservation_id = excluded.reservation_id;
 end;
 $$;
 
