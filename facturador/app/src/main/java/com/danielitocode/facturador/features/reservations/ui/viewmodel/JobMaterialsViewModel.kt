@@ -28,6 +28,12 @@ class JobMaterialsViewModel(
     val uiState: StateFlow<MaterialsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val canEditPrices = getSessionUser().getOrNull()?.let {
+                it.isActive && it.role == UserRole.ENGINEER
+            } == true
+            _uiState.update { it.copy(canEditPrices = canEditPrices) }
+        }
         load()
     }
 
@@ -84,11 +90,15 @@ class JobMaterialsViewModel(
     }
 
     fun onQuantityChange(value: String) = _uiState.update { it.copy(quantity = value) }
-    fun onUnitCostChange(value: String) = _uiState.update { it.copy(unitCost = value) }
-    fun onAdjustmentTypeChange(value: AdjustmentType) =
-        _uiState.update { it.copy(adjustmentType = value) }
-    fun onAdjustmentPercentChange(value: String) =
-        _uiState.update { it.copy(adjustmentPercent = value) }
+    fun onUnitCostChange(value: String) {
+        if (_uiState.value.canEditPrices) _uiState.update { it.copy(unitCost = value) }
+    }
+    fun onAdjustmentTypeChange(value: AdjustmentType) {
+        if (_uiState.value.canEditPrices) _uiState.update { it.copy(adjustmentType = value) }
+    }
+    fun onAdjustmentPercentChange(value: String) {
+        if (_uiState.value.canEditPrices) _uiState.update { it.copy(adjustmentPercent = value) }
+    }
     fun onNotesChange(value: String) = _uiState.update { it.copy(notes = value) }
 
     fun submitAdd() {
