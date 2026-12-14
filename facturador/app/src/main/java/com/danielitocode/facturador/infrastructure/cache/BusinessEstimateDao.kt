@@ -76,6 +76,54 @@ interface BusinessEstimateDao {
     @Query("DELETE FROM customer_provided_materials WHERE reservationId = :reservationId")
     suspend fun deleteCustomerProvidedMaterials(reservationId: String)
 
+    @Query("SELECT * FROM business_estimate_sync_state WHERE reservationId = :reservationId LIMIT 1")
+    suspend fun getSyncState(reservationId: String): BusinessEstimateSyncStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSyncStateIfAbsent(state: BusinessEstimateSyncStateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSyncState(state: BusinessEstimateSyncStateEntity)
+
+    @Query("UPDATE business_estimate_sync_state SET hasLocalChanges = 1 WHERE reservationId = :reservationId")
+    suspend fun markLocalChanges(reservationId: String)
+
+    @Query("""
+        UPDATE business_estimate_sync_state
+        SET hasConflict = 1, conflictRemoteVersion = :remoteVersion
+        WHERE reservationId = :reservationId
+    """)
+    suspend fun markConflict(reservationId: String, remoteVersion: Long)
+
+    @Query("""
+        UPDATE business_estimate_sync_state
+        SET remoteVersion = :version, hasLocalChanges = 0, hasConflict = 0,
+            conflictRemoteVersion = NULL, lastSyncedAtMs = :syncedAt
+        WHERE reservationId = :reservationId
+    """)
+    suspend fun markSynced(reservationId: String, version: Long, syncedAt: Long = System.currentTimeMillis())
+
+    @Transaction
+    suspend fun replaceFromRemote(
+        reservationId: String,
+        labor: LaborEstimateEntity?,
+        consumables: List<ConsumableEstimateEntity>,
+        customerMaterials: List<CustomerProvidedMaterialEntity>,
+        version: Long
+    ) {
+        replaceBusinessEstimate(reservationId, labor, consumables, customerMaterials)
+        upsertSyncState(
+            BusinessEstimateSyncStateEntity(
+                reservationId = reservationId,
+                remoteVersion = version,
+                hasLocalChanges = false,
+                hasConflict = false,
+                conflictRemoteVersion = null,
+                lastSyncedAtMs = System.currentTimeMillis()
+            )
+        )
+    }
+
     @Transaction
     suspend fun replaceLaborEstimate(reservationId: String, entity: LaborEstimateEntity) {
         deleteLaborEstimates(reservationId)
