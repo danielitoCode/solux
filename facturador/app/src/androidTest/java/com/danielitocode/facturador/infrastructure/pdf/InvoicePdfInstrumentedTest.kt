@@ -10,6 +10,9 @@ import com.danielitocode.facturador.features.reservations.domain.entities.JobLab
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotEntity
+import com.danielitocode.facturador.infrastructure.cache.toCloseoutPreview
+import com.danielitocode.facturador.infrastructure.cache.toInvoiceSnapshotJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,10 +64,15 @@ class InvoicePdfInstrumentedTest {
             )
         )
 
+        // Simula restauración del snapshot persistido antes de generar PDF sin red.
+        val offlinePreview = InvoiceSnapshotEntity(
+            reservationId = reservation.id,
+            snapshotJson = preview.toInvoiceSnapshotJson()
+        ).toCloseoutPreview()
         val file = InvoicePdfGenerator().generate(
             context.filesDir,
             reservation,
-            preview,
+            offlinePreview,
             InvoiceBranding(companyName = "SOLUX E2E", tagline = "SERVICIOS TÉCNICOS")
         )
         assertTrue(file.isFile)
