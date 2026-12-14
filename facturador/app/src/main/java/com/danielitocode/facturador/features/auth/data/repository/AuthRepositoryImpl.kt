@@ -163,8 +163,11 @@ class AuthRepositoryImpl(
         // Renovación online best-effort; nunca invalida una sesión remota válida.
         runCatching {
             val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
-            runCatching { offlineLeaseClient.renew(accessToken, user) }
-                .recoverCatching { offlineLeaseClient.issue(accessToken, user) }
+            try {
+                offlineLeaseClient.renew(accessToken, user)
+            } catch (_: Exception) {
+                offlineLeaseClient.issue(accessToken, user)
+            }
         }
         return user
     }
