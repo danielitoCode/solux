@@ -82,3 +82,15 @@ Roles/scopes:
 - `clear()` elimina lease y clave de instalación; invocar al cerrar sesión/cambiar usuario, después de resolver cola pendiente.
 
 Los servicios están registrados en Koin. El bootstrap de sesión/AuthRepository todavía no consume el lease; esta entrega aporta contrato, cliente, almacenamiento y verificador, no habilita aún el arranque offline completo. Backend/RLS conserva autoridad al sincronizar mutaciones.
+
+
+## Integración de sesión y sincronización
+
+- Login online: carga perfil y grants; emite lease best-effort y guarda snapshot cifrado de usuario.
+- Bootstrap: intenta perfil/grants Supabase. Si falla por red, restaura usuario y permisos incluidos en lease solo si firma, usuario, instalación, boot count y vigencia pasan validación.
+- Perfil remoto inexistente/inactivo: invalida lease y caché.
+- Renovación: al bootstrap online y antes de sincronizar; si instalación aún no está registrada, intenta emisión idempotente.
+- Logout: bloqueado mientras exista cualquier mutación local del usuario (pendiente, fallida, en ejecución, conflicto o rechazada). Tras sincronizar/resolver cola, ejecuta Supabase sign-out y elimina lease y clave de instalación.
+- Encolado offline: exige lease vigente y scope explícito. Permitidos actualmente: `add_reservation_material` con `materials.update.assigned`; `close_reservation_job` con `jobs.close.assigned`. Otros tipos quedan bloqueados offline.
+- Sync online: Worker exige perfil activo y recarga grants desde Supabase antes de procesar cola. Cada mutación se ejecuta después con JWT actual y validación RPC/RLS backend; caché y lease nunca autorizan mutación remota.
+- Fallo de revalidación online: Worker reintenta; no procesa cola con grants antiguos.
