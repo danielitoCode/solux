@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.infrastructure.sync
 
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 
@@ -14,7 +15,8 @@ class MutationQueue(
     private val dao: PendingMutationDao,
     private val executor: MutationExecutor,
     private val networkMonitor: NetworkMonitor,
-    private val syncScheduler: SyncScheduler
+    private val syncScheduler: SyncScheduler,
+    private val offlineLeaseStore: OfflineLeaseStore
 ) {
 
     fun observePendingCount(): Flow<Int> = dao.observePendingCount()
@@ -27,7 +29,7 @@ class MutationQueue(
         payload: JsonObject,
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
-        val actorUserId = executor.currentUserId() ?: error("Sesión no disponible")
+        val actorUserId = actorUserIdForEnqueue(type)
         val existing = dao.findByKey(idempotencyKey)
         if (existing != null && existing.actorUserId != actorUserId) {
             error("La operación pertenece a otra sesión")
@@ -128,6 +130,30 @@ class MutationQueue(
             }
         }
         return done
+    }
+
+
+    private suspend fun actorUserIdForEnqueue(type: String): String {
+        val online = networkMonitor.isOnline()
+        val authenticatedUserId = executor.currentUserId()
+        if (online) return authenticatedUserId ?: error("Sesión no disponible")
+
+        val leaseUserId = offlineLeaseStore.storedUserId()
+            ?: error("offline_lease_missing")
+        val lease = offlineLeaseStore.validate(leaseUserId)
+            ?: error("offline_lease_invalid_or_expired")
+        if (authenticatedUserId != null && authenticatedUserId != leaseUserId) {
+            error("offline_lease_user_mismatch")
+        }
+        val requiredScope = when (type) {
+            MutationTypes.ADD_RESERVATION_MATERIAL -> "materials.update.assigned"
+            MutationTypes.CLOSE_RESERVATION_JOB -> "jobs.close.assigned"
+            else -> null
+        }
+        if (requiredScope == null || requiredScope !in lease.offlineScopes) {
+            error("offline_scope_not_granted")
+        }
+        return leaseUserId
     }
 
     private fun isPermanentRejection(error: Throwable): Boolean {
