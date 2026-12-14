@@ -160,7 +160,7 @@ class JobMaterialsViewModel(
 
     fun remove(materialId: String) {
         viewModelScope.launch {
-            if (!isAdmin()) {
+            if (!canEditConsumables()) {
                 denyMutation()
                 return@launch
             }
