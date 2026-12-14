@@ -6,6 +6,7 @@ export interface ProfileDto {
   full_name: string;
   phone: string | null;
   role: UserRole;
+  operational_role: 'engineer' | 'operator' | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
