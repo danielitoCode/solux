@@ -117,7 +117,8 @@ val reservationsModule = module {
             getHistory = get(),
             assignEngineer = get(),
             setOperator = get(),
-            getSessionUser = get()
+            getSessionUser = get(),
+            getWorkAccess = get()
         )
     }
     viewModel { (jobId: String) ->
