@@ -23,6 +23,7 @@ Configurar valor Base64 DER SPKI de la clave pública en `facturador/local.prope
 
 ```properties
 OFFLINE_LEASE_PUBLIC_KEY=BASE64_DER_SPKI
+OFFLINE_LEASE_PUBLIC_KEY_ID=solux-lease-1
 ```
 
 No guardar claves privadas en Git, APK ni `local.properties`. La clave pública puede distribuirse en APK. Rotación: nuevo `kid`, nueva clave pública en app y despliegue coordinado.
