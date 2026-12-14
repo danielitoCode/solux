@@ -14,13 +14,26 @@ describe('reservation.mapper', () => {
     expect(r.intent).toBe('install');
     expect(r.notes).toBeUndefined();
   });
+
+  it('accepts redacted personal fields from tracking RPC', () => {
+    const r = mapReservationDto({
+      id: 'r1', tracking_code: 'SLX-1', customer_name: 'A', customer_email: null,
+      customer_phone: null, service_category: 'install', preferred_date: '2026-11-01',
+      preferred_time_slot: 'morning', address: null, notes: null, status: 'pending',
+      assigned_to: null, created_at: '2026-01-01', updated_at: '2026-01-02'
+    });
+    expect(r.customerEmail).toBe('');
+    expect(r.customerPhone).toBe('');
+    expect(r.address).toBe('');
+  });
+
   it('respeta source/intent', () => {
     const r = mapReservationDto({
       id: 'r1', tracking_code: 'SLX-1', customer_name: 'A', customer_email: 'a@t.com',
       customer_phone: '809', service_category: 'install', preferred_date: '2026-11-01',
       preferred_time_slot: 'morning', address: 'GTM', notes: 'n', status: 'confirmed',
       assigned_to: 'u1', source: 'catalog', intent: 'buy', created_at: '2026-01-01', updated_at: '2026-01-02'
-    } as ReservationDto);
+    });
     expect(r.source).toBe('catalog');
     expect(r.intent).toBe('buy');
   });
