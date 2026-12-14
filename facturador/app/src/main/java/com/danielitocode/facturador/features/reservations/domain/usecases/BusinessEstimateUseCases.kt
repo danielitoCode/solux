@@ -33,7 +33,7 @@ class ResolveBusinessEstimateConflictUseRemoteUseCase(
     private val getSessionUser: GetSessionUserUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
-        requireAdmin(getSessionUser)
+        requireOperationalMember(getSessionUser)
         repository.resolveConflictUseRemote(reservationId)
     }
 }
@@ -124,11 +124,20 @@ class RemoveCustomerProvidedMaterialUseCase(
         }
 }
 
-private suspend fun requireAdmin(getSessionUser: GetSessionUserUseCase): User {
+private suspend fun requireOperationalMember(getSessionUser: GetSessionUserUseCase): User {
     val user = getSessionUser().getOrThrow()
         ?: throw IllegalAccessException("Sesión requerida.")
-    if (!user.isActive || user.role != UserRole.ADMIN) {
-        throw IllegalAccessException("Solo administradores pueden modificar presupuestos.")
+    if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) {
+        throw IllegalAccessException("Solo Ingeniero responsable u operador asignado pueden modificar consumibles.")
+    }
+    return user
+}
+
+private suspend fun requireEngineer(getSessionUser: GetSessionUserUseCase): User {
+    val user = getSessionUser().getOrThrow()
+        ?: throw IllegalAccessException("Sesión requerida.")
+    if (!user.isActive || user.role != UserRole.ENGINEER) {
+        throw IllegalAccessException("Solo Ingeniero responsable puede modificar mano de obra.")
     }
     return user
 }
