@@ -108,7 +108,7 @@ class BusinessEstimateUseCasesTest {
             ))
         )
 
-        val estimate = LaborEstimate(reservationId = "job-1")
+        val estimate = laborEstimate()
         assertTrue(engineerUseCase(estimate).isSuccess)
         assertTrue(operatorUseCase(estimate).isFailure)
     }
@@ -146,6 +146,26 @@ class BusinessEstimateUseCasesTest {
         assertTrue(result.isFailure)
         assertFalse(repository.keepLocalCalled)
     }
+
+
+    private fun laborEstimate() = LaborEstimate(
+        id = "labor-1",
+        reservationId = "job-1",
+        panelCount = 0,
+        panelInstallationAmount = BigDecimal.ZERO,
+        baseInstallationAmount = BigDecimal.ZERO,
+        roofAdjustmentPercent = BigDecimal.ZERO,
+        roofAdjustmentAmount = BigDecimal.ZERO,
+        backupInstallationPowerKw = null,
+        backupInstallationAmount = BigDecimal.ZERO,
+        groundingAmount = BigDecimal.ZERO,
+        calculatedCost = BigDecimal.ZERO,
+        originalAmount = BigDecimal.ZERO,
+        discountAmount = BigDecimal.ZERO,
+        finalAmount = BigDecimal.ZERO,
+        policyVersion = "v1",
+        createdBy = "staff-1"
+    )
 
     private fun user(role: UserRole, active: Boolean = true) = User(
         id = "staff-1",
