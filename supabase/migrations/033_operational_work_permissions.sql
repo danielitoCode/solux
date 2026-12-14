@@ -82,6 +82,25 @@ create policy "Assigned users read business estimate sync state"
 
 -- Las cuentas operativas no heredan acceso financiero global por su rol legacy.
 
+
+drop policy if exists "Sales and admin write catalog" on public.catalog_items;
+create policy "Backoffice write catalog"
+  on public.catalog_items for all to authenticated
+  using (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_user_role() = 'sales'
+      and public.current_operational_role() is null
+    )
+  )
+  with check (
+    public.current_user_role() = 'admin'
+    or (
+      public.current_user_role() = 'sales'
+      and public.current_operational_role() is null
+    )
+  );
+
 drop policy if exists "Admin and sales manage consumables" on public.consumable_products;
 create policy "Backoffice manage consumable catalog"
   on public.consumable_products for all to authenticated
