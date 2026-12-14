@@ -26,6 +26,7 @@ class BusinessEstimateRemoteDataSource(
         labor: JsonElement?,
         consumables: kotlinx.serialization.json.JsonArray,
         customerMaterials: kotlinx.serialization.json.JsonArray,
+        operationKey: String,
         expectedVersion: Long
     ): Long {
         clientProvider.assertConfigured()
@@ -36,6 +37,7 @@ class BusinessEstimateRemoteDataSource(
                 put("p_labor", labor ?: JsonNull)
                 put("p_consumables", consumables)
                 put("p_customer_materials", customerMaterials)
+                put("p_operation_key", operationKey)
                 put("p_expected_version", expectedVersion)
             }
         ).decodeAs<Long>()
