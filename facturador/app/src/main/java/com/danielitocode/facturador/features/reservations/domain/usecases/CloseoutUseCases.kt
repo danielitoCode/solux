@@ -24,9 +24,11 @@ class CloseJobUseCase(
         reservationId: String,
         laborCharge: Double,
         otherCharge: Double,
-        notes: String
+        notes: String,
+        materialsConfirmed: Boolean
     ): Result<SyncWrite<Unit>> = runCatching {
         requireAssignedEngineer(getSessionUser, getWorkAccess, reservationId)
+        require(materialsConfirmed) { "Debes confirmar consumo real de materiales antes del cierre." }
         require(laborCharge >= 0.0 && otherCharge >= 0.0) {
             "Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos."
         }
@@ -37,7 +39,8 @@ class CloseJobUseCase(
                 laborCharge = laborCharge,
                 otherCharge = otherCharge,
                 notes = notes.trim(),
-                operationKey = UUID.randomUUID().toString()
+                operationKey = UUID.randomUUID().toString(),
+                materialsConfirmed = materialsConfirmed
             )
         ).getOrThrow()
     }
