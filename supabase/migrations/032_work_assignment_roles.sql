@@ -260,7 +260,7 @@ begin
   if v_status in ('completed', 'cancelled') then
     raise exception 'terminal_reservation_assignment_immutable';
   end if;
-  if not exists (
+  if p_assigned and not exists (
     select 1 from public.profiles
     where id = p_operator_id
       and is_active = true
