@@ -53,8 +53,10 @@ class WorkAssignmentViewModel(
                 isEngineer -> listUsers("operator")
                 else -> Result.success(emptyList())
             }
+            val operatorUsersResult = if (isAdmin) listUsers("operator") else usersResult
             val historyResult = getHistory(reservationId)
             val users = usersResult.getOrNull().orEmpty()
+            val operatorUsers = operatorUsersResult.getOrNull().orEmpty()
             val history = historyResult.getOrNull().orEmpty()
             val activeIds = linkedSetOf<String>()
             history.sortedBy { it.createdAt }.forEach { event ->
@@ -63,7 +65,7 @@ class WorkAssignmentViewModel(
                     "operator_removed" -> activeIds.remove(event.targetUserId)
                 }
             }
-            val operators = users.filter { it.id in activeIds }
+            val operators = operatorUsers.filter { it.id in activeIds }
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -74,6 +76,7 @@ class WorkAssignmentViewModel(
                     activeOperators = operators,
                     history = history,
                     errorMessage = usersResult.exceptionOrNull()?.message
+                        ?: operatorUsersResult.exceptionOrNull()?.message
                         ?: historyResult.exceptionOrNull()?.message
                 )
             }
