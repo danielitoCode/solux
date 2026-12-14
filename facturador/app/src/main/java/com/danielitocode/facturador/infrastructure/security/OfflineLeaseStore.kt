@@ -118,7 +118,7 @@ class OfflineLeaseStore(context: Context) {
         require(parts.size == 3) { "offline_lease_invalid_jwt" }
         val header = JSONObject(decodeUrl(parts[0]).toString(Charsets.UTF_8))
         require(header.optString("alg") == "EdDSA" && header.optString("typ") == "JWT" &&
-            header.optString("kid") == "solux-lease-1"
+            header.optString("kid") == BuildConfig.OFFLINE_LEASE_PUBLIC_KEY_ID
         ) {
             "offline_lease_invalid_algorithm"
         }
