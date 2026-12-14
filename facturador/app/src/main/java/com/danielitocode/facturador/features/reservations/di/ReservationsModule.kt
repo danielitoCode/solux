@@ -105,8 +105,8 @@ val reservationsModule = module {
     factory { RemoveJobMaterialUseCase(repository = get()) }
 
     factory { GetJobCloseoutDataUseCase(repository = get()) }
-    factory { CloseJobUseCase(repository = get()) }
-    factory { CancelJobFinancialUseCase(repository = get()) }
+    factory { CloseJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { CancelJobFinancialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
 
     viewModel { JobsListViewModel(getIncomingJobs = get()) }
     viewModel { (reservationId: String) ->
