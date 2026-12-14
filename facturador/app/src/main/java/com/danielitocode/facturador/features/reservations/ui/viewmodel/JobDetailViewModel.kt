@@ -73,7 +73,7 @@ class JobDetailViewModel(
     }
 
     fun saveNotes() {
-        if (!_uiState.value.isAdmin) return
+        if (!_uiState.value.isEngineer) return
         val notes = _uiState.value.notesDraft
         viewModelScope.launch {
             _uiState.update {
@@ -102,7 +102,7 @@ class JobDetailViewModel(
     }
 
     fun changeStatus(status: ReservationStatus) {
-        if (!_uiState.value.isAdmin) return
+        if (!_uiState.value.isEngineer) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
@@ -132,7 +132,7 @@ class JobDetailViewModel(
     }
 
     fun cancel(reason: String? = null) {
-        if (!_uiState.value.isAdmin) return
+        if (!_uiState.value.isEngineer) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
