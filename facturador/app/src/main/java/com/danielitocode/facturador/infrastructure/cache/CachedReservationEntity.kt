@@ -21,6 +21,7 @@ data class CachedReservationEntity(
     val notes: String?,
     val status: String,
     val assignedTo: String?,
+    val accessUserId: String? = null,
     val source: String,
     val intent: String,
     val createdAt: String,
