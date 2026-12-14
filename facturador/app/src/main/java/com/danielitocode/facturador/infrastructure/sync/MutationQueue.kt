@@ -82,11 +82,16 @@ class MutationQueue(
                 dao.delete(item.id)
                 done++
             } else {
+                val error = result.exceptionOrNull()?.message.orEmpty()
+                val status = if (
+                    item.type == MutationTypes.SAVE_BUSINESS_ESTIMATE &&
+                    error.contains("business_estimate_conflict", ignoreCase = true)
+                ) MutationStatus.CONFLICT else MutationStatus.FAILED
                 dao.updateProgress(
                     id = item.id,
-                    status = MutationStatus.FAILED.name,
+                    status = status.name,
                     attempts = item.attempts + 1,
-                    lastError = result.exceptionOrNull()?.message?.take(500)
+                    lastError = error.take(500)
                 )
             }
         }
