@@ -74,6 +74,13 @@ fun WorkAssignmentPanel(
                         )
                     }
                 }
+                Text("Operadores asignados")
+                if (state.activeOperators.isEmpty()) {
+                    Text("Sin operadores asignados", style = MaterialTheme.typography.bodySmall)
+                }
+                state.activeOperators.forEach { operator ->
+                    Text(operator.fullName, style = MaterialTheme.typography.bodyMedium)
+                }
             } else {
                 Text("Operadores asignados")
                 if (state.activeOperators.isEmpty()) {
