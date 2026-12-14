@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Operat
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.AssignEngineerUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetWorkAssignmentHistoryUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ListOperationalUsersUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.SetWorkOperatorUseCase
@@ -24,7 +25,8 @@ class WorkAssignmentViewModel(
     private val getHistory: GetWorkAssignmentHistoryUseCase,
     private val assignEngineer: AssignEngineerUseCase,
     private val setOperator: SetWorkOperatorUseCase,
-    private val getSessionUser: GetSessionUserUseCase
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WorkAssignmentUiState())
@@ -55,6 +57,8 @@ class WorkAssignmentViewModel(
             }
             val operatorUsersResult = if (isAdmin) listUsers("operator") else usersResult
             val historyResult = getHistory(reservationId)
+            // Actualiza snapshot local para mantener permisos operativos al trabajar offline.
+            getWorkAccess(reservationId)
             val users = usersResult.getOrNull().orEmpty()
             val operatorUsers = operatorUsersResult.getOrNull().orEmpty()
             val history = historyResult.getOrNull().orEmpty()
