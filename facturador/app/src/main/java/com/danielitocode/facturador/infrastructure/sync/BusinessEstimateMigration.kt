@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.infrastructure.sync
 
 import androidx.room3.migration.Migration
+import androidx.sqlite.executeSQL
 
 /**
  * Añade almacenamiento independiente para previsiones y materiales del cliente.
