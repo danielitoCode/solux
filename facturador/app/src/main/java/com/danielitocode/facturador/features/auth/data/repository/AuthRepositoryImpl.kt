@@ -143,11 +143,14 @@ class AuthRepositoryImpl(
 
     private suspend fun loadSessionFromRemote(forcePermissions: Boolean): User? {
         val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
-        val userId = authenticatedUserId ?: offlineLeaseStore.storedUserId()
-        if (userId == null) {
-            mutex.withLock { writeCache(null) }
-            return null
+        if (authenticatedUserId == null) {
+            val offlineUserId = offlineLeaseStore.storedUserId()
+            return if (offlineUserId != null) restoreOfflineSession(offlineUserId) else {
+                mutex.withLock { writeCache(null) }
+                null
+            }
         }
+        val userId = authenticatedUserId
 
         val profile = try {
             remote.getProfile(userId)
