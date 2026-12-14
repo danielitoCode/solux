@@ -73,7 +73,6 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                 runCatching {
                     val remoteRows = closeoutRemote.listConfirmedJobCloseouts()
                         .filter { !it.reservationId.isBlank() && !it.materialsConfirmedAt.isNullOrBlank() }
-                        .filter { it.reservationId in reservations }
                     indexDao.clearForUser(user.id)
                     remoteRows.forEach { closeout ->
                             indexDao.upsert(
