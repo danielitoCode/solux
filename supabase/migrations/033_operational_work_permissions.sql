@@ -100,6 +100,91 @@ create policy "Backoffice manage consumable catalog"
     )
   );
 
+
+-- Módulos administrativos y secretos quedan fuera de los perfiles operativos.
+drop policy if exists "Staff read notification_settings" on public.notification_settings;
+create policy "Admin read notification_settings"
+  on public.notification_settings for select to authenticated
+  using (public.current_user_role() = 'admin');
+drop policy if exists "Staff write notification_settings" on public.notification_settings;
+create policy "Admin write notification_settings"
+  on public.notification_settings for all to authenticated
+  using (public.current_user_role() = 'admin')
+  with check (public.current_user_role() = 'admin');
+
+drop policy if exists "Staff read contact_messages" on public.contact_messages;
+create policy "Backoffice read contact_messages"
+  on public.contact_messages for select to authenticated
+  using (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support', 'sales')
+  );
+drop policy if exists "Staff update contact_messages" on public.contact_messages;
+create policy "Backoffice update contact_messages"
+  on public.contact_messages for update to authenticated
+  using (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support', 'sales')
+  )
+  with check (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support', 'sales')
+  );
+
+drop policy if exists "Staff read support_tickets" on public.support_tickets;
+create policy "Backoffice read support_tickets"
+  on public.support_tickets for select to authenticated
+  using (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support', 'sales')
+  );
+drop policy if exists "Support and admin update tickets" on public.support_tickets;
+create policy "Backoffice update tickets"
+  on public.support_tickets for update to authenticated
+  using (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support')
+  )
+  with check (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support')
+  );
+
+drop policy if exists "Staff read ticket_messages" on public.ticket_messages;
+create policy "Backoffice read ticket_messages"
+  on public.ticket_messages for select to authenticated
+  using (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support', 'sales')
+  );
+drop policy if exists "Staff insert ticket_messages" on public.ticket_messages;
+create policy "Backoffice insert ticket_messages"
+  on public.ticket_messages for insert to authenticated
+  with check (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support')
+    and author = 'agent'
+  );
+drop policy if exists "Staff update ticket_messages" on public.ticket_messages;
+create policy "Backoffice update ticket_messages"
+  on public.ticket_messages for update to authenticated
+  using (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support')
+  )
+  with check (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support')
+    and author = 'agent'
+  );
+drop policy if exists "Staff delete ticket_messages" on public.ticket_messages;
+create policy "Backoffice delete ticket_messages"
+  on public.ticket_messages for delete to authenticated
+  using (
+    public.current_operational_role() is null
+    and public.current_user_role() in ('admin', 'support')
+  );
+
 drop policy if exists "Staff read financial settings" on public.financial_settings;
 create policy "Backoffice read financial settings"
   on public.financial_settings for select to authenticated
