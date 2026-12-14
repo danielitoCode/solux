@@ -168,6 +168,7 @@ class ReservationWorkRepositoryImpl(
             put("laborCharge", input.laborCharge)
             put("otherCharge", input.otherCharge)
             put("notes", input.notes)
+            put("materialsConfirmed", input.materialsConfirmed)
         }
         return mutationQueue.enqueueOrExecute(
             type = MutationTypes.CLOSE_RESERVATION_JOB,
