@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.ui.model.CloseoutUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ class JobCloseoutViewModel(
     private val reservationId: String,
     private val initialStatus: ReservationStatus,
     private val getCloseoutData: GetJobCloseoutDataUseCase,
+    private val getReservationById: GetReservationByIdUseCase,
     private val closeJob: CloseJobUseCase,
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
@@ -52,6 +54,8 @@ class JobCloseoutViewModel(
                     errorMessage = null
                 )
             }
+            val reservation = getReservationById(reservationId).getOrNull()
+            _uiState.update { it.copy(reservation = reservation) }
             getCloseoutData(reservationId)
                 .onSuccess { preview ->
                     val closed = preview.closeout
