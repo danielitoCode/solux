@@ -27,14 +27,18 @@ class MutationQueue(
         payload: JsonObject,
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
+        val actorUserId = executor.currentUserId() ?: error("Sesión no disponible")
         val existing = dao.findByKey(idempotencyKey)
+        if (existing != null && existing.actorUserId != actorUserId) {
+            error("La operación pertenece a otra sesión")
+        }
         if (existing?.status == MutationStatus.REJECTED.name) {
             error(existing.lastError ?: "Operación rechazada por permisos vigentes")
         }
         if (existing != null && existing.status != MutationStatus.FAILED.name) {
             return@runCatching QueueResult.Queued(existing.id)
         }
-        val id = insertPending(type, payload.toString(), idempotencyKey, lastError = null)
+        val id = insertPending(type, payload.toString(), idempotencyKey, actorUserId, lastError = null)
         syncScheduler.enqueueNow()
         QueueResult.Queued(id)
     }
@@ -48,7 +52,11 @@ class MutationQueue(
         payload: JsonObject,
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
+        val actorUserId = executor.currentUserId() ?: error("Sesión no disponible")
         val existing = dao.findByKey(idempotencyKey)
+        if (existing != null && existing.actorUserId != actorUserId) {
+            error("La operación pertenece a otra sesión")
+        }
         if (existing?.status == MutationStatus.REJECTED.name) {
             error(existing.lastError ?: "Operación rechazada por permisos vigentes")
         }
@@ -66,11 +74,11 @@ class MutationQueue(
             val error = executed.exceptionOrNull() ?: IllegalStateException("Error de sincronización")
             if (isPermanentRejection(error)) throw error
             // Fallo transitorio en línea: encolar para reintento.
-            val id = insertPending(type, payloadJson, idempotencyKey, error.message)
+            val id = insertPending(type, payloadJson, idempotencyKey, actorUserId, error.message)
             syncScheduler.enqueueNow()
             QueueResult.Queued(id)
         } else {
-            val id = insertPending(type, payloadJson, idempotencyKey, lastError = "offline")
+            val id = insertPending(type, payloadJson, idempotencyKey, actorUserId, lastError = "offline")
             syncScheduler.enqueueNow()
             QueueResult.Queued(id)
         }
@@ -78,9 +86,19 @@ class MutationQueue(
 
     suspend fun processPending(max: Int = 25): Int {
         if (!networkMonitor.isOnline()) return 0
+        val currentActor = executor.currentUserId() ?: return 0
         val batch = dao.listReady(max)
         var done = 0
         for (item in batch) {
+            if (item.actorUserId.isNullOrBlank() || item.actorUserId != currentActor) {
+                dao.updateProgress(
+                    id = item.id,
+                    status = MutationStatus.REJECTED.name,
+                    attempts = item.attempts,
+                    lastError = "actor_session_changed"
+                )
+                continue
+            }
             dao.updateProgress(
                 id = item.id,
                 status = MutationStatus.RUNNING.name,
@@ -142,6 +160,7 @@ class MutationQueue(
         type: String,
         payloadJson: String,
         idempotencyKey: String,
+        actorUserId: String,
         lastError: String?
     ): Long {
         return dao.insert(
@@ -150,7 +169,8 @@ class MutationQueue(
                 payloadJson = payloadJson,
                 idempotencyKey = idempotencyKey,
                 status = MutationStatus.PENDING.name,
-                lastError = lastError
+                lastError = lastError,
+                actorUserId = actorUserId
             )
         )
     }
