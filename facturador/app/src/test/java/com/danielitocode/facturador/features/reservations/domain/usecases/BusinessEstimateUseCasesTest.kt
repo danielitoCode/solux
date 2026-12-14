@@ -12,6 +12,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Custom
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateSyncStatus
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -91,6 +92,12 @@ class BusinessEstimateUseCasesTest {
         var savedReservationId: String? = null
 
         override suspend fun getByReservation(reservationId: String) = BusinessEstimate()
+        override suspend fun refreshFromRemote(reservationId: String) =
+            BusinessEstimateSyncStatus(0, false, false, null)
+        override suspend fun getSyncStatus(reservationId: String) =
+            BusinessEstimateSyncStatus(0, false, false, null)
+        override suspend fun resolveConflictUseRemote(reservationId: String) = Unit
+        override suspend fun resolveConflictKeepLocal(reservationId: String) = Unit
         override fun observeByReservation(reservationId: String): Flow<BusinessEstimate> = emptyFlow()
         override suspend fun saveLabor(estimate: LaborEstimate) = Unit
         override suspend fun saveConsumable(estimate: ConsumableEstimate) = Unit
