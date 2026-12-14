@@ -980,7 +980,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_item public.catalog_items%rowtype;
   v_operation_id uuid;
@@ -1035,7 +1035,7 @@ begin
 
   return v_operation_id;
 end;
-$;
+$$;
 
 create or replace function public.record_catalog_sale(
   p_operation_key text,
@@ -1048,7 +1048,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_item public.catalog_items%rowtype;
   v_charge_id uuid;
@@ -1133,7 +1133,7 @@ begin
 
   return v_charge_id;
 end;
-$;
+$$;
 
 create or replace function public.accrue_job_labor(
   p_operation_key text,
@@ -1148,7 +1148,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_operation_id uuid;
   v_labor_id uuid;
@@ -1201,7 +1201,7 @@ begin
 
   return v_operation_id;
 end;
-$;
+$$;
 
 create or replace function public.record_customer_payment(
   p_operation_key text,
@@ -1215,7 +1215,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_existing uuid;
   v_charge public.financial_operations%rowtype;
@@ -1260,7 +1260,7 @@ begin
 
   return v_payment_id;
 end;
-$;
+$$;
 
 revoke all on function public.admin_update_reservation_status(uuid, public.reservation_status) from public, anon;
 grant execute on function public.admin_update_reservation_status(uuid, public.reservation_status) to authenticated;
