@@ -17,3 +17,17 @@ create index if not exists offline_installations_user_active_idx
 
 alter table public.offline_installations enable row level security;
 revoke all on public.offline_installations from public, anon, authenticated;
+
+create table if not exists public.offline_installation_proofs (
+  nonce_hash text primary key,
+  installation_id uuid not null references public.offline_installations(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  check (length(nonce_hash) = 64)
+);
+
+create index if not exists offline_installation_proofs_expiry_idx
+  on public.offline_installation_proofs(expires_at);
+
+alter table public.offline_installation_proofs enable row level security;
+revoke all on public.offline_installation_proofs from public, anon, authenticated;
