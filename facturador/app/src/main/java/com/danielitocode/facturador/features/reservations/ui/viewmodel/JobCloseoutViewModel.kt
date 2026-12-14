@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.ui.model.CloseoutUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ class JobCloseoutViewModel(
     private val getCloseoutData: GetJobCloseoutDataUseCase,
     private val closeJob: CloseJobUseCase,
     private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val onClosed: () -> Unit = {}
 ) : ViewModel() {
 
@@ -30,10 +32,12 @@ class JobCloseoutViewModel(
         load()
     }
 
-    private suspend fun isEngineer(): Boolean =
-        getSessionUser().getOrNull()?.let {
-            it.isActive && it.role == UserRole.ENGINEER
-        } == true
+    private suspend fun isEngineer(): Boolean {
+        val user = getSessionUser().getOrNull() ?: return false
+        if (!user.isActive || user.role != UserRole.ENGINEER) return false
+        return getWorkAccess(reservationId).getOrNull()
+            ?.canManageLabor(user.id) == true
+    }
 
     fun updateStatus(status: ReservationStatus) {
         _uiState.update { it.copy(status = status) }
