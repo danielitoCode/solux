@@ -67,6 +67,9 @@ interface BusinessEstimateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCustomerProvidedMaterials(entities: List<CustomerProvidedMaterialEntity>)
 
+    @Query("UPDATE customer_provided_materials SET consumableEstimateId = NULL WHERE consumableEstimateId = :estimateId")
+    suspend fun unlinkCustomerMaterialsFromEstimate(estimateId: String)
+
     @Query("DELETE FROM customer_provided_materials WHERE id = :id")
     suspend fun deleteCustomerProvidedMaterial(id: String)
 
