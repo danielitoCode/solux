@@ -168,26 +168,32 @@ begin
   select * into v_product from public.consumable_products where id = p_product_id and is_active = true;
   if not found then raise exception 'consumable_product_not_active'; end if;
 
-  -- Operadores registran cantidades; precios y ajustes proceden de valores ya aprobados
-  -- o del catálogo, nunca del payload del dispositivo.
+  -- Operadores solo cambian cantidades y selección de consumibles.
+  -- Para una línea existente se conserva precio, ajuste y notas aprobados.
   if public.current_operational_role() = 'operator' then
-    p_notes := '';
-    select unit_cost, adjustment_type, adjustment_percent
-      into v_cost, v_adjustment_type, v_adjustment_percent
+    select id into v_id
     from public.reservation_materials
     where reservation_id = p_reservation_id and product_id = p_product_id
     order by created_at, id
-    limit 1;
+    limit 1
+    for update;
 
-    if found then
-      p_unit_cost := v_cost;
-      p_adjustment_type := v_adjustment_type;
-      p_adjustment_percent := v_adjustment_percent;
+    if v_id is not null then
+      update public.reservation_materials
+      set quantity = round(quantity + p_quantity, 3), updated_at = now()
+      where id = v_id;
     else
-      p_unit_cost := v_product.default_cost;
-      p_adjustment_type := case when v_product.default_markup_percent > 0 then 'markup' else 'none' end;
-      p_adjustment_percent := greatest(v_product.default_markup_percent, 0);
+      insert into public.reservation_materials (
+        reservation_id, product_id, product_name, unit, quantity, unit_cost,
+        adjustment_type, adjustment_percent, notes
+      ) values (
+        p_reservation_id, p_product_id, v_product.name, v_product.unit,
+        round(p_quantity, 3), v_product.default_cost,
+        case when v_product.default_markup_percent > 0 then 'markup' else 'none' end,
+        greatest(v_product.default_markup_percent, 0), ''
+      ) returning id into v_id;
     end if;
+    return v_id;
   end if;
 
   v_factor := case p_adjustment_type
