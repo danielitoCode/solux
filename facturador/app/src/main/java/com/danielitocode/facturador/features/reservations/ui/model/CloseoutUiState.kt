@@ -19,7 +19,7 @@ data class CloseoutUiState(
     val closeout: JobCloseout? get() = preview?.closeout
     val isClosed: Boolean get() = closeout != null
     val canClose: Boolean
-        get() = !isLoading && !isSaving && !isClosed && status == ReservationStatus.IN_PROGRESS
+        get() = !isLoading && !isSaving && preview != null && !isClosed && status == ReservationStatus.IN_PROGRESS
     val canSubmitClose: Boolean get() = canClose && materialsConfirmed
 
     val laborChargeValue: Double get() = laborCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
