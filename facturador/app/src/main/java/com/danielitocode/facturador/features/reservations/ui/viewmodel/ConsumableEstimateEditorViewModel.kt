@@ -1,0 +1,364 @@
+package com.danielitocode.facturador.features.reservations.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
+import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveConsumableEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveCustomerProvidedMaterialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SaveConsumableEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SaveCustomerProvidedMaterialUseCase
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.util.UUID
+
+data class ConsumableEstimateEditorState(
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val canEdit: Boolean = false,
+    val canEditPrices: Boolean = false,
+    val products: List<com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct> = emptyList(),
+    val estimates: List<ConsumableEstimate> = emptyList(),
+    val customerMaterials: List<CustomerProvidedMaterial> = emptyList(),
+    val selectedProductId: String = "",
+    val editingEstimateId: String? = null,
+    val quantity: String = "1",
+    val estimatedUnitCost: String = "0",
+    val notes: String = "",
+    val customerDescription: String = "",
+    val customerQuantity: String = "1",
+    val customerUnit: String = "u",
+    val customerNotes: String = "",
+    val linkedEstimateId: String = "",
+    val errorMessage: String? = null,
+    val successMessage: String? = null
+) {
+    val estimatedTotal: BigDecimal
+        get() = estimates.fold(BigDecimal.ZERO) { total, item -> total.add(item.estimatedTotalCost) }
+}
+
+class ConsumableEstimateEditorViewModel(
+    private val reservationId: String,
+    private val getMaterialsData: GetJobMaterialsDataUseCase,
+    private val observeEstimate: ObserveBusinessEstimateUseCase,
+    private val saveConsumable: SaveConsumableEstimateUseCase,
+    private val removeConsumable: RemoveConsumableEstimateUseCase,
+    private val saveCustomerMaterial: SaveCustomerProvidedMaterialUseCase,
+    private val removeCustomerMaterial: RemoveCustomerProvidedMaterialUseCase,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(ConsumableEstimateEditorState())
+    val uiState: StateFlow<ConsumableEstimateEditorState> = _uiState.asStateFlow()
+    private var activeUserId: String? = null
+
+    init {
+        viewModelScope.launch {
+            val user = getSessionUser().getOrNull()
+            val access = getWorkAccess(reservationId).getOrNull()
+            val canEdit = user?.let {
+                it.isActive &&
+                    it.role in setOf(UserRole.ENGINEER, UserRole.OPERATOR) &&
+                    access?.canEditConsumables(it.id) == true
+            } == true
+            val canEditPrices = user?.let {
+                it.isActive && it.role == UserRole.ENGINEER &&
+                    access?.canManageLabor(it.id) == true
+            } == true
+            activeUserId = user?.id
+            _uiState.update {
+                it.copy(
+                    canEdit = canEdit,
+                    canEditPrices = canEditPrices,
+                    errorMessage = if (canEdit) null else "Trabajo no asignado o permisos insuficientes."
+                )
+            }
+            if (!canEdit) {
+                _uiState.update { it.copy(isLoading = false) }
+                return@launch
+            }
+
+            getMaterialsData(reservationId)
+                .onSuccess { data ->
+                    _uiState.update { it.copy(products = data.products.filter { product -> product.isActive }) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(errorMessage = error.message ?: "Catálogo no disponible; puedes consultar previsiones guardadas.")
+                    }
+                }
+
+            observeEstimate(reservationId).collectLatest { estimate ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        estimates = estimate.consumables,
+                        customerMaterials = estimate.customerProvidedMaterials
+                    )
+                }
+            }
+        }
+    }
+
+    fun onProductSelected(productId: String) {
+        val product = _uiState.value.products.find { it.id == productId } ?: return
+        _uiState.update {
+            it.copy(
+                selectedProductId = productId,
+                estimatedUnitCost = if (it.canEditPrices || it.editingEstimateId == null) {
+                    BigDecimal.valueOf(product.defaultCost).toPlainString()
+                } else {
+                    it.estimatedUnitCost
+                },
+                errorMessage = null,
+                successMessage = null
+            )
+        }
+    }
+
+    fun onQuantityChange(value: String) = updateInput { it.copy(quantity = value) }
+    fun onUnitCostChange(value: String) {
+        if (_uiState.value.canEditPrices) updateInput { it.copy(estimatedUnitCost = value) }
+    }
+    fun onNotesChange(value: String) {
+        if (_uiState.value.canEditPrices) updateInput { it.copy(notes = value) }
+    }
+
+    fun editEstimate(estimateId: String) {
+        val estimate = _uiState.value.estimates.find { it.id == estimateId } ?: return
+        _uiState.update {
+            it.copy(
+                selectedProductId = estimate.productId.orEmpty(),
+                editingEstimateId = estimate.id,
+                quantity = estimate.quantity.toPlainString(),
+                estimatedUnitCost = estimate.estimatedUnitCost.toPlainString(),
+                notes = estimate.notes,
+                errorMessage = null,
+                successMessage = null
+            )
+        }
+    }
+
+    fun cancelEstimateEdit() {
+        _uiState.update {
+            it.copy(
+                selectedProductId = "",
+                editingEstimateId = null,
+                quantity = "1",
+                estimatedUnitCost = "0",
+                notes = "",
+                errorMessage = null,
+                successMessage = null
+            )
+        }
+    }
+
+    fun saveEstimate() {
+        val state = _uiState.value
+        val quantity = state.quantity.toDecimalOrNull()
+        val previous = state.editingEstimateId?.let { id -> state.estimates.find { it.id == id } }
+        val product = state.products.find { it.id == state.selectedProductId }
+        if (quantity == null || quantity <= BigDecimal.ZERO) {
+            _uiState.update { it.copy(errorMessage = "Cantidad debe ser mayor que cero.") }
+            return
+        }
+        if (product == null && previous == null) {
+            _uiState.update { it.copy(errorMessage = "Selecciona un consumible del catálogo.") }
+            return
+        }
+        val unitCost = when {
+            state.canEditPrices -> state.estimatedUnitCost.toDecimalOrNull()
+            previous != null -> previous.estimatedUnitCost
+            product != null -> BigDecimal.valueOf(product.defaultCost)
+            else -> null
+        }
+        if (unitCost == null || unitCost < BigDecimal.ZERO) {
+            _uiState.update { it.copy(errorMessage = "Costo estimado inválido.") }
+            return
+        }
+        val estimate = runCatching {
+            ConsumableEstimate(
+                id = previous?.id ?: UUID.randomUUID().toString(),
+                reservationId = reservationId,
+                productId = product?.id ?: previous?.productId,
+                description = product?.name ?: previous?.description.orEmpty(),
+                quantity = quantity,
+                unit = product?.unit ?: previous?.unit.orEmpty(),
+                estimatedUnitCost = unitCost,
+                notes = if (state.canEditPrices) state.notes.trim() else previous?.notes.orEmpty()
+            )
+        }.getOrElse { error ->
+            _uiState.update { it.copy(errorMessage = error.message ?: "Previsión inválida.") }
+            return
+        }
+
+        viewModelScope.launch {
+            if (!hasCurrentAccess()) {
+                denyMutation()
+                return@launch
+            }
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            saveConsumable(estimate)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            successMessage = "Previsión guardada. No registra consumo real ni genera cargo."
+                        )
+                    }
+                    cancelEstimateEdit()
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo guardar la previsión.")
+                    }
+                }
+        }
+    }
+
+    fun removeEstimate(estimateId: String) {
+        viewModelScope.launch {
+            if (!hasCurrentAccess()) {
+                denyMutation()
+                return@launch
+            }
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            removeConsumable(reservationId, estimateId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            successMessage = "Previsión eliminada. Aportes del cliente se conservan."
+                        )
+                    }
+                    if (_uiState.value.editingEstimateId == estimateId) cancelEstimateEdit()
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo eliminar.") }
+                }
+        }
+    }
+
+    fun onCustomerDescriptionChange(value: String) = updateInput { it.copy(customerDescription = value) }
+    fun onCustomerQuantityChange(value: String) = updateInput { it.copy(customerQuantity = value) }
+    fun onCustomerUnitChange(value: String) = updateInput { it.copy(customerUnit = value) }
+    fun onCustomerNotesChange(value: String) = updateInput { it.copy(customerNotes = value) }
+
+    fun onLinkedEstimateSelected(estimateId: String) {
+        val estimate = _uiState.value.estimates.find { it.id == estimateId }
+        _uiState.update {
+            it.copy(
+                linkedEstimateId = estimateId,
+                customerDescription = estimate?.description ?: it.customerDescription,
+                customerUnit = estimate?.unit ?: it.customerUnit,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun saveCustomerMaterial() {
+        val state = _uiState.value
+        val description = state.customerDescription.trim()
+        val quantity = state.customerQuantity.toDecimalOrNull()
+        val unit = state.customerUnit.trim()
+        val estimate = state.estimates.find { it.id == state.linkedEstimateId }
+        if (description.isBlank() || quantity == null || quantity <= BigDecimal.ZERO || unit.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Revisa descripción, cantidad y unidad del material aportado.") }
+            return
+        }
+        viewModelScope.launch {
+            if (!hasCurrentAccess()) {
+                denyMutation()
+                return@launch
+            }
+            val userId = activeUserId
+            if (userId.isNullOrBlank()) {
+                denyMutation()
+                return@launch
+            }
+            val material = runCatching {
+                CustomerProvidedMaterial(
+                    id = UUID.randomUUID().toString(),
+                    reservationId = reservationId,
+                    consumableEstimateId = estimate?.id,
+                    productId = estimate?.productId,
+                    description = description,
+                    quantity = quantity,
+                    unit = unit,
+                    recordedBy = userId,
+                    notes = state.customerNotes.trim()
+                )
+            }.getOrElse { error ->
+                _uiState.update { it.copy(errorMessage = error.message ?: "Material aportado inválido.") }
+                return@launch
+            }
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            saveCustomerMaterial(material)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            customerDescription = "",
+                            customerQuantity = "1",
+                            customerUnit = "u",
+                            customerNotes = "",
+                            linkedEstimateId = "",
+                            successMessage = "Material del cliente registrado; no genera coste Solux."
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo registrar el aporte.") }
+                }
+        }
+    }
+
+    fun removeCustomerMaterial(materialId: String) {
+        viewModelScope.launch {
+            if (!hasCurrentAccess()) {
+                denyMutation()
+                return@launch
+            }
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            removeCustomerMaterial(reservationId, materialId)
+                .onSuccess {
+                    _uiState.update { it.copy(isSaving = false, successMessage = "Aporte del cliente eliminado.") }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo eliminar el aporte.") }
+                }
+        }
+    }
+
+    private suspend fun hasCurrentAccess(): Boolean {
+        val user = getSessionUser().getOrNull() ?: return false
+        if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) return false
+        val access = getWorkAccess(reservationId).getOrNull() ?: return false
+        activeUserId = user.id
+        return access.canEditConsumables(user.id)
+    }
+
+    private fun denyMutation() {
+        _uiState.update {
+            it.copy(isSaving = false, errorMessage = "Permiso revocado o trabajo sin asignación vigente.")
+        }
+    }
+
+    private fun updateInput(transform: (ConsumableEstimateEditorState) -> ConsumableEstimateEditorState) {
+        _uiState.update { transform(it).copy(errorMessage = null, successMessage = null) }
+    }
+
+    private fun String.toDecimalOrNull(): BigDecimal? =
+        trim().replace(',', '.').takeIf { it.isNotEmpty() }
+            ?.let { runCatching { BigDecimal(it) }.getOrNull() }
+}
