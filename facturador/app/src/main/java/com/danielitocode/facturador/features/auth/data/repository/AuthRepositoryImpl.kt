@@ -30,6 +30,7 @@ class AuthRepositoryImpl(
     private var cachedUser: User? = null
     private var cachedPermissions: List<UserPermissionGrant> = emptyList()
     private var cacheAtMs: Long = 0L
+    private var cachedFromOfflineLease: Boolean = false
 
     private val sessionTtlMs = 45_000L
 
@@ -43,16 +44,22 @@ class AuthRepositoryImpl(
         cachedUser = null
         cachedPermissions = emptyList()
         cacheAtMs = 0L
+        cachedFromOfflineLease = false
         bumpPermissionRevision()
     }
 
-    private fun writeCache(user: User?, permissions: List<UserPermissionGrant> = emptyList()) {
+    private fun writeCache(
+        user: User?,
+        permissions: List<UserPermissionGrant> = emptyList(),
+        fromOfflineLease: Boolean = false
+    ) {
         val previousKeys = cachedPermissions.map { it.featureKey to it.canRead to it.canWrite }.toSet()
         val nextKeys = permissions.map { it.featureKey to it.canRead to it.canWrite }.toSet()
         val userChanged = cachedUser?.id != user?.id || cachedUser?.role != user?.role
         cachedUser = user
         cachedPermissions = permissions
         cacheAtMs = System.currentTimeMillis()
+        cachedFromOfflineLease = fromOfflineLease
         if (userChanged || previousKeys != nextKeys) {
             bumpPermissionRevision()
         }
@@ -87,7 +94,9 @@ class AuthRepositoryImpl(
     override suspend fun getSessionUser(): Result<User?> = runCatching {
         mutex.withLock {
             val now = System.currentTimeMillis()
-            if (cachedUser != null && now - cacheAtMs < sessionTtlMs) {
+            if (cachedUser != null && now - cacheAtMs < sessionTtlMs &&
+                (!cachedFromOfflineLease || offlineLeaseStore.validate(cachedUser!!.id) != null)
+            ) {
                 return@runCatching cachedUser
             }
         }
@@ -98,7 +107,9 @@ class AuthRepositoryImpl(
         if (!force) {
             mutex.withLock {
                 val now = System.currentTimeMillis()
-                if (cachedUser != null && now - cacheAtMs < sessionTtlMs) {
+                if (cachedUser != null && now - cacheAtMs < sessionTtlMs &&
+                    (!cachedFromOfflineLease || offlineLeaseStore.validate(cachedUser!!.id) != null)
+                ) {
                     return@runCatching cachedUser
                 }
             }
@@ -175,7 +186,7 @@ class AuthRepositoryImpl(
         val lease = offlineLeaseStore.validate(userId) ?: return null
         val user = offlineLeaseStore.restoreUser(userId) ?: return null
         if (!user.isActive || user.id != userId) return null
-        mutex.withLock { writeCache(user, lease.permissions) }
+        mutex.withLock { writeCache(user, lease.permissions, fromOfflineLease = true) }
         return user
     }
 
@@ -196,8 +207,10 @@ class AuthRepositoryImpl(
     override fun observeAuthState(): Flow<User?> {
         return remote.observeAuthUserId().map { userId ->
             if (userId == null) {
-                mutex.withLock { invalidateCache() }
-                null
+                val offlineUserId = offlineLeaseStore.storedUserId()
+                val offlineUser = offlineUserId?.let { restoreOfflineSession(it) }
+                if (offlineUser == null) mutex.withLock { invalidateCache() }
+                offlineUser
             } else {
                 getSessionUser().getOrNull()
             }
@@ -209,6 +222,7 @@ class AuthRepositoryImpl(
     override fun hasFeature(feature: FeatureKey, access: FeatureAccess): Boolean {
         val user = cachedUser ?: return false
         if (!user.isActive) return false
+        if (cachedFromOfflineLease && offlineLeaseStore.validate(user.id) == null) return false
         if (user.role == UserRole.ADMIN) return true
         val grant = cachedPermissions.find { it.featureKey == feature } ?: return false
         if (grant.expiresAt != null) {
