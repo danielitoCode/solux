@@ -296,7 +296,4 @@ class InvoicePdfGenerator {
         private fun formatQty(value: Double): String =
             NumberFormat.getNumberInstance(Locale.US).format(value)
     }
-
-    private fun safeName(value: String): String =
-        value.replace(Regex("[^A-Za-z0-9_-]"), "_")
 }
