@@ -2,11 +2,15 @@ package com.danielitocode.facturador.features.reservations.data.repository
 
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.data.mapper.toRoomEntity
+import com.danielitocode.facturador.features.reservations.data.mapper.toBusinessEstimateSnapshot
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateSyncStatus
+import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateSyncStateEntity
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
@@ -20,7 +24,8 @@ import kotlinx.coroutines.flow.combine
 
 class BusinessEstimateRepositoryImpl(
     private val dao: BusinessEstimateDao,
-    private val mutationQueue: MutationQueue
+    private val mutationQueue: MutationQueue,
+    private val remote: BusinessEstimateRemoteDataSource
 ) : BusinessEstimateRepository {
 
     override suspend fun getByReservation(reservationId: String): BusinessEstimate {
@@ -31,6 +36,64 @@ class BusinessEstimateRepositoryImpl(
             customerProvidedMaterials = dao.getCustomerProvidedMaterials(reservationId)
                 .map { it.toDomain() }
         )
+    }
+
+    override suspend fun refreshFromRemote(reservationId: String): BusinessEstimateSyncStatus {
+        require(reservationId.isNotBlank()) { "reservationId es obligatorio." }
+        val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
+        val state = dao.getSyncState(reservationId)
+            ?: BusinessEstimateSyncStateEntity(reservationId = reservationId)
+        if (state.hasLocalChanges) {
+            if (snapshot.version != state.remoteVersion) {
+                dao.insertSyncStateIfAbsent(state)
+                dao.markConflict(reservationId, snapshot.version)
+            }
+            return getSyncStatus(reservationId)
+        }
+        dao.replaceFromRemote(
+            reservationId = reservationId,
+            labor = snapshot.labor,
+            consumables = snapshot.consumables,
+            customerMaterials = snapshot.customerMaterials,
+            version = snapshot.version
+        )
+        return getSyncStatus(reservationId)
+    }
+
+    override suspend fun getSyncStatus(reservationId: String): BusinessEstimateSyncStatus {
+        val state = dao.getSyncState(reservationId)
+            ?: BusinessEstimateSyncStateEntity(reservationId = reservationId)
+        return BusinessEstimateSyncStatus(
+            remoteVersion = state.remoteVersion,
+            hasLocalChanges = state.hasLocalChanges,
+            hasConflict = state.hasConflict,
+            conflictRemoteVersion = state.conflictRemoteVersion
+        )
+    }
+
+    override suspend fun resolveConflictUseRemote(reservationId: String) {
+        val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
+        dao.replaceFromRemote(
+            reservationId = reservationId,
+            labor = snapshot.labor,
+            consumables = snapshot.consumables,
+            customerMaterials = snapshot.customerMaterials,
+            version = snapshot.version
+        )
+    }
+
+    override suspend fun resolveConflictKeepLocal(reservationId: String) {
+        val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
+        dao.upsertSyncState(
+            BusinessEstimateSyncStateEntity(
+                reservationId = reservationId,
+                remoteVersion = snapshot.version,
+                hasLocalChanges = true,
+                hasConflict = false,
+                conflictRemoteVersion = null
+            )
+        )
+        enqueueSnapshot(reservationId)
     }
 
     override fun observeByReservation(reservationId: String): Flow<BusinessEstimate> {
@@ -112,6 +175,8 @@ class BusinessEstimateRepositoryImpl(
     }
 
     private suspend fun enqueueSnapshot(reservationId: String) {
+        dao.insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
+        dao.markLocalChanges(reservationId)
         val estimate = getByReservation(reservationId)
         val labor = estimate.labor?.let { item ->
             buildJsonObject {
