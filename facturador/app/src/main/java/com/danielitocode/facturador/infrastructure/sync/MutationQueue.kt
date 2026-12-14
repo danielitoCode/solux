@@ -55,8 +55,10 @@ class MutationQueue(
             if (executed.isSuccess) {
                 return@runCatching QueueResult.Executed
             }
-            // Fallo en línea → encolar para reintento
-            val id = insertPending(type, payloadJson, idempotencyKey, executed.exceptionOrNull()?.message)
+            val error = executed.exceptionOrNull() ?: IllegalStateException("Error de sincronización")
+            if (isPermanentRejection(error)) throw error
+            // Fallo transitorio en línea: encolar para reintento.
+            val id = insertPending(type, payloadJson, idempotencyKey, error.message)
             syncScheduler.enqueueNow()
             QueueResult.Queued(id)
         } else {
@@ -83,10 +85,14 @@ class MutationQueue(
                 done++
             } else {
                 val error = result.exceptionOrNull()?.message.orEmpty()
-                val status = if (
+                val status = when {
                     item.type == MutationTypes.SAVE_BUSINESS_ESTIMATE &&
-                    error.contains("business_estimate_conflict", ignoreCase = true)
-                ) MutationStatus.CONFLICT else MutationStatus.FAILED
+                        error.contains("business_estimate_conflict", ignoreCase = true) ->
+                        MutationStatus.CONFLICT
+                    isPermanentRejection(result.exceptionOrNull() ?: Exception(error)) ->
+                        MutationStatus.REJECTED
+                    else -> MutationStatus.FAILED
+                }
                 dao.updateProgress(
                     id = item.id,
                     status = status.name,
@@ -96,6 +102,28 @@ class MutationQueue(
             }
         }
         return done
+    }
+
+    private fun isPermanentRejection(error: Throwable): Boolean {
+        val message = generateSequence(error) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" ")
+            .lowercase()
+        return listOf(
+            "forbidden",
+            "permission denied",
+            "not authorized",
+            "unauthorized",
+            "only_admin",
+            "only_assigned",
+            "only_engineer",
+            "invalid_engineer",
+            "invalid_operator",
+            "terminal_reservation",
+            "reservation_not_found",
+            "42501",
+            "status_transition"
+        ).any(message::contains)
     }
 
     private suspend fun insertPending(
