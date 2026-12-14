@@ -117,3 +117,11 @@ internal val MIGRATION_5_6 = Migration(5, 6) { connection ->
         "ALTER TABLE cached_reservations ADD COLUMN accessUserId TEXT"
     )
 }
+
+
+/** Aísla materiales en caché por usuario autenticado. */
+internal val MIGRATION_6_7 = Migration(6, 7) { connection ->
+    connection.execSQL(
+        "ALTER TABLE cached_reservation_materials ADD COLUMN accessUserId TEXT"
+    )
+}
