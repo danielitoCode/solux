@@ -2,7 +2,7 @@
 
 ## Backend
 
-Migration `036_offline_installations.sql` registra claves públicas P-256 por usuario. Aplicar una vez en Supabase antes del deploy de la Edge Function.
+Migraciones `036_offline_installations.sql` y `037_offline_installation_single_user.sql` registran claves públicas P-256 y fuerzan una cuenta por clave de instalación. Aplicar en orden antes del deploy de la Edge Function.
 
 Generar clave Ed25519 de firma fuera del repositorio:
 
