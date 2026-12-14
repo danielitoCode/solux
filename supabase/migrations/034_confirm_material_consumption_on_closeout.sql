@@ -141,7 +141,7 @@ as $$
 begin
   raise exception 'material_consumption_confirmation_required';
 end;
-$;
+$$;
 
 revoke all on function public.close_reservation_job(text, uuid, numeric, numeric, text) from public, anon;
 grant execute on function public.close_reservation_job(text, uuid, numeric, numeric, text) to authenticated;
