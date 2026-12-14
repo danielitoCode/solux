@@ -43,6 +43,7 @@
   let companyName = $state('SOLUX');
   let logoUrl = $state('');
   let issuer = $state<{ fullName: string; email: string; phone: string } | null>(null);
+  const canEditPrices = $derived(getAuthUser()?.operationalRole === 'engineer');
 
   const total = $derived(materials.reduce((sum, m) => sum + lineTotal(m), 0));
 
@@ -177,27 +178,29 @@
       </select>
     </label>
     <label>Cantidad<input type="number" min="0.001" step="0.001" bind:value={quantity} /></label>
-    <label>Costo unitario<input type="number" min="0" step="0.01" bind:value={cost} /></label>
-    <label>
-      Ajuste
-      <select bind:value={adjustmentType}>
-        <option value="none">Sin ajuste</option>
-        <option value="markup">Sobrecargo</option>
-        <option value="discount">Descuento</option>
-      </select>
-    </label>
-    <label>
-      Porcentaje
-      <input
-        type="number"
-        min="0"
-        max={adjustmentType === 'discount' ? 100 : 1000}
-        step="0.1"
-        bind:value={adjustmentPercent}
-        disabled={adjustmentType === 'none'}
-      />
-    </label>
-    <label>Nota (opcional)<input bind:value={notes} placeholder="Uso o detalle del material" /></label>
+    {#if canEditPrices}
+      <label>Costo unitario<input type="number" min="0" step="0.01" bind:value={cost} /></label>
+      <label>
+        Ajuste
+        <select bind:value={adjustmentType}>
+          <option value="none">Sin ajuste</option>
+          <option value="markup">Sobrecargo</option>
+          <option value="discount">Descuento</option>
+        </select>
+      </label>
+      <label>
+        Porcentaje
+        <input
+          type="number"
+          min="0"
+          max={adjustmentType === 'discount' ? 100 : 1000}
+          step="0.1"
+          bind:value={adjustmentPercent}
+          disabled={adjustmentType === 'none'}
+        />
+      </label>
+      <label>Nota (opcional)<input bind:value={notes} placeholder="Uso o detalle del material" /></label>
+    {/if}
   </div>
 
   <button type="button" class="primary" onclick={addMaterial} disabled={saving || !selectedProduct}>
