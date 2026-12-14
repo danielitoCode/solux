@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
-import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
-import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.infrastructure.cache.toCloseoutPreview
 import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
@@ -51,13 +47,13 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
     val getSessionUser: GetSessionUserUseCase = koinInject()
     var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     var entries by remember { mutableStateOf(emptyList<InvoiceHistoryEntry>()) }
     val generator = remember { InvoicePdfGenerator() }
 
     LaunchedEffect(Unit) {
         loading = true
-        error = null
+        errorMessage = null
         try {
             val user = getSessionUser().getOrThrow()
                 ?: error("Sesión no disponible")
@@ -81,7 +77,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                 }
             }
         } catch (failure: Exception) {
-            error = failure.message ?: "No se pudo cargar el historial."
+            errorMessage = failure.message ?: "No se pudo cargar el historial."
         } finally {
             loading = false
         }
@@ -101,7 +97,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
         query = query,
         onQueryChange = { query = it },
         loading = loading,
-        error = error,
+        error = errorMessage,
         entries = filtered,
         money = money,
         onBack = onBack,
