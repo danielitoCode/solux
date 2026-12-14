@@ -1,8 +1,12 @@
 package com.danielitocode.facturador.features.reservations.ui.screen
 
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,16 +25,25 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.ui.model.CloseoutUiState
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
+import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
+import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -45,6 +58,14 @@ fun JobCloseoutPanel(
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var generatingInvoice by remember { mutableStateOf(false) }
+    var invoiceError by remember { mutableStateOf<String?>(null) }
+    val generator = remember { InvoicePdfGenerator() }
+    val savedInvoice = remember(reservationId, state.closeout?.id, state.status) {
+        generator.existingFile(context.filesDir, reservationId)
+    }
 
     LaunchedEffect(status) {
         viewModel.updateStatus(status)
@@ -58,6 +79,45 @@ fun JobCloseoutPanel(
         onMaterialsConfirmedChange = viewModel::onMaterialsConfirmedChange,
         onClose = viewModel::submitClose,
         onRefresh = viewModel::load,
+        onGenerateInvoice = {
+            invoiceError = null
+            scope.launch {
+                generatingInvoice = true
+                try {
+                    val file = withContext(Dispatchers.IO) {
+                        if (state.canGenerateInvoice) {
+                            generator.generate(
+                                context.filesDir,
+                                requireNotNull(state.reservation),
+                                requireNotNull(state.preview)
+                            )
+                        } else {
+                            savedInvoice.takeIf(File::exists)
+                                ?: error("Factura no disponible sin conexión. Genérela cuando el cierre esté sincronizado.")
+                        }
+                    }
+                    val uri = FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    )
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newUri(context.contentResolver, file.name, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Compartir factura final"))
+                } catch (error: Exception) {
+                    invoiceError = error.message ?: "No se pudo generar la factura PDF."
+                } finally {
+                    generatingInvoice = false
+                }
+            }
+        },
+        generatingInvoice = generatingInvoice,
+        invoiceError = invoiceError,
+        hasSavedInvoice = savedInvoice.exists(),
         modifier = modifier
     )
 }
@@ -71,6 +131,10 @@ private fun CloseoutPanelContent(
     onMaterialsConfirmedChange: (Boolean) -> Unit,
     onClose: () -> Unit,
     onRefresh: () -> Unit,
+    onGenerateInvoice: () -> Unit,
+    generatingInvoice: Boolean,
+    invoiceError: String?,
+    hasSavedInvoice: Boolean,
     modifier: Modifier = Modifier
 ) {
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
@@ -135,6 +199,34 @@ private fun CloseoutPanelContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (c.materialsConfirmedAt != null || hasSavedInvoice) {
+                        Button(
+                            onClick = onGenerateInvoice,
+                            enabled = !generatingInvoice && (state.canGenerateInvoice || hasSavedInvoice),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (generatingInvoice) {
+                                CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(if (state.canGenerateInvoice) "Generar y compartir factura PDF" else "Compartir factura guardada")
+                            }
+                        }
+                    }
+                }
+
+                state.status == ReservationStatus.COMPLETED && hasSavedInvoice -> {
+                    Text(
+                        "Cierre sincronizado anteriormente. Factura PDF guardada en este dispositivo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = onGenerateInvoice,
+                        enabled = !generatingInvoice,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (generatingInvoice) "Preparando factura…" else "Compartir factura guardada")
+                    }
                 }
 
                 state.canClose -> {
@@ -216,6 +308,7 @@ private fun CloseoutPanelContent(
                 }
             }
 
+            invoiceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (state.errorMessage != null) {
                 Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
             }
@@ -303,14 +396,9 @@ private fun TotalsGrid(items: List<Pair<String, String>>) {
                     }
                 }
                 if (row.size == 1) {
-                    SpacerWeight()
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
     }
-}
-
-@Composable
-private fun SpacerWeight() {
-    androidx.compose.foundation.layout.Spacer(modifier = Modifier.fillMaxWidth(0.5f))
 }
