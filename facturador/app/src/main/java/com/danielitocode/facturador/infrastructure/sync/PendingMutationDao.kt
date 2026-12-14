@@ -28,8 +28,8 @@ interface PendingMutationDao {
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE status IN ('PENDING', 'FAILED')")
     suspend fun pendingCount(): Int
 
-    @Query("SELECT COUNT(*) FROM pending_mutations WHERE actorUserId = :userId")
-    suspend fun countForActor(userId: String): Int
+    @Query("SELECT COUNT(*) FROM pending_mutations")
+    suspend fun countAll(): Int
 
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE status = 'REJECTED'")
     fun observeRejectedCount(): Flow<Int>
