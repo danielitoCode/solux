@@ -91,9 +91,9 @@ val reservationsModule = module {
     factory { GetIncomingJobsUseCase(repository = get()) }
     factory { CreateReservationUseCase(repository = get(), getSessionUser = get()) }
     factory { GetReservationByIdUseCase(repository = get()) }
-    factory { UpdateReservationStatusUseCase(repository = get()) }
-    factory { UpdateJobCriteriaUseCase(repository = get()) }
-    factory { CancelJobUseCase(repository = get()) }
+    factory { UpdateReservationStatusUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { UpdateJobCriteriaUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { CancelJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { ListOperationalUsersUseCase(repository = get()) }
     factory { GetWorkAssignmentHistoryUseCase(repository = get()) }
     factory { GetReservationWorkAccessUseCase(repository = get()) }
