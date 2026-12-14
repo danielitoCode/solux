@@ -101,8 +101,8 @@ val reservationsModule = module {
     factory { SetWorkOperatorUseCase(repository = get()) }
 
     factory { GetJobMaterialsDataUseCase(repository = get()) }
-    factory { AddJobMaterialUseCase(repository = get()) }
-    factory { RemoveJobMaterialUseCase(repository = get()) }
+    factory { AddJobMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { RemoveJobMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
 
     factory { GetJobCloseoutDataUseCase(repository = get()) }
     factory { CloseJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
