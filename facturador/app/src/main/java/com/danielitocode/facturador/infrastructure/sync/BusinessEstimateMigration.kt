@@ -125,3 +125,18 @@ internal val MIGRATION_6_7 = Migration(6, 7) { connection ->
         "ALTER TABLE cached_reservation_materials ADD COLUMN accessUserId TEXT"
     )
 }
+
+
+/** Impide ejecutar operaciones antiguas bajo una sesión distinta a su autor. */
+internal val MIGRATION_7_8 = Migration(7, 8) { connection ->
+    connection.execSQL(
+        "ALTER TABLE pending_mutations ADD COLUMN actorUserId TEXT"
+    )
+    connection.execSQL(
+        """
+        UPDATE pending_mutations
+        SET status = 'REJECTED', lastError = 'missing_original_actor'
+        WHERE status IN ('PENDING', 'FAILED', 'RUNNING')
+        """.trimIndent()
+    )
+}
