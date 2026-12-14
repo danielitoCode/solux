@@ -700,6 +700,24 @@ begin
     raise exception 'business_estimate_customer_material_id_conflict';
   end if;
 
+  if exists (
+    select 1
+    from jsonb_to_recordset(coalesce(p_customer_materials, '[]'::jsonb)) as x(consumable_estimate_id uuid)
+    where x.consumable_estimate_id is not null
+      and not exists (
+        select 1
+        from jsonb_to_recordset(coalesce(p_consumables, '[]'::jsonb)) as c(id uuid)
+        where c.id = x.consumable_estimate_id
+      )
+      and not exists (
+        select 1 from public.reservation_consumable_estimates existing
+        where existing.id = x.consumable_estimate_id
+          and existing.reservation_id = p_reservation_id
+      )
+  ) then
+    raise exception 'business_estimate_customer_material_reference_conflict';
+  end if;
+
   if (
     select count(*) <> count(distinct id)
     from jsonb_to_recordset(coalesce(p_consumables, '[]'::jsonb)) as x(id uuid)
