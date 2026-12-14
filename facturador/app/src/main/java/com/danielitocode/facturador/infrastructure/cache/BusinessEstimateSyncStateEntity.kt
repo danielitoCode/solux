@@ -7,6 +7,7 @@ import androidx.room3.PrimaryKey
 data class BusinessEstimateSyncStateEntity(
     @PrimaryKey val reservationId: String,
     val remoteVersion: Long = 0,
+    val localRevision: Long = 0,
     val hasLocalChanges: Boolean = false,
     val hasConflict: Boolean = false,
     val conflictRemoteVersion: Long? = null,
