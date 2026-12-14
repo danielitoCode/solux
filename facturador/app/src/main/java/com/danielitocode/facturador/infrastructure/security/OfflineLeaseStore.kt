@@ -7,6 +7,11 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.danielitocode.facturador.BuildConfig
+import com.danielitocode.facturador.features.auth.data.dto.PermissionDto
+import com.danielitocode.facturador.features.auth.data.mapper.toDomainOrNull
+import com.danielitocode.facturador.features.auth.domain.entities.User
+import com.danielitocode.facturador.features.auth.domain.entities.UserPermissionGrant
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.json.JSONObject
 import java.security.KeyFactory
@@ -24,7 +29,8 @@ data class OfflineLeaseStatus(
     val userId: String,
     val role: String,
     val expiresAtEpochSeconds: Long,
-    val offlineScopes: Set<String>
+    val offlineScopes: Set<String>,
+    val permissions: List<UserPermissionGrant>
 )
 
 /** Persiste lease cifrado y verifica firma Ed25519, identidad y reloj monotónico. */
@@ -33,7 +39,7 @@ class OfflineLeaseStore(context: Context) {
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     @Synchronized
-    fun save(userId: String, token: String, serverTimeEpochSeconds: Long) {
+    fun save(userId: String, token: String, serverTimeEpochSeconds: Long, user: User) {
         require(userId.isNotBlank() && serverTimeEpochSeconds > 0)
         verifySignature(token)
         val publicKeyThumbprint = installationThumbprint()
@@ -51,6 +57,15 @@ class OfflineLeaseStore(context: Context) {
             .put("server_time", serverTimeEpochSeconds)
             .put("elapsed_realtime", SystemClock.elapsedRealtime())
             .put("boot_count", bootCount())
+            .put("user", JSONObject()
+                .put("id", user.id)
+                .put("email", user.email)
+                .put("full_name", user.fullName)
+                .put("phone", user.phone)
+                .put("role", user.role.name)
+                .put("is_active", user.isActive)
+                .put("created_at", user.createdAt)
+                .put("updated_at", user.updatedAt))
         val encrypted = encrypt(payload.toString().toByteArray(Charsets.UTF_8))
         check(preferences.edit().putString(KEY_ENVELOPE, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()) {
             "offline_lease_persistence_failed"
@@ -100,16 +115,55 @@ class OfflineLeaseStore(context: Context) {
             }
             val role = payload.getString("role")
             if (role !in setOf("admin", "ingeniero", "operador")) return null
+            val grants = payload.optJSONArray("permissions")
+            val permissions = buildList {
+                if (grants != null) for (index in 0 until grants.length()) {
+                    val grant = grants.getJSONObject(index)
+                    PermissionDto(
+                        featureKey = grant.optString("feature_key"),
+                        canRead = grant.optBoolean("can_read"),
+                        canWrite = grant.optBoolean("can_write"),
+                        expiresAt = grant.optString("expires_at").takeIf { it.isNotBlank() && it != "null" },
+                        revokedAt = grant.optString("revoked_at").takeIf { it.isNotBlank() && it != "null" }
+                    ).toDomainOrNull()?.let(::add)
+                }
+            }
             OfflineLeaseStatus(
                 userId = userId,
                 role = role,
                 expiresAtEpochSeconds = expiresAt,
-                offlineScopes = scopes
+                offlineScopes = scopes,
+                permissions = permissions
             )
         } catch (_: Exception) {
             null
         }
     }
+
+    @Synchronized
+    fun storedUserId(): String? = runCatching {
+        val encoded = preferences.getString(KEY_ENVELOPE, null) ?: return null
+        JSONObject(decrypt(Base64.decode(encoded, Base64.NO_WRAP)).toString(Charsets.UTF_8))
+            .optString("user_id").takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    @Synchronized
+    fun restoreUser(userId: String): User? = runCatching {
+        validate(userId) ?: return null
+        val encoded = preferences.getString(KEY_ENVELOPE, null) ?: return null
+        val envelope = JSONObject(decrypt(Base64.decode(encoded, Base64.NO_WRAP)).toString(Charsets.UTF_8))
+        val snapshot = envelope.getJSONObject("user")
+        User(
+            id = snapshot.getString("id"),
+            email = snapshot.getString("email"),
+            fullName = snapshot.getString("full_name"),
+            phone = snapshot.optString("phone").takeIf { it.isNotBlank() && it != "null" },
+            role = UserRole.valueOf(snapshot.getString("role")),
+            isActive = snapshot.getBoolean("is_active"),
+            createdAt = snapshot.getString("created_at"),
+            updatedAt = snapshot.getString("updated_at")
+        )
+    }.getOrNull()
 
     @Synchronized
     fun clear() {
