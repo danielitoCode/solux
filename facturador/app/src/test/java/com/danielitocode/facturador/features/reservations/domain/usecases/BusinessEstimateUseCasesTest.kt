@@ -8,6 +8,12 @@ import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
+import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
+import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
+import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
+import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
@@ -21,6 +27,7 @@ import com.danielitocode.facturador.features.reservations.domain.repository.Busi
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateSyncStatus
 import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
+import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
@@ -91,6 +98,46 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
+    fun saveConsumableEstimate_operatorCannotChangeExistingPrice() = runBlocking {
+        val repository = FakeBusinessEstimateRepository().apply {
+            estimate = BusinessEstimate(consumables = listOf(consumableEstimate()))
+        }
+        val useCase = SaveConsumableEstimateUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
+            )),
+            GetJobMaterialsDataUseCase(FakeReservationWorkRepository())
+        )
+
+        val result = useCase(consumableEstimate().copy(estimatedUnitCost = BigDecimal("9.99")))
+
+        assertTrue(result.isFailure)
+        assertEquals(null, repository.savedConsumable)
+    }
+
+    @Test
+    fun saveConsumableEstimate_operatorUsesCatalogPriceForNewItem() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val useCase = SaveConsumableEstimateUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
+            )),
+            GetJobMaterialsDataUseCase(FakeReservationWorkRepository())
+        )
+
+        val accepted = useCase(consumableEstimate())
+        val rejected = useCase(consumableEstimate().copy(id = "c-2", estimatedUnitCost = BigDecimal("8.00")))
+
+        assertTrue(accepted.isSuccess)
+        assertTrue(rejected.isFailure)
+        assertEquals("c-1", repository.savedConsumable?.id)
+    }
+
+    @Test
     fun saveLaborEstimate_requiresAssignedEngineer() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val engineerUseCase = SaveLaborEstimateUseCase(
@@ -147,6 +194,16 @@ class BusinessEstimateUseCasesTest {
         assertFalse(repository.keepLocalCalled)
     }
 
+
+    private fun consumableEstimate() = ConsumableEstimate(
+        id = "c-1",
+        reservationId = "job-1",
+        productId = "product-1",
+        description = "Cable",
+        quantity = BigDecimal.ONE,
+        unit = "m",
+        estimatedUnitCost = BigDecimal("2.50")
+    )
 
     private fun laborEstimate() = LaborEstimate(
         id = "labor-1",
@@ -213,13 +270,37 @@ class BusinessEstimateUseCasesTest {
         override suspend fun cancel(id: String, reason: String?): Result<Reservation> = error("unused")
     }
 
+    private class FakeReservationWorkRepository : ReservationWorkRepository {
+        override suspend fun getMaterialsProducts() = Result.success(
+            listOf(ConsumableProduct(
+                id = "product-1",
+                name = "Cable",
+                unit = "m",
+                defaultCost = 2.5
+            ))
+        )
+        override suspend fun getReservationMaterials(reservationId: String) =
+            Result.success(emptyList<ReservationMaterialLine>())
+        override suspend fun addMaterial(input: AddMaterialInput) =
+            Result.failure<SyncWrite<Unit>>(UnsupportedOperationException())
+        override suspend fun removeMaterial(id: String) = Result.failure<Unit>(UnsupportedOperationException())
+        override suspend fun getCloseoutData(reservationId: String) =
+            Result.failure<CloseoutPreview>(UnsupportedOperationException())
+        override suspend fun closeJob(input: CloseJobInput) =
+            Result.failure<SyncWrite<Unit>>(UnsupportedOperationException())
+        override suspend fun cancelJobFinancial(input: CancelJobFinancialInput) =
+            Result.failure<SyncWrite<String>>(UnsupportedOperationException())
+    }
+
     private class FakeBusinessEstimateRepository : BusinessEstimateRepository {
         var saveAllCalled = false
         var savedReservationId: String? = null
         var resolveRemoteCalled = false
         var keepLocalCalled = false
+        var estimate = BusinessEstimate()
+        var savedConsumable: ConsumableEstimate? = null
 
-        override suspend fun getByReservation(reservationId: String) = BusinessEstimate()
+        override suspend fun getByReservation(reservationId: String) = estimate
         override suspend fun refreshFromRemote(reservationId: String) =
             BusinessEstimateSyncStatus(0, false, false, null)
         override suspend fun enqueuePendingLocalChanges() = Unit
@@ -233,7 +314,7 @@ class BusinessEstimateUseCasesTest {
         }
         override fun observeByReservation(reservationId: String): Flow<BusinessEstimate> = emptyFlow()
         override suspend fun saveLabor(estimate: LaborEstimate) = Unit
-        override suspend fun saveConsumable(estimate: ConsumableEstimate) = Unit
+        override suspend fun saveConsumable(estimate: ConsumableEstimate) { savedConsumable = estimate }
         override suspend fun removeConsumable(reservationId: String, estimateId: String) = Unit
         override suspend fun saveCustomerProvidedMaterial(material: CustomerProvidedMaterial) = Unit
         override suspend fun removeCustomerProvidedMaterial(reservationId: String, materialId: String) = Unit
