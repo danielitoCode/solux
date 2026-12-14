@@ -11,22 +11,32 @@ import com.danielitocode.facturador.features.reservations.domain.repository.Busi
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateSyncStatus
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 class GetBusinessEstimateUseCase(
-    private val repository: BusinessEstimateRepository
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<BusinessEstimate> =
         runCatching {
+            requireWorkReadAccess(getSessionUser, getWorkAccess, reservationId)
             runCatching { repository.refreshFromRemote(reservationId) }
             repository.getByReservation(reservationId)
         }
 }
 
 class GetBusinessEstimateSyncStatusUseCase(
-    private val repository: BusinessEstimateRepository
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<BusinessEstimateSyncStatus> =
-        runCatching { repository.getSyncStatus(reservationId) }
+        runCatching {
+            requireWorkReadAccess(getSessionUser, getWorkAccess, reservationId)
+            repository.getSyncStatus(reservationId)
+        }
 }
 
 class ResolveBusinessEstimateConflictUseRemoteUseCase(
@@ -52,10 +62,14 @@ class ResolveBusinessEstimateConflictKeepLocalUseCase(
 }
 
 class ObserveBusinessEstimateUseCase(
-    private val repository: BusinessEstimateRepository
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
-    operator fun invoke(reservationId: String): Flow<BusinessEstimate> =
-        repository.observeByReservation(reservationId)
+    operator fun invoke(reservationId: String): Flow<BusinessEstimate> = flow {
+        requireWorkReadAccess(getSessionUser, getWorkAccess, reservationId)
+        emitAll(repository.observeByReservation(reservationId))
+    }
 }
 
 class SaveBusinessEstimateUseCase(
@@ -131,6 +145,22 @@ class RemoveCustomerProvidedMaterialUseCase(
             requireOperationalMember(getSessionUser, getWorkAccess, reservationId)
             repository.removeCustomerProvidedMaterial(reservationId, materialId)
         }
+}
+
+
+private suspend fun requireWorkReadAccess(
+    getSessionUser: GetSessionUserUseCase,
+    getWorkAccess: GetReservationWorkAccessUseCase,
+    reservationId: String
+): User {
+    val user = getSessionUser().getOrThrow()
+        ?: throw IllegalAccessException("Sesión requerida.")
+    if (!user.isActive) throw IllegalAccessException("Usuario inactivo.")
+    val access = getWorkAccess(reservationId).getOrThrow()
+    if (user.role != UserRole.ADMIN && !access.canEditConsumables(user.id)) {
+        throw IllegalAccessException("Trabajo no asignado al usuario activo.")
+    }
+    return user
 }
 
 private suspend fun requireOperationalMember(
