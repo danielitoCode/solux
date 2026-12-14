@@ -137,23 +137,32 @@ class ReservationWorkRepositoryImpl(
         val userId = remote.currentUserId() ?: error("Sesión no disponible")
         if (networkMonitor.isOnline()) {
             try {
-                val materials = remote.getCloseoutMaterials(reservationId).map { it.toMaterialLine() }
+                val closeoutDto = remote.getJobCloseout(reservationId)
+                val materials = if (closeoutDto != null) {
+                    closeoutDto.materialConsumptionSnapshot.map { it.toMaterialLine() }
+                } else {
+                    remote.getCloseoutMaterials(reservationId).map { it.toMaterialLine() }
+                }
                 materialsCache.replaceMaterials(
                     reservationId,
                     materials.map { it.toCacheEntity(reservationId).copy(accessUserId = userId) },
                     userId
                 )
                 val labor = remote.getJobLabor(reservationId).map { it.toDomain() }
-                val customerMaterials = remote.getCustomerProvidedMaterials(reservationId)
-                    .map { it.toCustomerProvidedMaterial() }
-                val closeout = remote.getJobCloseout(reservationId)?.toDomain()
+                val customerMaterials = if (closeoutDto != null) {
+                    closeoutDto.customerMaterialsSnapshot.map { it.toCustomerProvidedMaterial() }
+                } else {
+                    remote.getCustomerProvidedMaterials(reservationId)
+                        .map { it.toCustomerProvidedMaterial() }
+                }
                 CloseoutPreview(
                     materials = materials,
                     labor = labor,
-                    closeout = closeout,
+                    closeout = closeoutDto?.toDomain(),
                     customerMaterials = customerMaterials
                 )
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                if (error.isAuthorizationFailure()) throw error
                 val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
                 val customerMaterials = businessEstimateRepository.getByReservation(reservationId)
                     .customerProvidedMaterials
@@ -213,4 +222,15 @@ class ReservationWorkRepositoryImpl(
             SyncWrite(input.operationKey, queued = result is QueueResult.Queued)
         }
     }
+}
+
+private fun Throwable.isAuthorizationFailure(): Boolean {
+    val message = generateSequence(this) { it.cause }
+        .mapNotNull { it.message }
+        .joinToString(" ")
+        .lowercase()
+    return listOf(
+        "forbidden", "unauthorized", "not authorized", "not assigned",
+        "permission denied", "row-level security", "42501", "http 401", "http 403"
+    ).any(message::contains)
 }
