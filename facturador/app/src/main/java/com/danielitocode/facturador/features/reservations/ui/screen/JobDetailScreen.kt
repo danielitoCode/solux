@@ -326,8 +326,13 @@ private fun DetailContent(
             }
         }
 
-        // Estado
+        // Asignaciones: admin gestiona Ingeniero; Ingeniero gestiona operadores.
         SoluxStaggered(index = 3, modifier = Modifier.fillMaxWidth()) {
+            WorkAssignmentPanel(reservationId = job.id)
+        }
+
+        // Estado
+        SoluxStaggered(index = 5, modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Estado",
@@ -368,12 +373,12 @@ private fun DetailContent(
 
         // Paneles (sin cambios de lógica)
         if (canEditConsumables && !terminal) {
-            SoluxStaggered(index = 5, modifier = Modifier.fillMaxWidth()) {
+            SoluxStaggered(index = 6, modifier = Modifier.fillMaxWidth()) {
                 JobMaterialsPanel(reservationId = job.id)
             }
         }
 
-        if (isEngineer) SoluxStaggered(index = 6, modifier = Modifier.fillMaxWidth()) {
+        if (isEngineer) SoluxStaggered(index = 7, modifier = Modifier.fillMaxWidth()) {
             JobCloseoutPanel(
                 reservationId = job.id,
                 status = job.status,
@@ -381,7 +386,7 @@ private fun DetailContent(
             )
         }
 
-        if (isAdmin) SoluxStaggered(index = 7, modifier = Modifier.fillMaxWidth()) {
+        if (isAdmin) SoluxStaggered(index = 8, modifier = Modifier.fillMaxWidth()) {
             JobCancelPanel(
                 reservationId = job.id,
                 status = job.status,
