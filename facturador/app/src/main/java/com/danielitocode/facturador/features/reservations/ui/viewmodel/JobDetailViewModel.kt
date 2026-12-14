@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateJobCriteriaUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
 import com.danielitocode.facturador.features.reservations.ui.model.JobDetailUiState
@@ -22,23 +23,14 @@ class JobDetailViewModel(
     private val updateStatus: UpdateReservationStatusUseCase,
     private val updateCriteria: UpdateJobCriteriaUseCase,
     private val cancelJob: CancelJobUseCase,
-    private val getSessionUser: GetSessionUserUseCase
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(JobDetailUiState())
     val uiState: StateFlow<JobDetailUiState> = _uiState.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            val user = getSessionUser().getOrNull()
-            val isEngineer = user?.let { it.isActive && it.role == UserRole.ENGINEER } == true
-            val canEditConsumables = user?.let {
-                it.isActive && (it.role == UserRole.ENGINEER || it.role == UserRole.OPERATOR)
-            } == true
-            _uiState.update {
-                it.copy(isEngineer = isEngineer, canEditConsumables = canEditConsumables)
-            }
-        }
         load()
     }
 
@@ -47,9 +39,22 @@ class JobDetailViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             getById(jobId)
                 .onSuccess { job ->
+                    val user = getSessionUser().getOrNull()
+                    val workAccess = getWorkAccess(jobId).getOrNull()
+                    val isEngineer = user?.let {
+                        it.isActive && it.role == UserRole.ENGINEER &&
+                            workAccess?.canManageLabor(it.id) == true
+                    } == true
+                    val canEditConsumables = user?.let {
+                        it.isActive &&
+                            (it.role == UserRole.ENGINEER || it.role == UserRole.OPERATOR) &&
+                            workAccess?.canEditConsumables(it.id) == true
+                    } == true
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isEngineer = isEngineer,
+                            canEditConsumables = canEditConsumables,
                             job = job,
                             notesDraft = job.notes.orEmpty(),
                             errorMessage = null
