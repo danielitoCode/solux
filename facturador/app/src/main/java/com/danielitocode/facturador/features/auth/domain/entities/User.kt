@@ -5,6 +5,8 @@ package com.danielitocode.facturador.features.auth.domain.entities
  */
 enum class UserRole {
     ADMIN,
+    ENGINEER,
+    OPERATOR,
     SUPPORT,
     SALES
 }
