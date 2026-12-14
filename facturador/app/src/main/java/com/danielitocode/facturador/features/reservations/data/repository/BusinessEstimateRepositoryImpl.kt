@@ -62,6 +62,12 @@ class BusinessEstimateRepositoryImpl(
         return getSyncStatus(reservationId)
     }
 
+    override suspend fun enqueuePendingLocalChanges() {
+        dao.getUnsyncedEstimateStates().forEach { state ->
+            enqueueSnapshot(state.reservationId)
+        }
+    }
+
     override suspend fun getSyncStatus(reservationId: String): BusinessEstimateSyncStatus {
         val state = dao.getSyncState(reservationId)
             ?: BusinessEstimateSyncStateEntity(reservationId = reservationId)
