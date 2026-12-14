@@ -1,14 +1,14 @@
 package com.danielitocode.facturador.infrastructure.sync
 
 import androidx.room3.migration.Migration
-import androidx.sqlite.executeSQL
+import androidx.sqlite.execSQL
 
 /**
  * Añade almacenamiento independiente para previsiones y materiales del cliente.
  * Las tablas de consumos reales existentes permanecen intactas.
  */
 internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
-    connection.executeSQL(
+    connection.execSQL(
         """
         CREATE TABLE IF NOT EXISTS labor_estimates (
             id TEXT NOT NULL,
@@ -31,10 +31,10 @@ internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
         )
         """.trimIndent()
     )
-    connection.executeSQL(
+    connection.execSQL(
         "CREATE INDEX IF NOT EXISTS index_labor_estimates_reservationId ON labor_estimates(reservationId)"
     )
-    connection.executeSQL(
+    connection.execSQL(
         """
         CREATE TABLE IF NOT EXISTS reservation_consumable_estimates (
             id TEXT NOT NULL,
@@ -49,10 +49,10 @@ internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
         )
         """.trimIndent()
     )
-    connection.executeSQL(
+    connection.execSQL(
         "CREATE INDEX IF NOT EXISTS index_reservation_consumable_estimates_reservationId ON reservation_consumable_estimates(reservationId)"
     )
-    connection.executeSQL(
+    connection.execSQL(
         """
         CREATE TABLE IF NOT EXISTS customer_provided_materials (
             id TEXT NOT NULL,
@@ -68,10 +68,10 @@ internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
         )
         """.trimIndent()
     )
-    connection.executeSQL(
+    connection.execSQL(
         "CREATE INDEX IF NOT EXISTS index_customer_provided_materials_reservationId ON customer_provided_materials(reservationId)"
     )
-    connection.executeSQL(
+    connection.execSQL(
         "CREATE INDEX IF NOT EXISTS index_customer_provided_materials_consumableEstimateId ON customer_provided_materials(consumableEstimateId)"
     )
 }
@@ -79,7 +79,7 @@ internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
 
 /** Estado de sincronización y conflictos por trabajo. */
 internal val MIGRATION_4_5 = Migration(4, 5) { connection ->
-    connection.executeSQL(
+    connection.execSQL(
         """
         CREATE TABLE IF NOT EXISTS business_estimate_sync_state (
             reservationId TEXT NOT NULL,
@@ -93,7 +93,7 @@ internal val MIGRATION_4_5 = Migration(4, 5) { connection ->
         )
         """.trimIndent()
     )
-    connection.executeSQL(
+    connection.execSQL(
         """
         INSERT OR IGNORE INTO business_estimate_sync_state (
             reservationId, remoteVersion, localRevision, hasLocalChanges
