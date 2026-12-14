@@ -23,7 +23,7 @@ as $$
 declare
   v_result jsonb;
 begin
-  if not public.is_staff() then raise exception 'forbidden'; end if;
+  if public.is_staff() is distinct from true then raise exception 'forbidden'; end if;
   if p_reservation_id is null then raise exception 'invalid_reservation_id'; end if;
   if not exists (select 1 from public.reservations where id = p_reservation_id) then
     raise exception 'reservation_not_found';
