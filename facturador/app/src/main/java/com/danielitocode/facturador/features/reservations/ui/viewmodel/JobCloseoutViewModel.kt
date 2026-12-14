@@ -40,12 +40,18 @@ class JobCloseoutViewModel(
     }
 
     fun updateStatus(status: ReservationStatus) {
-        _uiState.update { it.copy(status = status) }
+        _uiState.update { it.copy(status = status, materialsConfirmed = false) }
     }
 
     fun load() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    materialsConfirmed = false,
+                    errorMessage = null
+                )
+            }
             getCloseoutData(reservationId)
                 .onSuccess { preview ->
                     val closed = preview.closeout
