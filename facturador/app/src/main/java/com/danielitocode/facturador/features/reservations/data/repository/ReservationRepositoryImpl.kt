@@ -9,6 +9,8 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
+import com.danielitocode.facturador.infrastructure.cache.CachedReservationWorkAccessEntity
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationWorkAccess
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
@@ -53,8 +55,73 @@ class ReservationRepositoryImpl(
         }
     }
 
+    override suspend fun getWorkAccess(reservationId: String): Result<ReservationWorkAccess> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        if (!networkMonitor.isOnline()) {
+            return@runCatching cache.getWorkAccess(reservationId, userId)?.let { cached ->
+                ReservationWorkAccess(
+                    engineerId = cached.engineerId,
+                    activeOperatorIds = cached.activeOperatorIds
+                        .split(',')
+                        .filter(String::isNotBlank)
+                        .toSet()
+                )
+            } ?: error("Sin conexión y sin permisos de trabajo en caché")
+        }
+
+        try {
+            val reservation = remote.getById(reservationId)
+            if (reservation == null) {
+                cache.deleteForUser(reservationId, userId)
+                cache.deleteWorkAccess(reservationId, userId)
+                throw NoSuchElementException("Trabajo no encontrado o sin acceso")
+            }
+
+            val events = remote.getWorkAssignmentHistory(reservationId)
+            val activeOperatorIds = linkedSetOf<String>()
+            events.sortedBy { it.createdAt }.forEach { event ->
+                when (event.eventType) {
+                    "operator_assigned" -> activeOperatorIds.add(event.targetUserId)
+                    "operator_removed" -> activeOperatorIds.remove(event.targetUserId)
+                }
+            }
+
+            cache.upsertWorkAccess(
+                CachedReservationWorkAccessEntity(
+                    reservationId = reservationId,
+                    accessUserId = userId,
+                    engineerId = reservation.assignedTo,
+                    activeOperatorIds = activeOperatorIds.joinToString(",")
+                )
+            )
+            ReservationWorkAccess(
+                engineerId = reservation.assignedTo,
+                activeOperatorIds = activeOperatorIds
+            )
+        } catch (error: Exception) {
+            if (error is NoSuchElementException) throw error
+            if (error.isAuthorizationFailure()) {
+                cache.deleteForUser(reservationId, userId)
+                cache.deleteWorkAccess(reservationId, userId)
+                throw error
+            }
+            cache.getWorkAccess(reservationId, userId)?.let { cached ->
+                ReservationWorkAccess(
+                    engineerId = cached.engineerId,
+                    activeOperatorIds = cached.activeOperatorIds
+                        .split(',')
+                        .filter(String::isNotBlank)
+                        .toSet()
+                )
+            } ?: throw error
+        }
+    }
+
     override suspend fun assignEngineer(reservationId: String, engineerId: String?): Result<Unit> =
-        runCatching { remote.assignEngineer(reservationId, engineerId) }
+        runCatching {
+            remote.assignEngineer(reservationId, engineerId)
+            remote.currentUserId()?.let { cache.deleteWorkAccess(reservationId, it) }
+        }
 
     override suspend fun setOperator(
         reservationId: String,
@@ -62,6 +129,7 @@ class ReservationRepositoryImpl(
         assigned: Boolean
     ): Result<Unit> = runCatching {
         remote.setOperator(reservationId, operatorId, assigned)
+        remote.currentUserId()?.let { cache.deleteWorkAccess(reservationId, it) }
     }
 
     override suspend fun getIncoming(): Result<List<Reservation>> = runCatching {
@@ -95,6 +163,7 @@ class ReservationRepositoryImpl(
                 val dto = remote.getById(id)
                 if (dto == null) {
                     cache.deleteForUser(id, userId)
+                    cache.deleteWorkAccess(id, userId)
                     throw NoSuchElementException("Trabajo no encontrado")
                 }
                 val remoteItem = dto.toDomain()
