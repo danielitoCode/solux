@@ -191,6 +191,19 @@ begin
   set assigned_to = p_engineer_id, updated_at = now()
   where id = p_reservation_id;
 
+  -- Reasignar responsable invalida asignaciones operativas anteriores.
+  with removed as (
+    update public.reservation_operators
+    set removed_at = now(), removed_by = auth.uid()
+    where reservation_id = p_reservation_id and removed_at is null
+    returning operator_id
+  )
+  insert into public.reservation_assignment_events(
+    reservation_id, actor_id, event_type, target_user_id
+  )
+  select p_reservation_id, auth.uid(), 'operator_removed', removed.operator_id
+  from removed;
+
   if v_previous is not null then
     insert into public.reservation_assignment_events(
       reservation_id, actor_id, event_type, target_user_id
@@ -246,27 +259,13 @@ begin
     insert into public.reservation_operators(
       reservation_id, operator_id, assigned_by
     ) values (p_reservation_id, p_operator_id, auth.uid())
-    on conflict (reservation_id, operator_id) where removed_at is null do nothing;
-
-    select id into v_assignment_id
-    from public.reservation_operators
-    where reservation_id = p_reservation_id
-      and operator_id = p_operator_id
-      and removed_at is null;
+    on conflict (reservation_id, operator_id) where removed_at is null do nothing
+    returning id into v_assignment_id;
 
     if v_assignment_id is not null then
       insert into public.reservation_assignment_events(
         reservation_id, actor_id, event_type, target_user_id
-      )
-      select p_reservation_id, auth.uid(), 'operator_assigned', p_operator_id
-      where not exists (
-        select 1 from public.reservation_assignment_events
-        where reservation_id = p_reservation_id
-          and actor_id = auth.uid()
-          and target_user_id = p_operator_id
-          and event_type = 'operator_assigned'
-          and created_at >= now() - interval '1 second'
-      );
+      ) values (p_reservation_id, auth.uid(), 'operator_assigned', p_operator_id);
     end if;
   else
     update public.reservation_operators
@@ -298,7 +297,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if p_operational_role not in ('engineer', 'operator') then
+  if p_operational_role is null or p_operational_role not in ('engineer', 'operator') then
     raise exception 'invalid_operational_role';
   end if;
 
