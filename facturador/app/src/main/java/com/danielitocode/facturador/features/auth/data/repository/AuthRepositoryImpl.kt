@@ -183,9 +183,16 @@ class AuthRepositoryImpl(
     }
 
     private suspend fun restoreOfflineSession(userId: String): User? {
-        val lease = offlineLeaseStore.validate(userId) ?: return null
-        val user = offlineLeaseStore.restoreUser(userId) ?: return null
-        if (!user.isActive || user.id != userId) return null
+        val lease = offlineLeaseStore.validate(userId)
+        if (lease == null) {
+            mutex.withLock { writeCache(null) }
+            return null
+        }
+        val user = offlineLeaseStore.restoreUser(userId)
+        if (user == null || !user.isActive || user.id != userId) {
+            mutex.withLock { writeCache(null) }
+            return null
+        }
         mutex.withLock { writeCache(user, lease.permissions, fromOfflineLease = true) }
         return user
     }
