@@ -4,6 +4,16 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.repository.ReservationRepositoryImpl
+import com.danielitocode.facturador.features.reservations.data.repository.BusinessEstimateRepositoryImpl
+import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetBusinessEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveConsumableEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveCustomerProvidedMaterialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SaveBusinessEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SaveConsumableEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SaveCustomerProvidedMaterialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SaveLaborEstimateUseCase
 import com.danielitocode.facturador.features.reservations.data.repository.ReservationWorkRepositoryImpl
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
@@ -36,6 +46,7 @@ val reservationsModule = module {
     single { get<FacturadorDatabase>().reservationCacheDao() }
     single { get<FacturadorDatabase>().materialsCacheDao() }
     single { get<FacturadorDatabase>().businessEstimateDao() }
+    single<BusinessEstimateRepository> { BusinessEstimateRepositoryImpl(dao = get()) }
 
     single<ReservationRepository> {
         ReservationRepositoryImpl(
@@ -53,6 +64,15 @@ val reservationsModule = module {
             networkMonitor = get()
         )
     }
+
+    factory { GetBusinessEstimateUseCase(repository = get()) }
+    factory { ObserveBusinessEstimateUseCase(repository = get()) }
+    factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get()) }
+    factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get()) }
+    factory { SaveConsumableEstimateUseCase(repository = get(), getSessionUser = get()) }
+    factory { RemoveConsumableEstimateUseCase(repository = get(), getSessionUser = get()) }
+    factory { SaveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get()) }
+    factory { RemoveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get()) }
 
     factory { GetIncomingJobsUseCase(repository = get()) }
     factory { CreateReservationUseCase(repository = get(), getSessionUser = get()) }
