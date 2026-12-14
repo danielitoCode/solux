@@ -157,3 +157,18 @@ internal val MIGRATION_8_9 = Migration(8, 9) { connection ->
         """.trimIndent()
     )
 }
+
+
+/** Conserva snapshot confirmado de factura para emisión y compartición offline. */
+internal val MIGRATION_10_11 = Migration(10, 11) { connection ->
+    connection.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS invoice_snapshots (
+            reservationId TEXT NOT NULL,
+            snapshotJson TEXT NOT NULL,
+            savedAtMs INTEGER NOT NULL,
+            PRIMARY KEY(reservationId)
+        )
+        """.trimIndent()
+    )
+}
