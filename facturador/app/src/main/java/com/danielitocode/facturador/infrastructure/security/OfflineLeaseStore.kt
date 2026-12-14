@@ -48,6 +48,13 @@ class OfflineLeaseStore(context: Context) {
         require(claims.getString("installation_key_thumbprint") == publicKeyThumbprint) {
             "offline_lease_installation_mismatch"
         }
+        val expectedRole = when (user.role) {
+            UserRole.ADMIN -> "admin"
+            UserRole.ENGINEER -> "ingeniero"
+            UserRole.OPERATOR -> "operador"
+            else -> error("offline_lease_role_not_supported")
+        }
+        require(claims.getString("role") == expectedRole) { "offline_lease_role_mismatch" }
         require(abs(serverTimeEpochSeconds - claims.getLong("iat")) <= CLOCK_SKEW_SECONDS) {
             "offline_lease_server_time_mismatch"
         }
@@ -125,7 +132,7 @@ class OfflineLeaseStore(context: Context) {
                         canWrite = grant.optBoolean("can_write"),
                         expiresAt = grant.optString("expires_at").takeIf { it.isNotBlank() && it != "null" },
                         revokedAt = grant.optString("revoked_at").takeIf { it.isNotBlank() && it != "null" }
-                    ).toDomainOrNull()?.let(::add)
+                    ).toDomainOrNull()?.let { add(it) }
                 }
             }
             OfflineLeaseStatus(
