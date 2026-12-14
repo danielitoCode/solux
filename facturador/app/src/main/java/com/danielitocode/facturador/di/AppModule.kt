@@ -12,6 +12,7 @@ import com.danielitocode.facturador.infrastructure.sync.MutationExecutor
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
 import com.danielitocode.facturador.infrastructure.sync.SyncBootstrap
 import com.danielitocode.facturador.infrastructure.sync.SyncScheduler
+import com.danielitocode.facturador.infrastructure.sync.SyncDeviceIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +41,7 @@ val appModule = module {
         )
     }
     single { SyncScheduler(context = androidContext()) }
+    single { SyncDeviceIdentity(context = androidContext()) }
     single {
         MutationQueue(
             dao = get(),
