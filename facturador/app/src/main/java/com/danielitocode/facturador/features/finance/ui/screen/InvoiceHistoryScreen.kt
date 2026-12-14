@@ -34,7 +34,14 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
+import com.danielitocode.facturador.features.reservations.data.dto.ReservationDto
+import com.danielitocode.facturador.features.reservations.data.mapper.toMaterialLine
+import com.danielitocode.facturador.features.reservations.data.mapper.toCustomerProvidedMaterial
+import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.infrastructure.cache.toCloseoutPreview
+import com.danielitocode.facturador.infrastructure.cache.toInvoiceSnapshotJson
+import com.danielitocode.facturador.infrastructure.cache.toReservation
+import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotEntity
 import com.danielitocode.facturador.infrastructure.cache.InvoiceDocumentIndexEntity
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
@@ -70,55 +77,95 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                 val reservations = database.reservationCacheDao().listAll(user.id)
                     .associateBy { it.id }
                 val indexDao = database.invoiceDocumentIndexDao()
+                val snapshotDao = database.invoiceSnapshotDao()
                 runCatching {
                     val remoteRows = closeoutRemote.listConfirmedJobCloseouts()
-                        .filter { !it.reservationId.isBlank() && !it.materialsConfirmedAt.isNullOrBlank() }
-                    indexDao.clearForUser(user.id)
-                    remoteRows.forEach { closeout ->
-                            indexDao.upsert(
-                                InvoiceDocumentIndexEntity(
-                                    reservationId = closeout.reservationId,
-                                    accessUserId = user.id,
-                                    closeoutId = closeout.id,
-                                    closedAt = closeout.closedAt,
-                                    totalCharge = closeout.totalCharge,
-                                    materialsConfirmedBy = closeout.materialsConfirmedBy,
-                                    materialsConfirmedAt = closeout.materialsConfirmedAt.orEmpty()
+                        .filter { it.reservationId.isNotBlank() && !it.materialsConfirmedAt.isNullOrBlank() }
+                    val synced = remoteRows.map { closeout ->
+                        val reservation = closeout.reservationSnapshot?.toReservation()
+                            ?: closeoutRemote.getInvoiceReservation(closeout.reservationId)?.toInvoiceReservation()
+                            ?: reservations[closeout.reservationId]?.let { cached ->
+                                Reservation(
+                                    id = cached.id,
+                                    trackingCode = cached.trackingCode,
+                                    customerName = cached.customerName,
+                                    customerEmail = cached.customerEmail,
+                                    customerPhone = cached.customerPhone,
+                                    serviceCategory = cached.serviceCategory,
+                                    preferredDate = cached.preferredDate,
+                                    preferredTimeSlot = cached.preferredTimeSlot,
+                                    address = cached.address,
+                                    notes = cached.notes,
+                                    status = ReservationStatus.fromDb(cached.status),
+                                    assignedTo = cached.assignedTo,
+                                    source = cached.source,
+                                    intent = cached.intent,
+                                    createdAt = cached.createdAt,
+                                    updatedAt = cached.updatedAt
                                 )
+                            }
+                        val labor = (closeout.laborSnapshot
+                            ?: closeoutRemote.getJobLabor(closeout.reservationId)).map { it.toDomain() }
+                        val preview = CloseoutPreview(
+                            materials = closeout.materialConsumptionSnapshot.map { it.toMaterialLine() },
+                            labor = labor,
+                            closeout = closeout.toDomain(),
+                            customerMaterials = closeout.customerMaterialsSnapshot.map {
+                                it.toCustomerProvidedMaterial()
+                            }
+                        )
+                        snapshotDao.upsert(
+                            InvoiceSnapshotEntity(
+                                reservationId = closeout.reservationId,
+                                snapshotJson = preview.toInvoiceSnapshotJson(reservation)
                             )
-                        }
+                        )
+                        InvoiceDocumentIndexEntity(
+                            reservationId = closeout.reservationId,
+                            accessUserId = user.id,
+                            closeoutId = closeout.id,
+                            closedAt = closeout.closedAt,
+                            totalCharge = closeout.totalCharge,
+                            materialsConfirmedBy = closeout.materialsConfirmedBy,
+                            materialsConfirmedAt = closeout.materialsConfirmedAt.orEmpty()
+                        )
+                    }
+                    indexDao.clearForUser(user.id)
+                    synced.forEach(indexDao::upsert)
                 }
-                val snapshots = database.invoiceSnapshotDao().listAll().associateBy { it.reservationId }
+                val snapshots = snapshotDao.listAll().associateBy { it.reservationId }
                 indexDao.listForUser(user.id).mapNotNull { metadata ->
                     val reservationCache = reservations[metadata.reservationId]
                     val cachedSnapshot = snapshots[metadata.reservationId]
                     val preview = cachedSnapshot?.toCloseoutPreview()
+                    val snapshotReservation = cachedSnapshot?.toReservation()
+                    val reservation = snapshotReservation ?: reservationCache?.let { cached -> Reservation(
+                        id = cached.id,
+                        trackingCode = cached.trackingCode,
+                        customerName = cached.customerName,
+                        customerEmail = cached.customerEmail,
+                        customerPhone = cached.customerPhone,
+                        serviceCategory = cached.serviceCategory,
+                        preferredDate = cached.preferredDate,
+                        preferredTimeSlot = cached.preferredTimeSlot,
+                        address = cached.address,
+                        notes = cached.notes,
+                        status = ReservationStatus.fromDb(cached.status),
+                        assignedTo = cached.assignedTo,
+                        source = cached.source,
+                        intent = cached.intent,
+                        createdAt = cached.createdAt,
+                        updatedAt = cached.updatedAt
+                    ) }
                     InvoiceHistoryEntry(
                         reservationId = metadata.reservationId,
-                        trackingCode = reservationCache?.trackingCode ?: metadata.reservationId,
-                        customerName = reservationCache?.customerName ?: "Trabajo cerrado",
-                        serviceCategory = reservationCache?.serviceCategory ?: "Servicio",
+                        trackingCode = reservation?.trackingCode ?: metadata.reservationId,
+                        customerName = reservation?.customerName ?: "Trabajo cerrado",
+                        serviceCategory = reservation?.serviceCategory ?: "Servicio",
                         closedAt = metadata.closedAt,
                         total = metadata.totalCharge,
                         pdf = generator.existingFile(context.filesDir, metadata.reservationId),
-                        reservation = reservationCache?.let { cached -> Reservation(
-                            id = cached.id,
-                            trackingCode = cached.trackingCode,
-                            customerName = cached.customerName,
-                            customerEmail = cached.customerEmail,
-                            customerPhone = cached.customerPhone,
-                            serviceCategory = cached.serviceCategory,
-                            preferredDate = cached.preferredDate,
-                            preferredTimeSlot = cached.preferredTimeSlot,
-                            address = cached.address,
-                            notes = cached.notes,
-                            status = ReservationStatus.fromDb(cached.status),
-                            assignedTo = cached.assignedTo,
-                            source = cached.source,
-                            intent = cached.intent,
-                            createdAt = cached.createdAt,
-                            updatedAt = cached.updatedAt
-                        ) },
+                        reservation = reservation,
                         preview = preview
                     )
                 }
@@ -273,3 +320,39 @@ private fun InvoiceHistoryContent(
         }
     }
 }
+
+private fun com.danielitocode.facturador.features.reservations.data.dto.InvoiceReservationSnapshotDto.toReservation(): Reservation =
+    Reservation(
+        id = id,
+        trackingCode = trackingCode,
+        customerName = customerName,
+        customerEmail = customerEmail,
+        customerPhone = customerPhone,
+        serviceCategory = serviceCategory,
+        preferredDate = preferredDate,
+        preferredTimeSlot = preferredTimeSlot,
+        address = address,
+        notes = notes,
+        status = ReservationStatus.fromDb(status),
+        assignedTo = assignedTo,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+    )
+
+private fun ReservationDto.toInvoiceReservation(): Reservation =
+    Reservation(
+        id = id,
+        trackingCode = trackingCode,
+        customerName = customerName,
+        customerEmail = customerEmail,
+        customerPhone = customerPhone,
+        serviceCategory = serviceCategory,
+        preferredDate = preferredDate,
+        preferredTimeSlot = preferredTimeSlot,
+        address = address,
+        notes = notes,
+        status = ReservationStatus.fromDb(status),
+        assignedTo = assignedTo,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+    )
