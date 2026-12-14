@@ -1,0 +1,79 @@
+package com.danielitocode.facturador.infrastructure.security
+
+import android.content.Context
+import android.util.Base64
+import com.danielitocode.facturador.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.SecureRandom
+
+/** Cliente del contrato POST /functions/v1/offline-lease. */
+class OfflineLeaseClient(
+    context: Context,
+    private val installationKey: OfflineInstallationKey = OfflineInstallationKey(),
+    private val store: OfflineLeaseStore = OfflineLeaseStore(context)
+) {
+    suspend fun issue(accessToken: String, userId: String): OfflineLeaseStatus =
+        request("issue", accessToken, userId)
+
+    suspend fun renew(accessToken: String, userId: String): OfflineLeaseStatus =
+        request("renew", accessToken, userId)
+
+    private suspend fun request(
+        operation: String,
+        accessToken: String,
+        userId: String
+    ): OfflineLeaseStatus = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank() && userId.isNotBlank())
+        require(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()) {
+            "supabase_not_configured"
+        }
+        val nonceBytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val nonce = Base64.encodeToString(
+            nonceBytes,
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+        )
+        val body = JSONObject()
+            .put("operation", operation)
+            .put("proof_nonce", nonce)
+            .put("proof_signature", OfflineInstallationKey.base64Url(installationKey.signNonce(nonce)))
+        if (operation == "issue") {
+            body.put(
+                "public_key_spki",
+                OfflineInstallationKey.base64Url(installationKey.publicKeySpki())
+            )
+        } else {
+            body.put("key_thumbprint", installationKey.thumbprint())
+        }
+
+        val connection = (URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/offline-lease")
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+        }
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val statusCode = connection.responseCode
+            val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val response = JSONObject(responseText.ifBlank { "{}" })
+            if (statusCode !in 200..299) {
+                throw IllegalStateException(response.optString("error", "offline_lease_http_$statusCode"))
+            }
+            val token = response.getString("lease")
+            val serverTime = response.getLong("server_time")
+            store.save(userId, token, serverTime)
+            store.validate(userId) ?: error("offline_lease_verification_failed")
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
