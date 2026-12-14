@@ -18,6 +18,20 @@ begin
 end;
 $$;
 
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.profiles'::regclass
+      and conname = 'profiles_admin_operational_role_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_admin_operational_role_check
+      check (role <> 'admin' or operational_role is null);
+  end if;
+end;
+$;
+
 create index if not exists profiles_operational_role_active_idx
   on public.profiles (operational_role, full_name)
   where is_active = true and operational_role is not null;
