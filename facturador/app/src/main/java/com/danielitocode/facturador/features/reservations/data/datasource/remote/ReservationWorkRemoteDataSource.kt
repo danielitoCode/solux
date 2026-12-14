@@ -9,6 +9,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.AddMat
 import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -20,6 +21,11 @@ class ReservationWorkRemoteDataSource(
     private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
 ) {
     private val client get() = clientProvider.client
+
+    suspend fun currentUserId(): String? {
+        if (!clientProvider.isConfigured) return null
+        return client.auth.currentUserOrNull()?.id
+    }
 
     suspend fun getMaterialsProducts(): List<ConsumableProductDto> {
         clientProvider.assertConfigured()
