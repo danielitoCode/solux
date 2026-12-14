@@ -15,5 +15,6 @@ enum class MutationStatus {
     PENDING,
     RUNNING,
     FAILED,
+    REJECTED,
     CONFLICT
 }
