@@ -40,6 +40,7 @@ class MutationQueue(
         if (existing != null && existing.status != MutationStatus.FAILED.name) {
             return@runCatching QueueResult.Queued(existing.id)
         }
+        if (!networkMonitor.isOnline()) ensureOfflineLeaseScope(type, actorUserId)
         val id = insertPending(type, payload.toString(), idempotencyKey, actorUserId, lastError = null)
         syncScheduler.enqueueNow()
         QueueResult.Queued(id)
@@ -54,7 +55,7 @@ class MutationQueue(
         payload: JsonObject,
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
-        val actorUserId = executor.currentUserId() ?: error("Sesión no disponible")
+        val actorUserId = actorUserIdForEnqueue(type)
         val existing = dao.findByKey(idempotencyKey)
         if (existing != null && existing.actorUserId != actorUserId) {
             error("La operación pertenece a otra sesión")
@@ -76,10 +77,12 @@ class MutationQueue(
             val error = executed.exceptionOrNull() ?: IllegalStateException("Error de sincronización")
             if (isPermanentRejection(error)) throw error
             // Fallo transitorio en línea: encolar para reintento.
+            if (!networkMonitor.isOnline()) ensureOfflineLeaseScope(type, actorUserId)
             val id = insertPending(type, payloadJson, idempotencyKey, actorUserId, error.message)
             syncScheduler.enqueueNow()
             QueueResult.Queued(id)
         } else {
+            ensureOfflineLeaseScope(type, actorUserId)
             val id = insertPending(type, payloadJson, idempotencyKey, actorUserId, lastError = "offline")
             syncScheduler.enqueueNow()
             QueueResult.Queued(id)
@@ -140,11 +143,16 @@ class MutationQueue(
 
         val leaseUserId = offlineLeaseStore.storedUserId()
             ?: error("offline_lease_missing")
-        val lease = offlineLeaseStore.validate(leaseUserId)
-            ?: error("offline_lease_invalid_or_expired")
         if (authenticatedUserId != null && authenticatedUserId != leaseUserId) {
             error("offline_lease_user_mismatch")
         }
+        ensureOfflineLeaseScope(type, leaseUserId)
+        return leaseUserId
+    }
+
+    private fun ensureOfflineLeaseScope(type: String, userId: String) {
+        val lease = offlineLeaseStore.validate(userId)
+            ?: error("offline_lease_invalid_or_expired")
         val requiredScope = when (type) {
             MutationTypes.ADD_RESERVATION_MATERIAL -> "materials.update.assigned"
             MutationTypes.CLOSE_RESERVATION_JOB -> "jobs.close.assigned"
@@ -153,7 +161,6 @@ class MutationQueue(
         if (requiredScope == null || requiredScope !in lease.offlineScopes) {
             error("offline_scope_not_granted")
         }
-        return leaseUserId
     }
 
     private fun isPermanentRejection(error: Throwable): Boolean {
