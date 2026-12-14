@@ -74,7 +74,8 @@ val reservationsModule = module {
             remote = get(),
             mutationQueue = get(),
             materialsCache = get(),
-            networkMonitor = get()
+            networkMonitor = get(),
+            businessEstimateRepository = get()
         )
     }
 
