@@ -1,0 +1,198 @@
+package com.danielitocode.facturador.infrastructure.security
+
+import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import com.danielitocode.facturador.BuildConfig
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.json.JSONObject
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.Security
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+data class OfflineLeaseStatus(
+    val userId: String,
+    val role: String,
+    val expiresAtEpochSeconds: Long,
+    val offlineScopes: Set<String>
+)
+
+/** Persiste lease cifrado y verifica firma Ed25519, identidad y reloj monotónico. */
+class OfflineLeaseStore(context: Context) {
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun save(userId: String, token: String, serverTimeEpochSeconds: Long) {
+        require(userId.isNotBlank() && serverTimeEpochSeconds > 0)
+        verifySignature(token)
+        val publicKeyThumbprint = installationThumbprint()
+        val claims = claims(token)
+        require(claims.getString("sub") == userId) { "offline_lease_user_mismatch" }
+        require(claims.getString("installation_key_thumbprint") == publicKeyThumbprint) {
+            "offline_lease_installation_mismatch"
+        }
+        val payload = JSONObject()
+            .put("user_id", userId)
+            .put("token", token)
+            .put("server_time", serverTimeEpochSeconds)
+            .put("elapsed_realtime", SystemClock.elapsedRealtime())
+            .put("boot_count", bootCount())
+        val encrypted = encrypt(payload.toString().toByteArray(Charsets.UTF_8))
+        check(preferences.edit().putString(KEY_ENVELOPE, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()) {
+            "offline_lease_persistence_failed"
+        }
+    }
+
+    @Synchronized
+    fun validate(userId: String): OfflineLeaseStatus? {
+        val encoded = preferences.getString(KEY_ENVELOPE, null) ?: return null
+        return try {
+            val envelope = JSONObject(
+                decrypt(Base64.decode(encoded, Base64.NO_WRAP)).toString(Charsets.UTF_8)
+            )
+            if (envelope.getString("user_id") != userId) return null
+
+            val savedBoot = envelope.getInt("boot_count")
+            val currentBoot = bootCount()
+            val savedElapsed = envelope.getLong("elapsed_realtime")
+            val currentElapsed = SystemClock.elapsedRealtime()
+            // Reinicio o retroceso monotónico: exigir renovación online.
+            if (savedBoot < 0 || currentBoot < 0 || savedBoot != currentBoot || currentElapsed < savedElapsed) {
+                return null
+            }
+
+            val token = envelope.getString("token")
+            verifySignature(token)
+            val payload = claims(token)
+            if (payload.getString("sub") != userId ||
+                payload.getString("installation_key_thumbprint") != installationThumbprint() ||
+                !payload.getBoolean("offline_access")
+            ) return null
+
+            val serverNow = envelope.getLong("server_time") +
+                ((currentElapsed - savedElapsed) / 1000L)
+            val issuedAt = payload.getLong("iat")
+            val notBefore = payload.getLong("nbf")
+            val expiresAt = payload.getLong("exp")
+            if (serverNow < notBefore || serverNow < issuedAt - CLOCK_SKEW_SECONDS ||
+                serverNow >= expiresAt
+            ) return null
+
+            val scopesJson = payload.optJSONArray("offline_scopes")
+            val scopes = buildSet {
+                if (scopesJson != null) {
+                    for (index in 0 until scopesJson.length()) add(scopesJson.getString(index))
+                }
+            }
+            OfflineLeaseStatus(
+                userId = userId,
+                role = payload.getString("role"),
+                expiresAtEpochSeconds = expiresAt,
+                offlineScopes = scopes
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
+    fun clear() {
+        preferences.edit().remove(KEY_ENVELOPE).commit()
+    }
+
+    private fun verifySignature(token: String) {
+        val parts = token.split('.')
+        require(parts.size == 3) { "offline_lease_invalid_jwt" }
+        val header = JSONObject(decodeUrl(parts[0]).toString(Charsets.UTF_8))
+        require(header.optString("alg") == "EdDSA" && header.optString("typ") == "JWT") {
+            "offline_lease_invalid_algorithm"
+        }
+        require(BuildConfig.OFFLINE_LEASE_PUBLIC_KEY.isNotBlank()) {
+            "offline_lease_public_key_not_configured"
+        }
+        val publicKeyBytes = Base64.decode(BuildConfig.OFFLINE_LEASE_PUBLIC_KEY, Base64.DEFAULT)
+        val provider = BouncyCastleProvider()
+        val publicKey = KeyFactory.getInstance("Ed25519", provider)
+            .generatePublic(X509EncodedKeySpec(publicKeyBytes))
+        val verifier = Signature.getInstance("Ed25519", provider)
+        verifier.initVerify(publicKey)
+        verifier.update((parts[0] + "." + parts[1]).toByteArray(Charsets.US_ASCII))
+        require(verifier.verify(decodeUrl(parts[2]))) { "offline_lease_signature_invalid" }
+    }
+
+    private fun claims(token: String): JSONObject {
+        val payload = token.split('.')[1]
+        val result = JSONObject(decodeUrl(payload).toString(Charsets.UTF_8))
+        require(result.optString("aud") == AUDIENCE) { "offline_lease_invalid_audience" }
+        require(result.optString("iss").trimEnd('/') == BuildConfig.SUPABASE_URL.trimEnd('/')) {
+            "offline_lease_invalid_issuer"
+        }
+        return result
+    }
+
+    private fun installationThumbprint(): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(OfflineInstallationKey().publicKeySpki())
+            .joinToString("") { "%02x".format(it) }
+
+    private fun bootCount(): Int =
+        Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
+
+    private fun encrypt(plainText: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        val iv = cipher.iv
+        val encrypted = cipher.doFinal(plainText)
+        return iv + encrypted
+    }
+
+    private fun decrypt(cipherText: ByteArray): ByteArray {
+        require(cipherText.size > GCM_IV_BYTES) { "offline_lease_ciphertext_invalid" }
+        val iv = cipherText.copyOfRange(0, GCM_IV_BYTES)
+        val encrypted = cipherText.copyOfRange(GCM_IV_BYTES, cipherText.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, iv))
+        return cipher.doFinal(encrypted)
+    }
+
+    private fun encryptionKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(ENCRYPTION_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                ENCRYPTION_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun decodeUrl(value: String): ByteArray =
+        Base64.decode(value, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+
+    companion object {
+        private const val PREFERENCES = "solux_offline_lease"
+        private const val KEY_ENVELOPE = "encrypted_lease"
+        private const val ENCRYPTION_KEY_ALIAS = "solux_offline_lease_aes"
+        private const val GCM_IV_BYTES = 12
+        private const val AUDIENCE = "solux-android"
+        private const val CLOCK_SKEW_SECONDS = 30L
+    }
+}
