@@ -6,6 +6,8 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Custom
 import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
 import com.danielitocode.facturador.features.reservations.domain.entities.JobLaborLine
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -69,6 +71,50 @@ class InvoiceSnapshotCacheTest {
         assertEquals("Instalación", restored.labor.single().roleDescription)
         assertEquals(BigDecimal("2.50"), restored.customerMaterials.single().quantity)
         assertNotNull(restored.closeout?.materialsConfirmedAt)
+    }
+
+    @Test
+    fun reservationHeaderIsCachedWithInvoiceSnapshot() {
+        val reservation = Reservation(
+            id = "reservation-1",
+            trackingCode = "SLX-12345678",
+            customerName = "Cliente",
+            customerEmail = "cliente@example.com",
+            customerPhone = "+1 555 0100",
+            serviceCategory = "Instalación",
+            preferredDate = "2026-12-13",
+            preferredTimeSlot = "AM",
+            address = "Calle 1",
+            status = ReservationStatus.COMPLETED,
+            createdAt = "2026-12-01T10:00:00Z",
+            updatedAt = "2026-12-13T12:00:00Z"
+        )
+        val preview = CloseoutPreview(
+            materials = emptyList(),
+            labor = listOf(JobLaborLine("Instalación", 2.0, 50.0, "accrued")),
+            closeout = JobCloseout(
+                id = "closeout-1",
+                materialCost = 0.0,
+                materialsCharge = 0.0,
+                laborCost = 50.0,
+                laborCharge = 60.0,
+                otherCharge = 0.0,
+                totalCharge = 60.0,
+                estimatedMargin = 10.0,
+                notes = "",
+                closedAt = "2026-12-13T12:00:00Z",
+                materialsConfirmedAt = "2026-12-13T11:59:00Z"
+            )
+        )
+        val entity = InvoiceSnapshotEntity(
+            reservationId = reservation.id,
+            snapshotJson = preview.toInvoiceSnapshotJson(reservation)
+        )
+
+        assertEquals("SLX-12345678", entity.toReservation()?.trackingCode)
+        assertEquals("Cliente", entity.toReservation()?.customerName)
+        assertEquals(ReservationStatus.COMPLETED, entity.toReservation()?.status)
+        assertEquals("Instalación", entity.toCloseoutPreview().labor.single().roleDescription)
     }
 
     @Test(expected = IllegalArgumentException::class)
