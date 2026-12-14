@@ -14,5 +14,6 @@ object MutationTypes {
 enum class MutationStatus {
     PENDING,
     RUNNING,
-    FAILED
+    FAILED,
+    CONFLICT
 }
