@@ -73,6 +73,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun FinanceListRoute(
     onOpenCharge: (String) -> Unit,
+    onOpenInvoices: () -> Unit,
     viewModel: FinanceListViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,7 +87,8 @@ fun FinanceListRoute(
         errorMessage = state.errorMessage,
         onRefresh = viewModel::refresh,
         onToggleFilter = viewModel::toggleOutstandingFilter,
-        onOpenCharge = onOpenCharge
+        onOpenCharge = onOpenCharge,
+        onOpenInvoices = onOpenInvoices
     )
 }
 
@@ -105,6 +107,7 @@ fun FinanceListScreen(
     onRefresh: () -> Unit,
     onToggleFilter: () -> Unit,
     onOpenCharge: (String) -> Unit,
+    onOpenInvoices: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
@@ -146,6 +149,7 @@ fun FinanceListScreen(
                     }
                 },
                 actions = {
+                    androidx.compose.material3.TextButton(onClick = onOpenInvoices) { Text("Facturas") }
                     SoluxSpinningRefresh(
                         spinning = isLoading,
                         onClick = onRefresh,
