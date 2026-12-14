@@ -139,10 +139,10 @@ Deno.serve(async (req) => {
       .eq("user_id", authData.user.id).is("revoked_at", null);
     if (grantsError) return json(503, { error: "permissions_lookup_failed" });
     const activeGrants = (grants ?? []).filter((grant: any) => !grant.expires_at || Date.parse(grant.expires_at) > Date.now());
-    const role = profile.role === "admin" ? "admin" : profile.operational_role;
-    const scopes = role === "engineer"
+    const role = profile.role === "admin" ? "admin" : profile.operational_role === "engineer" ? "ingeniero" : "operador";
+    const scopes = role === "ingeniero"
       ? ["jobs.read.assigned", "materials.update.assigned", "labor.update.assigned", "jobs.close.assigned"]
-      : role === "operator"
+      : role === "operador"
         ? ["jobs.read.assigned", "materials.update.assigned"]
         : [];
 
