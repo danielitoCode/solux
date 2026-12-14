@@ -22,6 +22,7 @@ data class CreateReservationInput(
 interface ReservationRepository {
     suspend fun listOperationalUsers(role: String): Result<List<OperationalUser>>
     suspend fun getWorkAssignmentHistory(reservationId: String): Result<List<WorkAssignmentEvent>>
+    suspend fun getWorkAccess(reservationId: String): Result<com.danielitocode.facturador.features.reservations.domain.entities.ReservationWorkAccess>
     suspend fun assignEngineer(reservationId: String, engineerId: String?): Result<Unit>
     suspend fun setOperator(reservationId: String, operatorId: String, assigned: Boolean): Result<Unit>
     suspend fun getIncoming(): Result<List<Reservation>>
