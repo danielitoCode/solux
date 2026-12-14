@@ -8,6 +8,9 @@ import com.danielitocode.facturador.features.reservations.data.repository.Reserv
 import com.danielitocode.facturador.features.reservations.data.repository.BusinessEstimateRepositoryImpl
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetBusinessEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetBusinessEstimateSyncStatusUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ResolveBusinessEstimateConflictUseRemoteUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ResolveBusinessEstimateConflictKeepLocalUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveConsumableEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveCustomerProvidedMaterialUseCase
@@ -68,6 +71,9 @@ val reservationsModule = module {
     }
 
     factory { GetBusinessEstimateUseCase(repository = get()) }
+    factory { GetBusinessEstimateSyncStatusUseCase(repository = get()) }
+    factory { ResolveBusinessEstimateConflictUseRemoteUseCase(repository = get(), getSessionUser = get()) }
+    factory { ResolveBusinessEstimateConflictKeepLocalUseCase(repository = get(), getSessionUser = get()) }
     factory { ObserveBusinessEstimateUseCase(repository = get()) }
     factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get()) }
     factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get()) }
