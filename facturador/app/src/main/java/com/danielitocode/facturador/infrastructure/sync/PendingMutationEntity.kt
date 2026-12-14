@@ -21,6 +21,7 @@ data class PendingMutationEntity(
     val status: String = MutationStatus.PENDING.name,
     val attempts: Int = 0,
     val lastError: String? = null,
+    val actorUserId: String? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
     val updatedAtMs: Long = System.currentTimeMillis()
 )
