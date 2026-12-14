@@ -373,7 +373,7 @@ private fun DetailContent(
             }
         }
 
-        if (isAdmin) SoluxStaggered(index = 6, modifier = Modifier.fillMaxWidth()) {
+        if (isEngineer) SoluxStaggered(index = 6, modifier = Modifier.fillMaxWidth()) {
             JobCloseoutPanel(
                 reservationId = job.id,
                 status = job.status,
