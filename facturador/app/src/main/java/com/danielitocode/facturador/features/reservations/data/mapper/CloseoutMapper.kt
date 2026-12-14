@@ -4,12 +4,15 @@ import com.danielitocode.facturador.features.reservations.data.dto.CloseoutMater
 import com.danielitocode.facturador.features.reservations.data.dto.CustomerProvidedMaterialDto
 import com.danielitocode.facturador.features.reservations.data.dto.JobCloseoutDto
 import com.danielitocode.facturador.features.reservations.data.dto.JobLaborDto
+import com.danielitocode.facturador.features.reservations.data.dto.InvoiceReservationSnapshotDto
 import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import java.math.BigDecimal
 import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
 import com.danielitocode.facturador.features.reservations.domain.entities.JobLaborLine
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 
 fun JobLaborDto.toDomain(): JobLaborLine = JobLaborLine(
     roleDescription = roleDescription,
@@ -55,4 +58,21 @@ fun CustomerProvidedMaterialDto.toCustomerProvidedMaterial(): CustomerProvidedMa
     unit = unit,
     recordedBy = recordedBy,
     notes = notes.orEmpty()
+)
+
+fun InvoiceReservationSnapshotDto.toDomain(): Reservation = Reservation(
+    id = id,
+    trackingCode = trackingCode,
+    customerName = customerName,
+    customerEmail = customerEmail,
+    customerPhone = customerPhone,
+    serviceCategory = serviceCategory,
+    preferredDate = preferredDate,
+    preferredTimeSlot = preferredTimeSlot,
+    address = address,
+    notes = notes,
+    status = ReservationStatus.fromDb(status),
+    assignedTo = assignedTo,
+    createdAt = createdAt,
+    updatedAt = updatedAt
 )
