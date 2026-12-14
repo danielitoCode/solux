@@ -126,11 +126,11 @@ fun WorkAssignmentPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (state.errorMessage != null) {
-                Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
+            state.errorMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
             }
-            if (state.successMessage != null) {
-                Text(state.successMessage, color = MaterialTheme.colorScheme.primary)
+            state.successMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
