@@ -44,20 +44,16 @@ class BusinessEstimateRepositoryImpl(
         val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
         val state = dao.getSyncState(reservationId)
             ?: BusinessEstimateSyncStateEntity(reservationId = reservationId)
-        if (state.hasLocalChanges) {
-            if (snapshot.version != state.remoteVersion) {
-                dao.insertSyncStateIfAbsent(state)
-                dao.markConflict(reservationId, snapshot.version)
-            }
-            return getSyncStatus(reservationId)
-        }
-        dao.replaceFromRemote(
+        val applied = dao.applyRemoteIfNoLocalChanges(
             reservationId = reservationId,
             labor = snapshot.labor,
             consumables = snapshot.consumables,
             customerMaterials = snapshot.customerMaterials,
             version = snapshot.version
         )
+        if (!applied && snapshot.version != state.remoteVersion) {
+            dao.markConflict(reservationId, snapshot.version)
+        }
         return getSyncStatus(reservationId)
     }
 
@@ -85,10 +81,12 @@ class BusinessEstimateRepositoryImpl(
 
     override suspend fun resolveConflictKeepLocal(reservationId: String) {
         val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
+        val currentState = dao.getSyncState(reservationId)
         dao.upsertSyncState(
             BusinessEstimateSyncStateEntity(
                 reservationId = reservationId,
                 remoteVersion = snapshot.version,
+                localRevision = (currentState?.localRevision ?: 0L) + 1L,
                 hasLocalChanges = true,
                 hasConflict = false,
                 conflictRemoteVersion = null
@@ -115,20 +113,19 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun saveLabor(estimate: LaborEstimate) {
-        dao.replaceLaborEstimate(estimate.reservationId, estimate.toRoomEntity())
+        dao.replaceLaborEstimateAndMarkLocal(estimate.reservationId, estimate.toRoomEntity())
         enqueueSnapshot(estimate.reservationId)
     }
 
     override suspend fun saveConsumable(estimate: ConsumableEstimate) {
-        dao.upsertConsumableEstimate(estimate.toRoomEntity())
+        dao.upsertConsumableAndMarkLocal(estimate.toRoomEntity())
         enqueueSnapshot(estimate.reservationId)
     }
 
     override suspend fun removeConsumable(reservationId: String, estimateId: String) {
         dao.getConsumableEstimate(estimateId)?.let {
             require(it.reservationId == reservationId) { "El consumible no pertenece al trabajo." }
-            dao.unlinkCustomerMaterialsFromEstimate(estimateId)
-            dao.deleteConsumableEstimate(estimateId)
+            dao.removeConsumableAndMarkLocal(reservationId, estimateId)
             enqueueSnapshot(reservationId)
         }
     }
@@ -140,14 +137,14 @@ class BusinessEstimateRepositoryImpl(
                 "La previsión vinculada no existe o pertenece a otro trabajo."
             }
         }
-        dao.upsertCustomerProvidedMaterial(material.toRoomEntity())
+        dao.upsertCustomerMaterialAndMarkLocal(material.toRoomEntity())
         enqueueSnapshot(material.reservationId)
     }
 
     override suspend fun removeCustomerProvidedMaterial(reservationId: String, materialId: String) {
         dao.getCustomerProvidedMaterial(materialId)?.let {
             require(it.reservationId == reservationId) { "El material no pertenece al trabajo." }
-            dao.deleteCustomerProvidedMaterial(materialId)
+            dao.removeCustomerMaterialAndMarkLocal(reservationId, materialId)
             enqueueSnapshot(reservationId)
         }
     }
@@ -168,7 +165,7 @@ class BusinessEstimateRepositoryImpl(
             it.consumableEstimateId == null || it.consumableEstimateId in estimateIds
         }) { "Material cliente vinculado a previsión inexistente." }
 
-        dao.replaceBusinessEstimate(
+        dao.replaceBusinessEstimateAndMarkLocal(
             reservationId = reservationId,
             labor = estimate.labor?.toRoomEntity(),
             consumables = estimate.consumables.map { it.toRoomEntity() },
@@ -178,8 +175,6 @@ class BusinessEstimateRepositoryImpl(
     }
 
     private suspend fun enqueueSnapshot(reservationId: String) {
-        dao.insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
-        dao.markLocalChanges(reservationId)
         val localRevision = dao.getSyncState(reservationId)?.localRevision
             ?: error("No existe estado local de sincronización.")
         val estimate = getByReservation(reservationId)
