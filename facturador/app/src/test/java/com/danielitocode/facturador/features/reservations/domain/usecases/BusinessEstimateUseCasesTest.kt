@@ -10,9 +10,18 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationWorkAccess
+import com.danielitocode.facturador.features.reservations.domain.entities.OperationalUser
+import com.danielitocode.facturador.features.reservations.domain.entities.WorkAssignmentEvent
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimate
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateSyncStatus
+import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
+import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -25,11 +34,14 @@ import org.junit.Test
 class BusinessEstimateUseCasesTest {
 
     @Test
-    fun saveBusinessEstimate_allowsActiveAdmin() = runBlocking {
+    fun saveBusinessEstimate_allowsAssignedEngineer() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val useCase = SaveBusinessEstimateUseCase(
             repository,
-            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN, active = true)))
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
+            ))
         )
 
         val result = useCase("job-1", BusinessEstimate())
@@ -39,39 +51,77 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
-    fun saveBusinessEstimate_rejectsOperator() = runBlocking {
+    fun saveBusinessEstimate_allowsAssignedOperatorForConsumables() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val useCase = SaveBusinessEstimateUseCase(
             repository,
-            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.SUPPORT, active = true)))
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
+            ))
         )
 
         val result = useCase("job-1", BusinessEstimate())
 
-        assertTrue(result.isFailure)
-        assertFalse(repository.saveAllCalled)
+        assertTrue(result.isSuccess)
+        assertTrue(repository.saveAllCalled)
     }
 
     @Test
-    fun saveBusinessEstimate_rejectsInactiveAdmin() = runBlocking {
+    fun saveBusinessEstimate_rejectsAdminAndUnassignedOperator() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
-        val useCase = SaveBusinessEstimateUseCase(
+        val adminUseCase = SaveBusinessEstimateUseCase(
             repository,
-            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN, active = false)))
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
+            ))
+        )
+        val operatorUseCase = SaveBusinessEstimateUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
+            ))
         )
 
-        val result = useCase("job-1", BusinessEstimate())
-
-        assertTrue(result.isFailure)
+        assertTrue(adminUseCase("job-1", BusinessEstimate()).isFailure)
+        assertTrue(operatorUseCase("job-1", BusinessEstimate()).isFailure)
         assertFalse(repository.saveAllCalled)
     }
 
     @Test
-    fun resolveConflictUseRemote_allowsActiveAdmin() = runBlocking {
+    fun saveLaborEstimate_requiresAssignedEngineer() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val engineerUseCase = SaveLaborEstimateUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
+            ))
+        )
+        val operatorUseCase = SaveLaborEstimateUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
+            ))
+        )
+
+        val estimate = LaborEstimate(reservationId = "job-1")
+        assertTrue(engineerUseCase(estimate).isSuccess)
+        assertTrue(operatorUseCase(estimate).isFailure)
+    }
+
+    @Test
+    fun resolveConflictUseRemote_allowsAssignedEngineer() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val useCase = ResolveBusinessEstimateConflictUseRemoteUseCase(
             repository,
-            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN, active = true)))
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
+            ))
         )
 
         val result = useCase("job-1")
@@ -81,11 +131,14 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
-    fun resolveConflictKeepLocal_rejectsOperator() = runBlocking {
+    fun resolveConflictKeepLocal_rejectsUnassignedOperator() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val useCase = ResolveBusinessEstimateConflictKeepLocalUseCase(
             repository,
-            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.SUPPORT, active = true)))
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(
+                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
+            ))
         )
 
         val result = useCase("job-1")
@@ -94,7 +147,7 @@ class BusinessEstimateUseCasesTest {
         assertFalse(repository.keepLocalCalled)
     }
 
-    private fun user(role: UserRole, active: Boolean) = User(
+    private fun user(role: UserRole, active: Boolean = true) = User(
         id = "staff-1",
         email = "staff@example.com",
         fullName = "Staff",
@@ -113,6 +166,31 @@ class BusinessEstimateUseCasesTest {
         override fun observeAuthState(): Flow<User?> = emptyFlow()
         override fun observePermissionRevision(): Flow<Long> = emptyFlow()
         override fun hasFeature(feature: FeatureKey, access: FeatureAccess) = false
+    }
+
+    private class FakeReservationRepository(
+        private val workAccess: ReservationWorkAccess
+    ) : ReservationRepository {
+        override suspend fun getWorkAccess(reservationId: String) = Result.success(workAccess)
+        override suspend fun listOperationalUsers(role: String) = Result.success(emptyList<OperationalUser>())
+        override suspend fun getWorkAssignmentHistory(reservationId: String) = Result.success(emptyList<WorkAssignmentEvent>())
+        override suspend fun assignEngineer(reservationId: String, engineerId: String?) = Result.success(Unit)
+        override suspend fun setOperator(reservationId: String, operatorId: String, assigned: Boolean) = Result.success(Unit)
+        override suspend fun getIncoming(): Result<List<Reservation>> = error("unused")
+        override suspend fun getById(id: String): Result<Reservation> = error("unused")
+        override suspend fun getByTrackingCode(code: String): Result<Reservation> = error("unused")
+        override suspend fun create(input: CreateReservationInput): Result<SyncWrite<Reservation>> = error("unused")
+        override suspend fun updateStatus(id: String, status: ReservationStatus): Result<SyncWrite<Reservation>> = error("unused")
+        override suspend fun updateCriteria(
+            id: String,
+            notes: String?,
+            preferredDate: String?,
+            preferredTimeSlot: String?,
+            serviceCategory: String?,
+            assignedTo: String?
+        ): Result<Reservation> = error("unused")
+        override suspend fun setMaterials(id: String, materials: List<ReservationMaterial>): Result<Reservation> = error("unused")
+        override suspend fun cancel(id: String, reason: String?): Result<Reservation> = error("unused")
     }
 
     private class FakeBusinessEstimateRepository : BusinessEstimateRepository {
