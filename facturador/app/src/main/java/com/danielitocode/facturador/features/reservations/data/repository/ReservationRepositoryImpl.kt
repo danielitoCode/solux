@@ -26,6 +26,44 @@ class ReservationRepositoryImpl(
     private val mutationQueue: MutationQueue
 ) : ReservationRepository {
 
+
+    override suspend fun listOperationalUsers(role: String) = runCatching {
+        remote.listOperationalUsers(role).map {
+            com.danielitocode.facturador.features.reservations.domain.entities.OperationalUser(
+                id = it.id,
+                fullName = it.fullName,
+                email = it.email,
+                operationalRole = it.operationalRole
+            )
+        }
+    }
+
+    override suspend fun getWorkAssignmentHistory(reservationId: String) = runCatching {
+        remote.getWorkAssignmentHistory(reservationId).map {
+            com.danielitocode.facturador.features.reservations.domain.entities.WorkAssignmentEvent(
+                eventId = it.eventId,
+                eventType = it.eventType,
+                targetUserId = it.targetUserId,
+                targetName = it.targetName,
+                targetRole = it.targetRole,
+                actorId = it.actorId,
+                actorName = it.actorName,
+                createdAt = it.createdAt
+            )
+        }
+    }
+
+    override suspend fun assignEngineer(reservationId: String, engineerId: String?): Result<Unit> =
+        runCatching { remote.assignEngineer(reservationId, engineerId) }
+
+    override suspend fun setOperator(
+        reservationId: String,
+        operatorId: String,
+        assigned: Boolean
+    ): Result<Unit> = runCatching {
+        remote.setOperator(reservationId, operatorId, assigned)
+    }
+
     override suspend fun getIncoming(): Result<List<Reservation>> = runCatching {
         val userId = remote.currentUserId() ?: error("Sesión no disponible")
         if (networkMonitor.isOnline()) {
