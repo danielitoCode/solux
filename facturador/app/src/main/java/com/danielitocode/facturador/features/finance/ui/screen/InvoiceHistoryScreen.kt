@@ -1,0 +1,209 @@
+package com.danielitocode.facturador.features.finance.ui.screen
+
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.infrastructure.cache.toCloseoutPreview
+import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
+import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
+import java.io.File
+import java.text.NumberFormat
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
+
+@Composable
+fun InvoiceHistoryRoute(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val database: FacturadorDatabase = koinInject()
+    val getSessionUser: GetSessionUserUseCase = koinInject()
+    var query by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var entries by remember { mutableStateOf(emptyList<InvoiceHistoryEntry>()) }
+    val generator = remember { InvoicePdfGenerator() }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        error = null
+        try {
+            val user = getSessionUser().getOrThrow()
+                ?: error("Sesión no disponible")
+            entries = withContext(Dispatchers.IO) {
+                val reservations = database.reservationCacheDao().listAll(user.id)
+                    .associateBy { it.id }
+                database.invoiceSnapshotDao().listAll().mapNotNull { snapshot ->
+                    val reservation = reservations[snapshot.reservationId] ?: return@mapNotNull null
+                    val preview = snapshot.toCloseoutPreview()
+                    val closeout = preview.closeout ?: return@mapNotNull null
+                    if (closeout.materialsConfirmedAt.isNullOrBlank()) return@mapNotNull null
+                    InvoiceHistoryEntry(
+                        reservationId = reservation.id,
+                        trackingCode = reservation.trackingCode,
+                        customerName = reservation.customerName,
+                        serviceCategory = reservation.serviceCategory,
+                        closedAt = closeout.closedAt,
+                        total = closeout.totalCharge,
+                        pdf = generator.existingFile(context.filesDir, reservation.id)
+                    )
+                }
+            }
+        } catch (failure: Exception) {
+            error = failure.message ?: "No se pudo cargar el historial."
+        } finally {
+            loading = false
+        }
+    }
+
+    val filtered = remember(entries, query) {
+        val term = query.trim().lowercase(Locale.ROOT)
+        if (term.isBlank()) entries else entries.filter {
+            it.customerName.lowercase(Locale.ROOT).contains(term) ||
+                it.trackingCode.lowercase(Locale.ROOT).contains(term) ||
+                it.reservationId.lowercase(Locale.ROOT).contains(term)
+        }
+    }
+    val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
+
+    InvoiceHistoryContent(
+        query = query,
+        onQueryChange = { query = it },
+        loading = loading,
+        error = error,
+        entries = filtered,
+        money = money,
+        onBack = onBack,
+        onOpen = { entry -> sharePdf(context, entry.pdf) }
+    )
+}
+
+private data class InvoiceHistoryEntry(
+    val reservationId: String,
+    val trackingCode: String,
+    val customerName: String,
+    val serviceCategory: String,
+    val closedAt: String,
+    val total: Double,
+    val pdf: File
+)
+
+private fun sharePdf(context: android.content.Context, file: File) {
+    check(file.isFile) { "PDF no disponible en este dispositivo." }
+    val uri = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        file
+    )
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newUri(context.contentResolver, file.name, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, "Compartir factura PDF"))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InvoiceHistoryContent(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    loading: Boolean,
+    error: String?,
+    entries: List<InvoiceHistoryEntry>,
+    money: NumberFormat,
+    onBack: () -> Unit,
+    onOpen: (InvoiceHistoryEntry) -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Historial de facturas") },
+                navigationIcon = {
+                    androidx.compose.material3.TextButton(onClick = onBack) { Text("Volver") }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Buscar cliente, trabajo o referencia") },
+                singleLine = true
+            )
+            when {
+                loading -> CircularProgressIndicator()
+                error != null -> Text(error, color = MaterialTheme.colorScheme.error)
+                entries.isEmpty() -> Text(
+                    "No hay facturas confirmadas disponibles en este dispositivo.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(entries, key = { it.reservationId }) { entry ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(entry.customerName, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "${entry.trackingCode} · ${entry.serviceCategory}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text("Cierre: ${entry.closedAt}", style = MaterialTheme.typography.bodySmall)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(money.format(entry.total), style = MaterialTheme.typography.titleMedium)
+                                    Button(
+                                        onClick = { onOpen(entry) },
+                                        enabled = entry.pdf.isFile
+                                    ) { Text(if (entry.pdf.isFile) "Compartir PDF" else "PDF no guardado") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
