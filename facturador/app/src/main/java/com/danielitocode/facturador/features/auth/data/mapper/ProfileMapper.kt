@@ -8,11 +8,11 @@ import com.danielitocode.facturador.features.auth.domain.entities.UserPermission
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 
 fun ProfileDto.toDomain(): User {
-    val mappedRole = when (role.lowercase()) {
-        "admin" -> UserRole.ADMIN
-        "support" -> UserRole.SUPPORT
-        "sales" -> UserRole.SALES
-        else -> UserRole.SALES
+    val mappedRole = when {
+        role.equals("admin", ignoreCase = true) -> UserRole.ADMIN
+        operationalRole.equals("engineer", ignoreCase = true) -> UserRole.ENGINEER
+        operationalRole.equals("operator", ignoreCase = true) -> UserRole.OPERATOR
+        else -> error("Perfil staff sin rol operativo asignado")
     }
     return User(
         id = id,
