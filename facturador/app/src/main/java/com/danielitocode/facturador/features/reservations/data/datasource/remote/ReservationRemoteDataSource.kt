@@ -3,6 +3,7 @@ package com.danielitocode.facturador.features.reservations.data.datasource.remot
 import com.danielitocode.facturador.features.reservations.data.dto.ReservationDto
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -13,6 +14,11 @@ class ReservationRemoteDataSource(
     private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
 ) {
     private val client get() = clientProvider.client
+
+    suspend fun currentUserId(): String? {
+        if (!clientProvider.isConfigured) return null
+        return client.auth.currentUserOrNull()?.id
+    }
 
     suspend fun listAll(): List<ReservationDto> {
         clientProvider.assertConfigured()
@@ -36,20 +42,13 @@ class ReservationRemoteDataSource(
 
     suspend fun getByTrackingCode(code: String): ReservationDto? {
         clientProvider.assertConfigured()
-        return try {
-            val data = client.postgrest.rpc(
-                function = "get_reservation_by_tracking",
-                parameters = buildJsonObject { put("p_code", code) }
-            ).decodeList<ReservationDto>()
-            data.firstOrNull()
-        } catch (_: Exception) {
-            client
-                .from("reservations")
-                .select {
-                    filter { eq("tracking_code", code) }
-                }
-                .decodeSingleOrNull()
-        }
+        // Consulta directa: RLS limita el trabajo al usuario asignado.
+        return client
+            .from("reservations")
+            .select {
+                filter { eq("tracking_code", code) }
+            }
+            .decodeSingleOrNull()
     }
 
     suspend fun createReservation(
