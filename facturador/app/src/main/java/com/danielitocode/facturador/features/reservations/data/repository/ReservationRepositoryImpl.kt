@@ -145,6 +145,7 @@ class ReservationRepositoryImpl(
             } catch (error: Exception) {
                 if (error.isAuthorizationFailure()) {
                     cache.clearRemoteForUser(userId)
+                    cache.clearWorkAccessForUser(userId)
                     throw error
                 }
                 cache.listIncoming(userId).map { it.toDomain() }
@@ -173,6 +174,7 @@ class ReservationRepositoryImpl(
                 if (e is NoSuchElementException) throw e
                 if (e.isAuthorizationFailure()) {
                     cache.deleteForUser(id, userId)
+                    cache.deleteWorkAccess(id, userId)
                     throw e
                 }
                 cache.getById(id, userId)?.toDomain() ?: throw e
@@ -198,7 +200,9 @@ class ReservationRepositoryImpl(
             } catch (e: Exception) {
                 if (e is NoSuchElementException) throw e
                 if (e.isAuthorizationFailure()) {
+                    val cached = cache.getByTrackingCode(code, userId)
                     cache.deleteByTrackingCodeForUser(code, userId)
+                    cached?.let { cache.deleteWorkAccess(it.id, userId) }
                     throw e
                 }
                 cache.getByTrackingCode(code, userId)?.toDomain() ?: throw e
