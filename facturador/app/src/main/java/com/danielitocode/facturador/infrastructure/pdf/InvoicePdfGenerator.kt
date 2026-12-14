@@ -96,24 +96,23 @@ class InvoicePdfGenerator {
             val col1 = left
             val col2 = 222f
             val col3 = 392f
-            metaBlock(col1, "CLIENTE", listOf(reservation.customerName, reservation.customerEmail, reservation.customerPhone))
-            metaBlock(col2, "FACTURA / TRABAJO", listOf(closeoutId.take(8).uppercase(Locale.US), reservation.trackingCode, reservation.serviceCategory, reservation.address))
-            metaBlock(col3, "FECHA DE EMISIÓN", listOf(formatDate(closedAt), "Referencia:", reservation.id))
-            y += 10f
+            val top = y
+            val bottom1 = metaBlock(col1, "CLIENTE", listOf(reservation.customerName, reservation.customerEmail, reservation.customerPhone), 160f, top)
+            val bottom2 = metaBlock(col2, "FACTURA / TRABAJO", listOf(closeoutId.take(8).uppercase(Locale.US), reservation.trackingCode, reservation.serviceCategory, reservation.address), 155f, top)
+            val bottom3 = metaBlock(col3, "FECHA DE EMISIÓN", listOf(formatDate(closedAt), "Referencia:", reservation.id), 155f, top)
+            y = maxOf(bottom1, bottom2, bottom3) + 10f
         }
 
-        private fun metaBlock(x: Float, label: String, values: List<String>) {
-            val c = canvas ?: return
-            c.drawText(label, x, y, smallBold)
-            var lineY = y + 15f
+        private fun metaBlock(x: Float, label: String, values: List<String>, maxWidth: Float, top: Float): Float {
+            val c = canvas ?: return top
+            c.drawText(label, x, top, smallBold)
+            var lineY = top + 15f
             values.filter { it.isNotBlank() }.forEach { value ->
-                drawWrapped(value, x, lineY, if (x == left) 160f else if (x == col2Anchor) 155f else 155f, body, 12f)
-                lineY += 13f
+                val lines = drawWrapped(value, x, lineY, maxWidth, body, 12f)
+                lineY += maxOf(13f, lines * 12f)
             }
-            y = maxOf(y, lineY)
+            return lineY
         }
-
-        private val col2Anchor = 222f
 
         fun section(title: String) {
             ensure(34f)
@@ -132,7 +131,7 @@ class InvoicePdfGenerator {
             }
             lines.forEach { line ->
                 ensure(26f)
-                drawWrapped(line.roleDescription, left, y + 12f, 300f, body, 12f)
+                val descriptionLines = drawWrapped(line.roleDescription, left, y + 12f, 300f, body, 12f)
                 val hours = NumberFormat.getNumberInstance(Locale.US).format(line.hours)
                 (canvas ?: return).drawText(hours, 460f - body.measureText(hours), y + 12f, body)
                 val status = when (line.status) {
@@ -141,7 +140,7 @@ class InvoicePdfGenerator {
                     else -> "Devengada"
                 }
                 (canvas ?: return).drawText(status, 548f - body.measureText(status), y + 12f, body)
-                y += 23f
+                y += maxOf(23f, descriptionLines * 12f + 10f)
                 line()
             }
         }
@@ -162,12 +161,12 @@ class InvoicePdfGenerator {
 
         fun billRow(description: String, quantity: String, unitPrice: String, amount: String) {
             ensure(30f)
-            drawWrapped(description, left, y + 12f, 235f, body, 12f)
+            val descriptionLines = drawWrapped(description, left, y + 12f, 235f, body, 12f)
             val qtyPaint = body
             (canvas ?: return).drawText(quantity, 378f - qtyPaint.measureText(quantity), y + 12f, qtyPaint)
             (canvas ?: return).drawText(unitPrice, 468f - qtyPaint.measureText(unitPrice), y + 12f, qtyPaint)
             (canvas ?: return).drawText(amount, right - qtyPaint.measureText(amount), y + 12f, bold)
-            y += 23f
+            y += maxOf(23f, descriptionLines * 12f + 10f)
             line()
         }
 
@@ -181,10 +180,10 @@ class InvoicePdfGenerator {
             lines.forEach { item ->
                 ensure(26f)
                 val description = if (item.notes.isBlank()) item.description else "${item.description} · ${item.notes}"
-                drawWrapped(description, left, y + 12f, 350f, body, 12f)
+                val descriptionLines = drawWrapped(description, left, y + 12f, 350f, body, 12f)
                 val qty = "${item.quantity.stripTrailingZeros().toPlainString()} ${item.unit}"
                 (canvas ?: return).drawText(qty, right - body.measureText(qty), y + 12f, body)
-                y += 23f
+                y += maxOf(23f, descriptionLines * 12f + 10f)
                 line()
             }
         }
@@ -211,6 +210,7 @@ class InvoicePdfGenerator {
                 "Esta factura acredita el cargo registrado, no el pago. Los pagos se registran en Finanzas.",
                 left, y, right - left, muted, 12f
             )
+            finishPage()
         }
 
         private fun tableHeader(labels: List<String>, positions: List<Float>) {
