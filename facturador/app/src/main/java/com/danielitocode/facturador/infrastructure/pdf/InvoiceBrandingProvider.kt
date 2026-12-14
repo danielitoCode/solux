@@ -94,7 +94,7 @@ class InvoiceBrandingProvider(
                 readTimeout = 5_000
             }.getInputStream().use { input ->
                 val temporary = File(logoFile.parentFile, "company-logo.tmp")
-                temporary.outputStream().use(input::copyTo)
+                temporary.outputStream().use { output -> input.copyTo(output) }
                 if (temporary.length() in 1..2_097_152) {
                     temporary.copyTo(logoFile, overwrite = true)
                 }
