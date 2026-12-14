@@ -73,6 +73,7 @@ class AuthRepositoryImpl(
         }
         mutex.withLock { invalidateCache() }
         remote.signIn(email, password)
+        suppressOfflineRestore = false
         val userId = remote.currentUserId()
             ?: error("No user returned after sign-in")
         val previousLeaseUserId = offlineLeaseStore.storedUserId()
