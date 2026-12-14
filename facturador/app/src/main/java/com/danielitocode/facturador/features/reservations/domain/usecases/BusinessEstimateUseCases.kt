@@ -43,7 +43,7 @@ class ResolveBusinessEstimateConflictKeepLocalUseCase(
     private val getSessionUser: GetSessionUserUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
-        requireAdmin(getSessionUser)
+        requireOperationalMember(getSessionUser)
         repository.resolveConflictKeepLocal(reservationId)
     }
 }
@@ -63,7 +63,7 @@ class SaveBusinessEstimateUseCase(
         reservationId: String,
         estimate: BusinessEstimate
     ): Result<Unit> = runCatching {
-        requireAdmin(getSessionUser)
+        requireOperationalMember(getSessionUser)
         repository.saveAll(reservationId, estimate)
     }
 }
@@ -73,7 +73,7 @@ class SaveLaborEstimateUseCase(
     private val getSessionUser: GetSessionUserUseCase
 ) {
     suspend operator fun invoke(estimate: LaborEstimate): Result<Unit> = runCatching {
-        requireAdmin(getSessionUser)
+        requireEngineer(getSessionUser)
         repository.saveLabor(estimate)
     }
 }
@@ -83,7 +83,7 @@ class SaveConsumableEstimateUseCase(
     private val getSessionUser: GetSessionUserUseCase
 ) {
     suspend operator fun invoke(estimate: ConsumableEstimate): Result<Unit> = runCatching {
-        requireAdmin(getSessionUser)
+        requireOperationalMember(getSessionUser)
         repository.saveConsumable(estimate)
     }
 }
@@ -94,7 +94,7 @@ class RemoveConsumableEstimateUseCase(
 ) {
     suspend operator fun invoke(reservationId: String, estimateId: String): Result<Unit> =
         runCatching {
-            requireAdmin(getSessionUser)
+            requireOperationalMember(getSessionUser)
             repository.removeConsumable(reservationId, estimateId)
         }
 }
@@ -105,9 +105,9 @@ class SaveCustomerProvidedMaterialUseCase(
 ) {
     suspend operator fun invoke(material: CustomerProvidedMaterial): Result<Unit> =
         runCatching {
-            val admin = requireAdmin(getSessionUser)
-            require(material.recordedBy == admin.id) {
-                "El autor del aporte debe coincidir con el usuario administrador activo."
+            val user = requireOperationalMember(getSessionUser)
+            require(material.recordedBy == user.id) {
+                "El autor del aporte debe coincidir con el usuario activo."
             }
             repository.saveCustomerProvidedMaterial(material)
         }
@@ -119,7 +119,7 @@ class RemoveCustomerProvidedMaterialUseCase(
 ) {
     suspend operator fun invoke(reservationId: String, materialId: String): Result<Unit> =
         runCatching {
-            requireAdmin(getSessionUser)
+            requireOperationalMember(getSessionUser)
             repository.removeCustomerProvidedMaterial(reservationId, materialId)
         }
 }
