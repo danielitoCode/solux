@@ -70,6 +70,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.ui.model.labelEs
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobDetailViewModel
+import com.danielitocode.facturador.features.reservations.ui.screen.LaborEstimateEditorPanel
 import com.danielitocode.facturador.ui.foundation.SoluxBackdrop
 import com.danielitocode.facturador.ui.foundation.SoluxChoiceChip
 import com.danielitocode.facturador.ui.foundation.SoluxHeroIcon
@@ -329,6 +330,13 @@ private fun DetailContent(
         // Asignaciones: admin gestiona Ingeniero; Ingeniero gestiona operadores.
         SoluxStaggered(index = 3, modifier = Modifier.fillMaxWidth()) {
             WorkAssignmentPanel(reservationId = job.id)
+        }
+
+        // Presupuesto de mano de obra: solo Ingeniero responsable.
+        if (isEngineer && !terminal) {
+            SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
+                LaborEstimateEditorPanel(reservationId = job.id)
+            }
         }
 
         // Estado
