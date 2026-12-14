@@ -27,52 +27,62 @@ class ReservationRepositoryImpl(
 ) : ReservationRepository {
 
     override suspend fun getIncoming(): Result<List<Reservation>> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         if (networkMonitor.isOnline()) {
             try {
                 val remoteList = remote.listAll().map { it.toDomain() }
-                cache.replaceAll(remoteList.map { it.toCacheEntity() })
+                cache.replaceAll(remoteList.map { it.toCacheEntity().copy(accessUserId = userId) }, userId)
                 remoteList.filter {
                     it.status != ReservationStatus.COMPLETED &&
                         it.status != ReservationStatus.CANCELLED
                 }
             } catch (_: Exception) {
-                cache.listIncoming().map { it.toDomain() }
+                cache.listIncoming(userId).map { it.toDomain() }
                     .ifEmpty { throw IllegalStateException("Sin trabajos en caché") }
             }
         } else {
-            cache.listIncoming().map { it.toDomain() }
+            cache.listIncoming(userId).map { it.toDomain() }
                 .ifEmpty { error("Sin conexión y sin trabajos en caché") }
         }
     }
 
     override suspend fun getById(id: String): Result<Reservation> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         if (networkMonitor.isOnline()) {
             try {
-                val remoteItem = remote.getById(id)?.toDomain()
-                    ?: error("Trabajo no encontrado")
-                cache.upsert(remoteItem.toCacheEntity())
+                val dto = remote.getById(id)
+                if (dto == null) {
+                    cache.deleteForUser(id, userId)
+                    throw NoSuchElementException("Trabajo no encontrado")
+                }
+                val remoteItem = dto.toDomain()
+                cache.upsert(remoteItem.toCacheEntity().copy(accessUserId = userId))
                 remoteItem
             } catch (e: Exception) {
-                cache.getById(id)?.toDomain() ?: throw e
+                if (e is NoSuchElementException) throw e
+                cache.getById(id, userId)?.toDomain() ?: throw e
             }
         } else {
-            cache.getById(id)?.toDomain()
+            cache.getById(id, userId)?.toDomain()
                 ?: error("Sin conexión y trabajo no está en caché")
         }
     }
 
     override suspend fun getByTrackingCode(code: String): Result<Reservation> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         if (networkMonitor.isOnline()) {
             try {
-                val remoteItem = remote.getByTrackingCode(code)?.toDomain()
-                    ?: error("Código de seguimiento no encontrado")
-                cache.upsert(remoteItem.toCacheEntity())
+                val dto = remote.getByTrackingCode(code)
+                if (dto == null) throw NoSuchElementException("Código de seguimiento no encontrado")
+                val remoteItem = dto.toDomain()
+                cache.upsert(remoteItem.toCacheEntity().copy(accessUserId = userId))
                 remoteItem
             } catch (e: Exception) {
-                cache.getByTrackingCode(code)?.toDomain() ?: throw e
+                if (e is NoSuchElementException) throw e
+                cache.getByTrackingCode(code, userId)?.toDomain() ?: throw e
             }
         } else {
-            cache.getByTrackingCode(code)?.toDomain()
+            cache.getByTrackingCode(code, userId)?.toDomain()
                 ?: error("Sin conexión y código no está en caché")
         }
     }
@@ -86,6 +96,7 @@ class ReservationRepositoryImpl(
         require(input.preferredDate.isNotBlank()) { "Fecha obligatoria" }
         require(input.preferredTimeSlot.isNotBlank()) { "Horario obligatorio" }
 
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         val now = OffsetDateTime.now().toString()
         val local = Reservation(
             id = input.id,
@@ -104,7 +115,7 @@ class ReservationRepositoryImpl(
             createdAt = now,
             updatedAt = now
         )
-        cache.upsert(local.toCacheEntity())
+        cache.upsert(local.toCacheEntity().copy(accessUserId = userId))
 
         val payload = buildJsonObject {
             put("reservationId", input.id)
@@ -137,6 +148,7 @@ class ReservationRepositoryImpl(
         id: String,
         status: ReservationStatus
     ): Result<SyncWrite<Reservation>> {
+        val userId = remote.currentUserId() ?: return Result.failure(IllegalStateException("Sesión no disponible"))
         val key = "status_${id}_${status.toDb()}_${UUID.randomUUID()}"
         val payload = buildJsonObject {
             put("reservationId", id)
@@ -147,11 +159,11 @@ class ReservationRepositoryImpl(
             payload = payload,
             idempotencyKey = key
         ).map { result ->
-            val base = cache.getById(id)?.toDomain()
+            val base = cache.getById(id, userId)?.toDomain()
                 ?: runCatching { remote.getById(id)?.toDomain() }.getOrNull()
                 ?: error("Trabajo no encontrado")
             val updated = base.copy(status = status)
-            cache.upsert(updated.toCacheEntity())
+            cache.upsert(updated.toCacheEntity().copy(accessUserId = userId))
             SyncWrite(
                 data = updated,
                 queued = result is QueueResult.Queued
@@ -167,6 +179,7 @@ class ReservationRepositoryImpl(
         serviceCategory: String?,
         assignedTo: String?
     ): Result<Reservation> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         val fields = buildMap<String, Any?> {
             if (notes != null) put("notes", notes)
             if (preferredDate != null) put("preferred_date", preferredDate)
@@ -190,6 +203,7 @@ class ReservationRepositoryImpl(
     }
 
     override suspend fun cancel(id: String, reason: String?): Result<Reservation> = runCatching {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
         val fields = buildMap<String, Any?> {
             put("status", ReservationStatus.CANCELLED.toDb())
             if (reason != null) put("notes", reason)
