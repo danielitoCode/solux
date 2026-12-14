@@ -43,6 +43,9 @@ interface PendingMutationDao {
         updatedAtMs: Long = System.currentTimeMillis()
     )
 
+    @Query("UPDATE pending_mutations SET status = 'PENDING', lastError = 'recovered_after_interruption' WHERE status = 'RUNNING'")
+    suspend fun recoverInterruptedMutations(): Int
+
     @Query("DELETE FROM pending_mutations WHERE id = :id")
     suspend fun delete(id: Long)
 
