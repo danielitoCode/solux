@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.reservations.data.datasource.remote
 
 import com.danielitocode.facturador.features.reservations.data.dto.CloseoutMaterialLineDto
+import com.danielitocode.facturador.features.reservations.data.dto.CustomerProvidedMaterialDto
 import com.danielitocode.facturador.features.reservations.data.dto.ConsumableProductDto
 import com.danielitocode.facturador.features.reservations.data.dto.JobCloseoutDto
 import com.danielitocode.facturador.features.reservations.data.dto.JobLaborDto
@@ -82,6 +83,17 @@ class ReservationWorkRemoteDataSource(
             .decodeList()
     }
 
+    suspend fun getCustomerProvidedMaterials(reservationId: String): List<CustomerProvidedMaterialDto> {
+        clientProvider.assertConfigured()
+        return client
+            .from("customer_provided_materials")
+            .select {
+                filter { eq("reservation_id", reservationId) }
+                order("created_at", Order.ASCENDING)
+            }
+            .decodeList()
+    }
+
     suspend fun getJobLabor(reservationId: String): List<JobLaborDto> {
         clientProvider.assertConfigured()
         return client
@@ -112,6 +124,7 @@ class ReservationWorkRemoteDataSource(
                 put("p_labor_charge", input.laborCharge)
                 put("p_other_charge", input.otherCharge)
                 if (input.notes != null) put("p_notes", input.notes) else put("p_notes", JsonNull)
+                put("p_confirm_materials", input.materialsConfirmed)
             }
         )
     }
