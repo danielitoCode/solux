@@ -34,6 +34,8 @@ fun PendingSyncBanner(
 ) {
     val pending by mutationQueue.observePendingCount()
         .collectAsStateWithLifecycle(initialValue = 0)
+    val rejected by mutationQueue.observeRejectedCount()
+        .collectAsStateWithLifecycle(initialValue = 0)
 
     AnimatedVisibility(
         visible = pending > 0,
@@ -65,4 +67,30 @@ fun PendingSyncBanner(
             )
         }
     }
+    AnimatedVisibility(
+        visible = rejected > 0,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.96f))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (rejected == 1) {
+                    "1 operación rechazada por permisos o asignación"
+                } else {
+                    "$rejected operaciones rechazadas por permisos o asignación"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+        }
+    }
+
 }
