@@ -146,7 +146,7 @@ revoke insert on table public.contact_messages from anon, authenticated;
 -- Ticket replies also use a tracking-code-validated RPC rather than direct
 -- inserts by ticket UUID. The response contains only the newly created message.
 drop policy if exists "Anyone insert customer ticket_messages" on public.ticket_messages;
-revoke insert on table public.ticket_messages from anon, authenticated;
+revoke insert on table public.ticket_messages from anon;
 
 create or replace function public.create_ticket_message_by_tracking(
   p_code text,
