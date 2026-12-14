@@ -31,13 +31,13 @@ class JobMaterialsViewModel(
         load()
     }
 
-    private suspend fun isAdmin(): Boolean =
+    private suspend fun canEditConsumables(): Boolean =
         getSessionUser().getOrNull()?.let {
-            it.isActive && it.role == UserRole.ADMIN
+            it.isActive && (it.role == UserRole.ENGINEER || it.role == UserRole.OPERATOR)
         } == true
 
     private fun denyMutation() {
-        _uiState.update { it.copy(errorMessage = "Permiso denegado: solo administradores pueden modificar consumibles.") }
+        _uiState.update { it.copy(errorMessage = "Permiso denegado: solo Ingeniero responsable u operador asignado pueden modificar consumibles.") }
     }
 
     fun load() {
@@ -106,7 +106,7 @@ class JobMaterialsViewModel(
         }
 
         viewModelScope.launch {
-            if (!isAdmin()) {
+            if (!canEditConsumables()) {
                 denyMutation()
                 return@launch
             }
