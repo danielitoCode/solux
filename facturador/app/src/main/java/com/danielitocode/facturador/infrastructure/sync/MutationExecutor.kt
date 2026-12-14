@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.reservations.data.datasource.remote
 import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEntity
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
+import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
@@ -29,6 +30,7 @@ class MutationExecutor(
     private val financeRemote: FinanceRemoteDataSource,
     private val reservationCache: ReservationCacheDao,
     private val businessEstimateRemote: BusinessEstimateRemoteDataSource,
+    private val businessEstimateDao: BusinessEstimateDao,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
 
@@ -101,14 +103,46 @@ class MutationExecutor(
             }
 
             MutationTypes.SAVE_BUSINESS_ESTIMATE -> {
-                businessEstimateRemote.save(
-                    reservationId = root.string("reservationId"),
-                    labor = root["labor"]?.takeUnless { it is kotlinx.serialization.json.JsonNull },
-                    consumables = root["consumables"]?.jsonArray
-                        ?: error("Falta consumables en payload"),
-                    customerMaterials = root["customerMaterials"]?.jsonArray
-                        ?: error("Falta customerMaterials en payload")
-                )
+                val reservationId = root.string("reservationId")
+                val state = businessEstimateDao.getSyncState(reservationId)
+                val expectedVersion = state?.remoteVersion ?: 0L
+                try {
+                    val newVersion = businessEstimateRemote.save(
+                        reservationId = reservationId,
+                        labor = root["labor"]?.takeUnless { it is kotlinx.serialization.json.JsonNull },
+                        consumables = root["consumables"]?.jsonArray
+                            ?: error("Falta consumables en payload"),
+                        customerMaterials = root["customerMaterials"]?.jsonArray
+                            ?: error("Falta customerMaterials en payload"),
+                        expectedVersion = expectedVersion
+                    )
+                    businessEstimateDao.upsertSyncState(
+                        (state ?: com.danielitocode.facturador.infrastructure.cache.BusinessEstimateSyncStateEntity(
+                            reservationId = reservationId
+                        )).copy(
+                            remoteVersion = newVersion,
+                            hasLocalChanges = false,
+                            hasConflict = false,
+                            conflictRemoteVersion = null,
+                            lastSyncedAtMs = System.currentTimeMillis()
+                        )
+                    )
+                } catch (error: Exception) {
+                    val message = error.message.orEmpty()
+                    if (message.contains("business_estimate_conflict", ignoreCase = true)) {
+                        val remote = businessEstimateRemote.fetch(reservationId)
+                        val remoteVersion = remote["version"]?.jsonPrimitive?.content?.toLongOrNull()
+                        if (remoteVersion != null) {
+                            businessEstimateDao.insertSyncStateIfAbsent(
+                                com.danielitocode.facturador.infrastructure.cache.BusinessEstimateSyncStateEntity(
+                                    reservationId = reservationId
+                                )
+                            )
+                            businessEstimateDao.markConflict(reservationId, remoteVersion)
+                        }
+                    }
+                    throw error
+                }
             }
 
             MutationTypes.UPDATE_RESERVATION_STATUS -> {
