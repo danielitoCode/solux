@@ -140,7 +140,6 @@ set search_path = public
 as $$
 begin
   raise exception 'material_consumption_confirmation_required';
-$$;
 $;
 
 revoke all on function public.close_reservation_job(text, uuid, numeric, numeric, text) from public, anon;
