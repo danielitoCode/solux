@@ -115,8 +115,8 @@ private fun MaterialsPanelContent(
     val productOptions = state.products.map { it.id to "${it.name} · ${it.unit}" }
 
     SoluxPanelCard(
-        title = "Materiales consumibles",
-        subtitle = "Discos, electrodos, tornillos, canaletas…",
+        title = "Consumo real de materiales",
+        subtitle = "Materiales utilizados en el trabajo · se incorporan al cierre",
         icon = Icons.Filled.Inventory2,
         modifier = modifier,
         action = {
