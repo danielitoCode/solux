@@ -12,6 +12,8 @@ import com.danielitocode.facturador.infrastructure.cache.CachedFinancialOperatio
 import com.danielitocode.facturador.infrastructure.cache.CachedReservationEntity
 import com.danielitocode.facturador.infrastructure.cache.CachedReservationMaterialEntity
 import com.danielitocode.facturador.infrastructure.cache.CachedReservationWorkAccessEntity
+import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotEntity
+import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotDao
 import com.danielitocode.facturador.infrastructure.cache.LaborEstimateEntity
 import com.danielitocode.facturador.infrastructure.cache.ConsumableEstimateEntity
 import com.danielitocode.facturador.infrastructure.cache.CustomerProvidedMaterialEntity
@@ -34,9 +36,10 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
         ConsumableEstimateEntity::class,
         CustomerProvidedMaterialEntity::class,
         BusinessEstimateSyncStateEntity::class,
-        CupExchangeLocalDto::class
+        CupExchangeLocalDto::class,
+        InvoiceSnapshotEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
@@ -46,6 +49,7 @@ abstract class FacturadorDatabase : RoomDatabase() {
     abstract fun financeCacheDao(): FinanceCacheDao
     abstract fun businessEstimateDao(): BusinessEstimateDao
     abstract fun exchangeDao(): ExchangeDao
+    abstract fun invoiceSnapshotDao(): InvoiceSnapshotDao
 
     companion object {
         private const val DB_NAME = "facturador.db"
@@ -62,7 +66,8 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
-                MIGRATION_9_10
+                MIGRATION_9_10,
+                MIGRATION_10_11
             )
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
