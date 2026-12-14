@@ -77,7 +77,7 @@ class AuthRepositoryImpl(
 
     override suspend fun signOut(): Result<Unit> = runCatching {
         val userId = remote.currentUserId()
-        if (userId != null && pendingMutationDao.pendingCount() > 0) {
+        if (userId != null && pendingMutationDao.countForActor(userId) > 0) {
             error("pending_mutations_must_sync_before_logout")
         }
         remote.signOut()
