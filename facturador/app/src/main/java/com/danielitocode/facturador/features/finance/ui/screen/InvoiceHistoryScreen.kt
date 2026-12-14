@@ -229,10 +229,9 @@ private fun InvoiceHistoryContent(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(money.format(entry.total), style = MaterialTheme.typography.titleMedium)
-                                    Button(
-                                        onClick = { onOpen(entry) },
-                                        enabled = entry.pdf.isFile
-                                    ) { Text(if (entry.pdf.isFile) "Compartir PDF" else "PDF no guardado") }
+                                    Button(onClick = { onOpen(entry) }) {
+                                        Text(if (entry.pdf.isFile) "Compartir PDF" else "Regenerar PDF")
+                                    }
                                 }
                             }
                         }
