@@ -12,6 +12,8 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Custom
 import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
 import com.danielitocode.facturador.features.reservations.domain.entities.JobLaborLine
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import java.math.BigDecimal
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -73,7 +75,8 @@ private data class InvoiceSnapshotDto(
     val closeout: CloseoutSnapshotDto,
     val materials: List<MaterialSnapshotDto>,
     val labor: List<LaborSnapshotDto>,
-    val customerMaterials: List<CustomerMaterialSnapshotDto>
+    val customerMaterials: List<CustomerMaterialSnapshotDto>,
+    val reservation: ReservationSnapshotDto? = null
 )
 
 @Serializable
@@ -114,6 +117,23 @@ private data class LaborSnapshotDto(
 )
 
 @Serializable
+private data class ReservationSnapshotDto(
+    val id: String,
+    val trackingCode: String,
+    val customerName: String,
+    val customerEmail: String,
+    val customerPhone: String,
+    val serviceCategory: String,
+    val preferredDate: String,
+    val preferredTimeSlot: String,
+    val address: String,
+    val notes: String?,
+    val status: String,
+    val assignedTo: String?,
+    val createdAt: String,
+    val updatedAt: String
+)
+
 private data class CustomerMaterialSnapshotDto(
     val id: String,
     val reservationId: String,
@@ -128,7 +148,7 @@ private data class CustomerMaterialSnapshotDto(
 
 private val invoiceSnapshotJson = Json { ignoreUnknownKeys = true }
 
-fun CloseoutPreview.toInvoiceSnapshotJson(): String {
+fun CloseoutPreview.toInvoiceSnapshotJson(reservation: Reservation? = null): String {
     val confirmedCloseout = requireNotNull(closeout) { "No existe cierre confirmado." }
     require(!confirmedCloseout.materialsConfirmedAt.isNullOrBlank()) {
         "No existe confirmación de consumo."
@@ -177,8 +197,47 @@ fun CloseoutPreview.toInvoiceSnapshotJson(): String {
                     recordedBy = it.recordedBy,
                     notes = it.notes
                 )
+            },
+            reservation = reservation?.let {
+                ReservationSnapshotDto(
+                    id = it.id,
+                    trackingCode = it.trackingCode,
+                    customerName = it.customerName,
+                    customerEmail = it.customerEmail,
+                    customerPhone = it.customerPhone,
+                    serviceCategory = it.serviceCategory,
+                    preferredDate = it.preferredDate,
+                    preferredTimeSlot = it.preferredTimeSlot,
+                    address = it.address,
+                    notes = it.notes,
+                    status = it.status.toDb(),
+                    assignedTo = it.assignedTo,
+                    createdAt = it.createdAt,
+                    updatedAt = it.updatedAt
+                )
             }
         )
+    )
+}
+
+fun InvoiceSnapshotEntity.toReservation(): Reservation? {
+    val snapshot = invoiceSnapshotJson.decodeFromString<InvoiceSnapshotDto>(snapshotJson)
+    val r = snapshot.reservation ?: return null
+    return Reservation(
+        id = r.id,
+        trackingCode = r.trackingCode,
+        customerName = r.customerName,
+        customerEmail = r.customerEmail,
+        customerPhone = r.customerPhone,
+        serviceCategory = r.serviceCategory,
+        preferredDate = r.preferredDate,
+        preferredTimeSlot = r.preferredTimeSlot,
+        address = r.address,
+        notes = r.notes,
+        status = ReservationStatus.fromDb(r.status),
+        assignedTo = r.assignedTo,
+        createdAt = r.createdAt,
+        updatedAt = r.updatedAt
     )
 }
 
