@@ -109,3 +109,11 @@ internal val MIGRATION_4_5 = Migration(4, 5) { connection ->
         """.trimIndent()
     )
 }
+
+
+/** Aísla las reservas en caché por usuario autenticado. */
+internal val MIGRATION_5_6 = Migration(5, 6) { connection ->
+    connection.execSQL(
+        "ALTER TABLE cached_reservations ADD COLUMN accessUserId TEXT"
+    )
+}
