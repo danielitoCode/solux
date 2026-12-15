@@ -75,13 +75,11 @@ class ConsumableEstimateEditorViewModel(
             val reservation = getReservation(reservationId).getOrNull()
             val canEdit = user?.let {
                 it.isActive &&
-                    it.role in setOf(UserRole.ENGINEER, UserRole.OPERATOR) &&
-                    access?.canEditConsumables(it.id) == true
+                    it.role == UserRole.ENGINEER &&
+                    access?.canManageLabor(it.id) == true &&
+                    (reservation?.status == ReservationStatus.PENDING || reservation?.status == ReservationStatus.CONFIRMED)
             } == true
-            val canEditPrices = user?.let {
-                it.isActive && it.role == UserRole.ENGINEER &&
-                    access?.canManageLabor(it.id) == true
-            } == true
+            val canEditPrices = canEdit
             activeUserId = user?.id
             _uiState.update {
                 it.copy(
@@ -408,10 +406,12 @@ class ConsumableEstimateEditorViewModel(
 
     private suspend fun hasCurrentAccess(): Boolean {
         val user = getSessionUser().getOrNull() ?: return false
-        if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) return false
+        if (!user.isActive || user.role != UserRole.ENGINEER) return false
         val access = getWorkAccess(reservationId).getOrNull() ?: return false
+        val reservation = getReservation(reservationId).getOrNull() ?: return false
+        if (reservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)) return false
         activeUserId = user.id
-        return access.canEditConsumables(user.id)
+        return access.canManageLabor(user.id)
     }
 
     private fun denyMutation() {
