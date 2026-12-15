@@ -45,6 +45,17 @@ class ConsumableForecastCalculatorTest {
         assertEquals(6, calculate(4, welding = true)[ForecastMaterialType.WELDING_ROD])
     }
 
+    @Test fun highest_cost_active_support_product_is_selected() {
+        val products = listOf(
+            ConsumableProduct("a", "Support A", defaultCost = 8.0, isSupportMaterial = true),
+            ConsumableProduct("b", "Support B", defaultCost = 12.5, isSupportMaterial = true),
+            ConsumableProduct("c", "Inactive support", defaultCost = 99.0, isActive = false, isSupportMaterial = true),
+            ConsumableProduct("d", "Other", defaultCost = 100.0, isSupportMaterial = false)
+        )
+        assertEquals("b", highestCostSupportProduct(products)?.id)
+        assertEquals(null, highestCostSupportProduct(emptyList()))
+    }
+
     @Test(expected = IllegalArgumentException::class) fun zero_panels_rejected() { calculate(0) }
     @Test(expected = IllegalArgumentException::class) fun zero_bases_rejected() { calculate(1, bases = 0) }
 }
