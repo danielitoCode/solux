@@ -56,7 +56,8 @@ fun ConsumableProduct.toCacheEntity(): CachedConsumableProductEntity =
         unit = unit,
         defaultCost = defaultCost,
         defaultMarkupPercent = defaultMarkupPercent,
-        isActive = isActive
+        isActive = isActive,
+        isSupportMaterial = isSupportMaterial
     )
 
 fun CachedConsumableProductEntity.toDomain(): ConsumableProduct = ConsumableProduct(
@@ -67,7 +68,8 @@ fun CachedConsumableProductEntity.toDomain(): ConsumableProduct = ConsumableProd
     unit = unit,
     defaultCost = defaultCost,
     defaultMarkupPercent = defaultMarkupPercent,
-    isActive = isActive
+    isActive = isActive,
+    isSupportMaterial = isSupportMaterial
 )
 
 fun ReservationMaterialLine.toCacheEntity(
