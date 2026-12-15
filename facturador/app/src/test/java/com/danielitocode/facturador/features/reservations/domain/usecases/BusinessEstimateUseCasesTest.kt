@@ -140,6 +140,55 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
+    fun replaceGeneratedForecast_allowsAssignedEngineerOnConfirmedWork() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val reservationRepository = FakeReservationRepository(
+            ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet()),
+            ReservationStatus.CONFIRMED
+        )
+        val useCase = ReplaceGeneratedForecastUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(reservationRepository),
+            GetReservationByIdUseCase(reservationRepository)
+        )
+        assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isSuccess)
+    }
+
+    @Test
+    fun replaceGeneratedForecast_rejectsInProgressWork() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val reservationRepository = FakeReservationRepository(
+            ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet()),
+            ReservationStatus.IN_PROGRESS
+        )
+        val useCase = ReplaceGeneratedForecastUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(reservationRepository),
+            GetReservationByIdUseCase(reservationRepository)
+        )
+        assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isFailure)
+        assertEquals(null, repository.savedConsumable)
+    }
+
+    @Test
+    fun replaceGeneratedForecast_rejectsAdminEvenWhenWorkAssigned() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val access = FakeReservationRepository(
+            ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
+        )
+        val useCase = ReplaceGeneratedForecastUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+            GetReservationWorkAccessUseCase(access),
+            GetReservationByIdUseCase(access)
+        )
+        assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isFailure)
+        assertEquals(null, repository.savedConsumable)
+    }
+
+    @Test
     fun replaceGeneratedForecast_allowsAssignedEngineer() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val access = ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
