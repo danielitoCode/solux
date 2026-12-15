@@ -28,6 +28,11 @@ interface BusinessEstimateRepository {
     fun observeByReservation(reservationId: String): Flow<BusinessEstimate>
     suspend fun saveLabor(estimate: LaborEstimate)
     suspend fun saveConsumable(estimate: ConsumableEstimate)
+    suspend fun replaceGeneratedForecast(
+        reservationId: String,
+        replacement: List<ConsumableEstimate>,
+        obsoleteIds: List<String>
+    )
     suspend fun removeConsumable(reservationId: String, estimateId: String)
     suspend fun saveCustomerProvidedMaterial(material: CustomerProvidedMaterial)
     suspend fun removeCustomerProvidedMaterial(reservationId: String, materialId: String)
