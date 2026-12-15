@@ -89,3 +89,17 @@ fun isForecastUnitCompatible(forecastUnit: String, catalogUnit: String): Boolean
     }
     return normalize(forecastUnit) == normalize(catalogUnit)
 }
+
+/** Líneas automáticas antiguas que deben retirarse tras guardar el nuevo conjunto. */
+fun obsoleteGeneratedForecastEstimates(
+    existing: List<ConsumableEstimate>,
+    replacement: List<ConsumableEstimate>
+): List<ConsumableEstimate> {
+    val desiredIdsByMarker = replacement.associate { estimate ->
+        estimate.notes.substringBefore(" ·") to estimate.id
+    }
+    return existing.filter { estimate ->
+        val marker = estimate.notes.substringBefore(" ·")
+        marker.startsWith("auto_forecast:") && desiredIdsByMarker[marker] != estimate.id
+    }.distinctBy { it.id }
+}
