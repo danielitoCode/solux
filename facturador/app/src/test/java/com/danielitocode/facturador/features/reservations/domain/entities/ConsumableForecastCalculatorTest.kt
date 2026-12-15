@@ -44,6 +44,11 @@ class ConsumableForecastCalculatorTest {
         assertEquals(124, calculate(4, ForecastRoofType.ZINC, beam = true)[ForecastMaterialType.BASE_SCREW])
         assertEquals(124, calculate(4, ForecastRoofType.FIBERCEMENT)[ForecastMaterialType.BASE_SCREW])
         assertEquals(2, calculate(4, ForecastRoofType.FIBERCEMENT)[ForecastMaterialType.FIBERCEMENT_L_ANGLE])
+
+        // Dos bases: 8 tornillos por base forman parte de la base duplicada.
+        assertEquals(140, calculate(4, ForecastRoofType.ZINC, bases = 2, beam = true)[ForecastMaterialType.BASE_SCREW])
+        assertEquals(140, calculate(4, ForecastRoofType.FIBERCEMENT, bases = 2)[ForecastMaterialType.BASE_SCREW])
+        assertEquals(4, calculate(4, ForecastRoofType.FIBERCEMENT, bases = 2)[ForecastMaterialType.FIBERCEMENT_L_ANGLE])
     }
 
     @Test fun welding_rods_are_three_per_base_and_duplicate_with_base() {
