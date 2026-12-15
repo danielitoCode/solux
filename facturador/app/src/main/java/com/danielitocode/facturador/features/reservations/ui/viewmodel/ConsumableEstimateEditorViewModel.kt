@@ -233,72 +233,91 @@ class ConsumableEstimateEditorViewModel(
         }
     }
 
-    fun saveGeneratedForecastMaterial(material: ForecastMaterial, productId: String) {
+    fun replaceGeneratedForecast(materials: List<Pair<ForecastMaterial, String>>) {
         val state = _uiState.value
-        if (!state.canGenerateForecast) {
-            _uiState.update { it.copy(errorMessage = "Solo Ingeniero responsable puede generar la previsión inicial.") }
+        if (!state.canGenerateForecast || materials.map { it.first.type }.distinct().size != materials.size) {
+            _uiState.update { it.copy(errorMessage = "Previsión inválida o permisos insuficientes.") }
             return
         }
-        val selectedProduct = state.products.firstOrNull { it.id == productId && it.isActive }
-        if (selectedProduct == null) {
-            _uiState.update { it.copy(errorMessage = "Selecciona un producto activo del catálogo.") }
+        if (materials.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Calcula una previsión antes de guardar.") }
             return
         }
-        val product = if (material.type == ForecastMaterialType.SUPPORT) {
-            val highestCost = highestCostSupportProduct(state.products)
-            when {
-                highestCost != null && selectedProduct.id != highestCost.id -> {
-                    _uiState.update { it.copy(errorMessage = "La línea de soporte debe usar el producto de soporte activo con mayor coste unitario.") }
+        val existingAutomatic = state.estimates.filter { it.notes.contains("auto_forecast:") }
+        val prepared = mutableListOf<ConsumableEstimate>()
+        for ((material, productId) in materials) {
+            val selected = state.products.firstOrNull { it.id == productId && it.isActive }
+            if (selected == null) {
+                _uiState.update { it.copy(errorMessage = "Selecciona un producto activo para cada línea prevista.") }
+                return
+            }
+            val product = if (material.type == ForecastMaterialType.SUPPORT) {
+                val highest = highestCostSupportProduct(state.products)
+                if (highest != null && highest.id != selected.id) {
+                    _uiState.update { it.copy(errorMessage = "Soporte debe usar producto activo de mayor coste unitario.") }
                     return
                 }
-                highestCost != null -> highestCost
-                else -> selectedProduct
+                highest ?: selected
+            } else selected
+            if (!isForecastUnitCompatible(material.unit, product.unit)) {
+                _uiState.update { it.copy(errorMessage = "La unidad del producto de catálogo no coincide con la unidad prevista.") }
+                return
             }
-        } else {
-            selectedProduct
-        }
-        if (!isForecastUnitCompatible(material.unit, product.unit)) {
-            _uiState.update { it.copy(errorMessage = "La unidad del producto de catálogo no coincide con la unidad prevista.") }
-            return
-        }
-        val forecastMarker = "auto_forecast:${material.type.name}"
-        val previousForecast = state.estimates.firstOrNull { it.notes.contains(forecastMarker) }
-        val description = when (material.type) {
-            ForecastMaterialType.EXPANSER -> "Expansores de presión"
-            ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
-            ForecastMaterialType.SUPPORT -> "Material de soporte"
-            ForecastMaterialType.WELDING_ROD -> "Varillas de soldar"
-            ForecastMaterialType.FIBERCEMENT_L_ANGLE -> "Angular tipo L fibrocemento"
-        }
-        val estimate = runCatching {
-            ConsumableEstimate(
-                id = previousForecast?.id ?: UUID.randomUUID().toString(),
-                reservationId = reservationId,
-                productId = product.id,
-                description = description,
-                quantity = material.quantity,
-                unit = material.unit,
-                estimatedUnitCost = BigDecimal.valueOf(product.defaultCost),
-                notes = "$forecastMarker · Previsión automática · coste de catálogo al generar"
-            )
-        }.getOrElse { error ->
-            _uiState.update { it.copy(errorMessage = error.message ?: "Material previsto inválido.") }
-            return
+            val marker = "auto_forecast:${material.type.name}"
+            val previous = existingAutomatic.firstOrNull { it.notes.contains(marker) }
+            val description = when (material.type) {
+                ForecastMaterialType.EXPANSER -> "Expansores de presión"
+                ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
+                ForecastMaterialType.SUPPORT -> "Material de soporte"
+                ForecastMaterialType.WELDING_ROD -> "Varillas de soldar"
+                ForecastMaterialType.FIBERCEMENT_L_ANGLE -> "Angular tipo L fibrocemento"
+            }
+            val estimate = runCatching {
+                ConsumableEstimate(
+                    id = previous?.id ?: UUID.randomUUID().toString(),
+                    reservationId = reservationId,
+                    productId = product.id,
+                    description = description,
+                    quantity = material.quantity,
+                    unit = material.unit,
+                    estimatedUnitCost = BigDecimal.valueOf(product.defaultCost),
+                    notes = "$marker · Previsión automática · coste de catálogo al generar"
+                )
+            }.getOrElse { error ->
+                _uiState.update { it.copy(errorMessage = error.message ?: "Material previsto inválido.") }
+                return
+            }
+            prepared += estimate
         }
         viewModelScope.launch {
             val currentReservation = getReservation(reservationId).getOrNull()
-            if (!hasCurrentAccess() || !_uiState.value.canGenerateForecast || (currentReservation == null || currentReservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED))) {
+            if (!hasCurrentAccess() || !_uiState.value.canGenerateForecast ||
+                currentReservation?.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)
+            ) {
                 _uiState.update { it.copy(isSaving = false, errorMessage = "La previsión inicial solo puede modificarse en trabajos pending o confirmed por el Ingeniero responsable.") }
                 return@launch
             }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
-            saveConsumable(estimate)
-                .onSuccess {
-                    _uiState.update { it.copy(isSaving = false, successMessage = "Material previsto agregado. No registra consumo real ni genera cargo.") }
+            for (estimate in prepared) {
+                val result = saveConsumable(estimate)
+                if (result.isFailure) {
+                    _uiState.update { it.copy(isSaving = false, errorMessage = result.exceptionOrNull()?.message ?: "No se pudo actualizar la previsión completa. Puedes reintentar.") }
+                    return@launch
                 }
-                .onFailure { error ->
-                    _uiState.update { it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo guardar material previsto.") }
+            }
+            val desiredMarkers = prepared.map { it.notes.substringBefore(" ·") }.toSet()
+            val obsolete = existingAutomatic.filter { estimate ->
+                estimate.notes.substringBefore(" ·") !in desiredMarkers ||
+                    prepared.none { it.notes.substringBefore(" ·") == estimate.notes.substringBefore(" ·") && it.id == estimate.id }
+            }
+            for (estimate in obsolete.distinctBy { it.id }) {
+                val result = removeConsumable(reservationId, estimate.id)
+                if (result.isFailure) {
+                    _uiState.update { it.copy(isSaving = false, errorMessage = "Previsión actualizada parcialmente; no se pudieron retirar todas las líneas obsoletas. Reintenta guardar.") }
+                    return@launch
                 }
+            }
+            _uiState.update { it.copy(isSaving = false, successMessage = "Previsión completa actualizada. Líneas obsoletas retiradas; no registra consumo real ni genera cargos.") }
         }
     }
 
