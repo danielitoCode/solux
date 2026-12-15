@@ -257,11 +257,21 @@ fun ConsumableEstimateEditorPanel(
                             onRemove = { viewModel.removeEstimate(estimate.id) }
                         )
                     }
-                    EstimateTotalRow(
-                        label = "Total estimado de consumibles",
-                        amount = money.format(state.estimatedTotal)
-                    )
                 }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                EstimateTotalRow(
+                    label = "Mano de obra",
+                    amount = money.format(state.laborFinalAmount)
+                )
+                EstimateTotalRow(
+                    label = "Consumibles previstos",
+                    amount = money.format(state.estimatedTotal)
+                )
+                EstimateTotalRow(
+                    label = "Presupuesto estimado combinado",
+                    amount = money.format(state.combinedEstimatedTotal)
+                )
             }
 
             androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
