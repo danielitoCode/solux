@@ -21,6 +21,10 @@ begin
     from public.reservations r
    where r.id = v_reservation_id;
 
+  if not public.is_reservation_engineer(v_reservation_id) then
+    raise exception 'forecast_engineer_required';
+  end if;
+
   if v_status not in ('pending', 'confirmed') then
     raise exception 'business_estimate_locked_after_start';
   end if;
