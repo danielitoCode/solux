@@ -34,3 +34,12 @@ data class ConsumableEstimate(
     val estimatedTotalCost: BigDecimal
         get() = quantity.multiply(estimatedUnitCost)
 }
+/** Presupuesto previsto: precio de mano de obra más coste de consumibles previstos. */
+fun combinedEstimateTotal(
+    laborFinalAmount: BigDecimal,
+    consumables: List<ConsumableEstimate>
+): BigDecimal = consumables.fold(laborFinalAmount) { total, item ->
+    total.add(item.estimatedTotalCost)
+}
+
+
