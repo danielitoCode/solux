@@ -70,6 +70,12 @@ interface BusinessEstimateDao {
     @Query("UPDATE customer_provided_materials SET consumableEstimateId = NULL WHERE consumableEstimateId = :estimateId")
     suspend fun unlinkCustomerMaterialsFromEstimate(estimateId: String)
 
+    @Query("UPDATE customer_provided_materials SET consumableEstimateId = NULL WHERE consumableEstimateId = :estimateId AND reservationId = :reservationId")
+    suspend fun unlinkCustomerMaterialsFromEstimate(estimateId: String, reservationId: String)
+
+    @Query("DELETE FROM reservation_consumable_estimates WHERE id = :id AND reservationId = :reservationId")
+    suspend fun deleteConsumableEstimate(id: String, reservationId: String)
+
     @Query("DELETE FROM customer_provided_materials WHERE id = :id")
     suspend fun deleteCustomerProvidedMaterial(id: String)
 
@@ -158,8 +164,8 @@ interface BusinessEstimateDao {
     ) {
         insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
         obsoleteIds.forEach { estimateId ->
-            unlinkCustomerMaterialsFromEstimate(estimateId)
-            deleteConsumableEstimate(estimateId)
+            unlinkCustomerMaterialsFromEstimate(estimateId, reservationId)
+            deleteConsumableEstimate(estimateId, reservationId)
         }
         if (replacement.isNotEmpty()) upsertConsumableEstimates(replacement)
         markLocalChanges(reservationId)
