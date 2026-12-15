@@ -11,6 +11,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Foreca
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterialType
 import com.danielitocode.facturador.features.reservations.domain.entities.isForecastUnitCompatible
 import com.danielitocode.facturador.features.reservations.domain.entities.highestCostSupportProduct
+import com.danielitocode.facturador.features.reservations.domain.entities.obsoleteGeneratedForecastEstimates
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
@@ -305,12 +306,8 @@ class ConsumableEstimateEditorViewModel(
                     return@launch
                 }
             }
-            val desiredMarkers = prepared.map { it.notes.substringBefore(" ·") }.toSet()
-            val obsolete = existingAutomatic.filter { estimate ->
-                estimate.notes.substringBefore(" ·") !in desiredMarkers ||
-                    prepared.none { it.notes.substringBefore(" ·") == estimate.notes.substringBefore(" ·") && it.id == estimate.id }
-            }
-            for (estimate in obsolete.distinctBy { it.id }) {
+            val obsolete = obsoleteGeneratedForecastEstimates(existingAutomatic, prepared)
+            for (estimate in obsolete) {
                 val result = removeConsumable(reservationId, estimate.id)
                 if (result.isFailure) {
                     _uiState.update { it.copy(isSaving = false, errorMessage = "Previsión actualizada parcialmente; no se pudieron retirar todas las líneas obsoletas. Reintenta guardar.") }
