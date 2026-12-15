@@ -17,6 +17,7 @@ import com.danielitocode.facturador.features.reservations.domain.usecases.GetJob
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveConsumableEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ReplaceGeneratedForecastUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveCustomerProvidedMaterialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.SaveConsumableEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.SaveCustomerProvidedMaterialUseCase
