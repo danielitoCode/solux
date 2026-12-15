@@ -37,6 +37,7 @@ data class ConsumableEstimateEditorState(
     val canGenerateForecast: Boolean = false,
     val products: List<com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct> = emptyList(),
     val estimates: List<ConsumableEstimate> = emptyList(),
+    val laborFinalAmount: BigDecimal = BigDecimal.ZERO,
     val customerMaterials: List<CustomerProvidedMaterial> = emptyList(),
     val selectedProductId: String = "",
     val editingEstimateId: String? = null,
@@ -53,6 +54,8 @@ data class ConsumableEstimateEditorState(
 ) {
     val estimatedTotal: BigDecimal
         get() = estimates.fold(BigDecimal.ZERO) { total, item -> total.add(item.estimatedTotalCost) }
+    val combinedEstimatedTotal: BigDecimal
+        get() = laborFinalAmount.add(estimatedTotal)
 }
 
 class ConsumableEstimateEditorViewModel(
@@ -60,6 +63,7 @@ class ConsumableEstimateEditorViewModel(
     private val getMaterialsData: GetJobMaterialsDataUseCase,
     private val observeEstimate: ObserveBusinessEstimateUseCase,
     private val saveConsumable: SaveConsumableEstimateUseCase,
+    private val replaceGeneratedForecast: ReplaceGeneratedForecastUseCase,
     private val removeConsumable: RemoveConsumableEstimateUseCase,
     private val saveCustomerMaterial: SaveCustomerProvidedMaterialUseCase,
     private val removeCustomerMaterial: RemoveCustomerProvidedMaterialUseCase,
@@ -112,6 +116,7 @@ class ConsumableEstimateEditorViewModel(
                     it.copy(
                         isLoading = false,
                         estimates = estimate.consumables,
+                        laborFinalAmount = estimate.labor?.finalAmount ?: BigDecimal.ZERO,
                         customerMaterials = estimate.customerProvidedMaterials
                     )
                 }
@@ -299,22 +304,24 @@ class ConsumableEstimateEditorViewModel(
                 return@launch
             }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
-            for (estimate in prepared) {
-                val result = saveConsumable(estimate)
-                if (result.isFailure) {
-                    _uiState.update { it.copy(isSaving = false, errorMessage = result.exceptionOrNull()?.message ?: "No se pudo actualizar la previsión completa. Puedes reintentar.") }
-                    return@launch
+            val obsoleteIds = obsoleteGeneratedForecastEstimates(existingAutomatic, prepared).map { it.id }
+            replaceGeneratedForecast(reservationId, prepared, obsoleteIds)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            successMessage = "Previsión completa actualizada de forma atómica. Líneas obsoletas retiradas; líneas manuales y aportes del cliente conservados."
+                        )
+                    }
                 }
-            }
-            val obsolete = obsoleteGeneratedForecastEstimates(existingAutomatic, prepared)
-            for (estimate in obsolete) {
-                val result = removeConsumable(reservationId, estimate.id)
-                if (result.isFailure) {
-                    _uiState.update { it.copy(isSaving = false, errorMessage = "Previsión actualizada parcialmente; no se pudieron retirar todas las líneas obsoletas. Reintenta guardar.") }
-                    return@launch
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = error.message ?: "No se pudo reemplazar la previsión. No se aplicaron cambios parciales."
+                        )
+                    }
                 }
-            }
-            _uiState.update { it.copy(isSaving = false, successMessage = "Previsión completa actualizada. Líneas obsoletas retiradas; no registra consumo real ni genera cargos.") }
         }
     }
 
