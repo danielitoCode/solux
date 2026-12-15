@@ -98,42 +98,32 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
-    fun saveConsumableEstimate_operatorCannotChangeExistingPrice() = runBlocking {
-        val repository = FakeBusinessEstimateRepository().apply {
-            estimate = BusinessEstimate(consumables = listOf(consumableEstimate()))
-        }
+    fun saveConsumableEstimate_rejectsOperatorEvenWhenAssigned() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val access = ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
         val useCase = SaveConsumableEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
-                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
-            )),
-            GetJobMaterialsDataUseCase(FakeReservationWorkRepository())
+            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
+            GetJobMaterialsDataUseCase(FakeReservationWorkRepository()),
+            GetReservationByIdUseCase(FakeReservationRepository(access))
         )
-
-        val result = useCase(consumableEstimate().copy(estimatedUnitCost = BigDecimal("9.99")))
-
-        assertTrue(result.isFailure)
+        assertTrue(useCase(consumableEstimate()).isFailure)
         assertEquals(null, repository.savedConsumable)
     }
 
     @Test
-    fun saveConsumableEstimate_operatorUsesCatalogPriceForNewItem() = runBlocking {
+    fun saveConsumableEstimate_allowsAssignedEngineerBeforeWorkStarts() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
+        val access = ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
         val useCase = SaveConsumableEstimateUseCase(
             repository,
-            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
-                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
-            )),
-            GetJobMaterialsDataUseCase(FakeReservationWorkRepository())
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
+            GetJobMaterialsDataUseCase(FakeReservationWorkRepository()),
+            GetReservationByIdUseCase(FakeReservationRepository(access))
         )
-
-        val accepted = useCase(consumableEstimate())
-        val rejected = useCase(consumableEstimate().copy(id = "c-2", estimatedUnitCost = BigDecimal("8.00")))
-
-        assertTrue(accepted.isSuccess)
-        assertTrue(rejected.isFailure)
+        assertTrue(useCase(consumableEstimate()).isSuccess)
         assertEquals("c-1", repository.savedConsumable?.id)
     }
 
@@ -255,7 +245,22 @@ class BusinessEstimateUseCasesTest {
         override suspend fun assignEngineer(reservationId: String, engineerId: String?) = Result.success(Unit)
         override suspend fun setOperator(reservationId: String, operatorId: String, assigned: Boolean) = Result.success(Unit)
         override suspend fun getIncoming(): Result<List<Reservation>> = error("unused")
-        override suspend fun getById(id: String): Result<Reservation> = error("unused")
+        override suspend fun getById(id: String): Result<Reservation> = Result.success(
+            Reservation(
+                id = id,
+                trackingCode = "",
+                customerName = "",
+                customerEmail = "",
+                customerPhone = "",
+                serviceCategory = "",
+                preferredDate = "",
+                preferredTimeSlot = "",
+                address = "",
+                status = ReservationStatus.PENDING,
+                createdAt = "",
+                updatedAt = ""
+            )
+        )
         override suspend fun getByTrackingCode(code: String): Result<Reservation> = error("unused")
         override suspend fun create(input: CreateReservationInput): Result<SyncWrite<Reservation>> = error("unused")
         override suspend fun updateStatus(id: String, status: ReservationStatus): Result<SyncWrite<Reservation>> = error("unused")
