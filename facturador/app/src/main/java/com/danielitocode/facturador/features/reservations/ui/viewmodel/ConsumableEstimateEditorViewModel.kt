@@ -238,8 +238,11 @@ class ConsumableEstimateEditorViewModel(
             _uiState.update { it.copy(errorMessage = "Selecciona un producto activo del catálogo.") }
             return
         }
-        if (material.type == ForecastMaterialType.SUPPORT && !product.isSupportMaterial) {
-            _uiState.update { it.copy(errorMessage = "El producto debe estar clasificado como material de soporte.") }
+        if (material.type == ForecastMaterialType.SUPPORT &&
+            state.products.any { it.isSupportMaterial } &&
+            !product.isSupportMaterial
+        ) {
+            _uiState.update { it.copy(errorMessage = "Selecciona un producto clasificado como material de soporte.") }
             return
         }
         val description = when (material.type) {
