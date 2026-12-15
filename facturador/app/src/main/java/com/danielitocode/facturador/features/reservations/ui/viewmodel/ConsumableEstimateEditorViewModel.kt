@@ -238,17 +238,23 @@ class ConsumableEstimateEditorViewModel(
             _uiState.update { it.copy(errorMessage = "Solo Ingeniero responsable puede generar la previsión inicial.") }
             return
         }
-        val product = state.products.firstOrNull { it.id == productId && it.isActive }
-        if (product == null) {
+        val selectedProduct = state.products.firstOrNull { it.id == productId && it.isActive }
+        if (selectedProduct == null) {
             _uiState.update { it.copy(errorMessage = "Selecciona un producto activo del catálogo.") }
             return
         }
-        if (material.type == ForecastMaterialType.SUPPORT &&
-            state.products.any { it.isSupportMaterial } &&
-            !product.isSupportMaterial
-        ) {
-            _uiState.update { it.copy(errorMessage = "Selecciona un producto clasificado como material de soporte.") }
-            return
+        val product = if (material.type == ForecastMaterialType.SUPPORT) {
+            val highestCost = highestCostSupportProduct(state.products)
+            when {
+                highestCost != null && selectedProduct.id != highestCost.id -> {
+                    _uiState.update { it.copy(errorMessage = "La línea de soporte debe usar el producto de soporte activo con mayor coste unitario.") }
+                    return
+                }
+                highestCost != null -> highestCost
+                else -> selectedProduct
+            }
+        } else {
+            selectedProduct
         }
         if (!isForecastUnitCompatible(material.unit, product.unit)) {
             _uiState.update { it.copy(errorMessage = "La unidad del producto de catálogo no coincide con la unidad prevista.") }
