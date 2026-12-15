@@ -39,6 +39,7 @@ data class CachedConsumableProductEntity(
     val defaultCost: Double,
     val defaultMarkupPercent: Double,
     val isActive: Boolean,
+    val isSupportMaterial: Boolean = false,
     val cachedAtMs: Long = System.currentTimeMillis()
 )
 
