@@ -64,7 +64,7 @@ class ConsumableEstimateEditorViewModel(
     private val getMaterialsData: GetJobMaterialsDataUseCase,
     private val observeEstimate: ObserveBusinessEstimateUseCase,
     private val saveConsumable: SaveConsumableEstimateUseCase,
-    private val replaceGeneratedForecast: ReplaceGeneratedForecastUseCase,
+    private val replaceGeneratedForecastUseCase: ReplaceGeneratedForecastUseCase,
     private val removeConsumable: RemoveConsumableEstimateUseCase,
     private val saveCustomerMaterial: SaveCustomerProvidedMaterialUseCase,
     private val removeCustomerMaterial: RemoveCustomerProvidedMaterialUseCase,
@@ -306,7 +306,7 @@ class ConsumableEstimateEditorViewModel(
             }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
             val obsoleteIds = obsoleteGeneratedForecastEstimates(existingAutomatic, prepared).map { it.id }
-            replaceGeneratedForecast(reservationId, prepared, obsoleteIds)
+            replaceGeneratedForecastUseCase(reservationId, prepared, obsoleteIds)
                 .onSuccess {
                     _uiState.update {
                         it.copy(
