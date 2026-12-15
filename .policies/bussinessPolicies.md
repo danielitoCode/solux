@@ -106,55 +106,59 @@ El límite se calcula sobre el coste de mano de obra calculado, no sobre el cost
 
 ## 6. Previsión inicial de consumibles y presupuesto
 
-Al crear un trabajo, el sistema debe permitir preparar una previsión editable que incluya:
+La previsión se prepara al convertir una reserva en trabajo, después de la visita e inspección del Ingeniero responsable. La reserva creada por el cliente no requiere previsión. El Ingeniero puede crear el trabajo sin previsión y completarla posteriormente.
+
+La previsión es una estimación editable para informar al cliente y planificar el trabajo. Incluye:
 
 - Mano de obra estimada y su desglose.
-- Consumibles estimados.
-- Cantidad y coste estimado de cada consumible.
-- Responsable de aportar cada material: empresa o cliente.
-- Ajustes manuales justificados según circunstancias del trabajo.
+- Consumibles estimados, cantidades y coste unitario tomado del catálogo al generar la previsión.
+- Responsable de aportar cada material: Solux o cliente, definido individualmente por material.
+- Ajustes manuales justificados según condiciones reales.
 
-La previsión inicial sirve para informar al cliente y planificar el trabajo. **No representa consumo real, cargo definitivo ni factura final.**
+El presupuesto mostrado suma mano de obra y consumibles estimados, pero presenta ambos importes por separado. La previsión no representa consumo real, cargo definitivo ni factura final.
 
-Cada consumible previsto debe poder:
-- Confirmarse como utilizado.
-- Marcarse como aportado por el cliente.
-- Ajustarse en cantidad.
-- Añadirse o eliminarse.
+Cada material previsto debe estar vinculado a un producto concreto del catálogo. Si no existe equivalente, el Ingeniero puede seleccionar manualmente un producto. El Ingeniero puede modificar cualquier cantidad prevista.
 
-Si el cliente no puede aportar materiales, la empresa puede suministrarlos como materiales gastables. El sistema debe identificar quién los aporta para no atribuir a la empresa costes de materiales aportados por el cliente.
+El catálogo debe permitir identificar productos que sean materiales de soporte. Para calcular la línea genérica de soporte, se utiliza el coste unitario más alto entre productos de soporte elegibles del catálogo. La previsión muestra una línea genérica, por ejemplo «Material de soporte: 8 m», sin seleccionar anticipadamente si será angular, pulling, viga u otro soporte equivalente. Si no hay productos de soporte elegibles, el Ingeniero debe resolver la selección manualmente; no se debe inventar un coste.
 
-Los materiales estimados no deben convertirse automáticamente en consumo real. Solo los consumos confirmados deben incorporarse al cierre y al cálculo final correspondiente.
+El Ingeniero responsable concibe la previsión inicial. El Operador puede comunicar necesidades o cambios al Ingeniero, pero no crea ni modifica previsión inicial. Una vez iniciado el trabajo, el Operador puede registrar los consumibles adicionales o cambios necesarios en el registro de consumibles del trabajo, sujeto a permisos vigentes. Esos registros pertenecen al consumo real y pueden afectar al cálculo final.
+
+Mientras el trabajo esté en `pending` o `confirmed`, el Ingeniero responsable puede corregir criterios y previsión del mismo trabajo sin cancelarlo ni crear otro. Una vez que el trabajo está en `in_progress`, no se modifica su previsión inicial por cambios sustanciales de alcance; las necesidades adicionales se registran en consumibles del trabajo.
+
+Los materiales previstos no se convierten automáticamente en consumo real. Solo consumos confirmados se incorporan al cierre y al cálculo final. Los materiales aportados por el cliente no se imputan como coste de Solux.
 
 ## 7. Reglas de previsión de bases y materiales
 
-Las cantidades siguientes son referencias iniciales de previsión. Deben poder ajustarse al trabajo real.
+Las cantidades siguientes son referencias automáticas iniciales. La previsión corresponde a un único tipo de techo por trabajo. El Ingeniero indica número de paneles y si el trabajo requiere soldadura; la necesidad de vigas de apoyo se indica cuando corresponda. La previsión sigue siendo editable.
 
-### 7.1. Base para un panel
+### 7.1. Materiales base por paneles (1–3)
 
-- Techo de concreto: entre 4 y 6 expansores de presión y 24 tornillos de 8 mm.
-- Si requiere soldadura: 3 varillas de soldar. Puede existir instalación mixta con y sin soldadura.
-- Techo de zinc: 8 tornillos de 8 mm adicionales para fijación en viga de apoyo, si existe.
-- Techo de fibro: 8 tornillos adicionales y 1 m de angular tipo L para elevar la base.
-- Estructura: 4 m de angular, pulling, vigas o soporte equivalente.
+- Expansores para techo de concreto: 4 para 1 panel; 6 para 2 paneles; para 3 o más paneles, 2 por panel.
+- Tornillos base de 8 mm: fórmula de 12 × (número de paneles + 1).
+- Material de soporte: 4 m para 1 panel; 8 m para 2 paneles; desde el tercer panel, sumar 3 m por cada panel adicional. Por tanto, 3 paneles requieren 11 m.
+- Si el trabajo requiere soldadura: 3 varillas por base.
+- Techo de zinc: sumar 8 tornillos de 8 mm por base cuando exista viga de apoyo.
+- Techo de fibrocemento: sumar 8 tornillos de 8 mm y 1 m de angular tipo L por base.
 
-### 7.2. Base para dos paneles
+### 7.2. Más de tres paneles
 
-- Techo de concreto: 6 expansores.
-- Tornillos: 36 unidades de 8 mm.
-- Estructura: 8 m de pulling, vigas o tipo L.
+Primero se calcula el resultado completo de materiales correspondiente a 3 paneles, incluidas las reglas del tipo de techo, soldadura y soporte. Ese resultado completo se duplica una sola vez. Después se agregan los incrementos correspondientes a cada panel que exceda de tres:
 
-### 7.3. Incrementos por panel
+- Expansores: 2 por cada panel adicional.
+- Tornillos base: 12 por cada panel adicional.
+- Material de soporte: 3 m por cada panel adicional.
 
-- Cada panel agrega 12 tornillos adicionales de 8 mm.
-- Cada panel agrega aproximadamente 3 m de vigas tipo L, pulling, vigas o soporte de apoyo.
-- Para más de 3 paneles, se duplica el material base previsto para instalaciones de 1 a 3 paneles. Esta duplicación se aplica **además** de los incrementos por panel.
+Los materiales adicionales por techo (zinc o fibrocemento) y las varillas de soldadura forman parte del resultado base completo y, por tanto, también quedan duplicados. No se vuelven a sumar por cada panel adicional.
 
-### 7.4. Ajuste según condiciones reales
+### 7.3. Catálogo y costes
 
-La previsión debe contemplar tipo de techo, necesidad de soldadura, existencia de vigas de apoyo y configuraciones mixtas. El Ingeniero responsable puede ajustar cantidades y previsiones antes y durante el trabajo; los cambios deben quedar registrados. Los Operadores asignados pueden actualizar cantidades de consumibles, sin alterar precios.
+Cada material calculado debe vincularse a un producto específico del catálogo de consumibles. El coste unitario corresponde al precio vigente del producto al generar la previsión. Para soporte se muestra una línea genérica cuya valoración utiliza el mayor coste unitario entre productos del catálogo marcados como material de soporte. El Ingeniero puede ajustar manualmente productos y cantidades.
 
-Las referencias anteriores no definen todavía una fórmula exacta para seleccionar 4, 5 o 6 expansores, escalar expansores y varillas de soldar, combinar tipos de techo ni resolver todos los casos de transición entre una y dos bases. No se deben inventar cantidades automáticas para esos casos: requieren criterio operativo documentado.
+### 7.4. Alcance de la previsión
+
+La puesta a tierra queda fuera de esta previsión automática. Sus materiales se calculan posteriormente durante el registro de consumo real.
+
+La previsión no determina consumo real ni genera cargos. Los ajustes manuales del Ingeniero deben conservar autoría e historial. El Operador puede registrar necesidades adicionales como consumibles del trabajo cuando este esté en curso, sin modificar la previsión inicial.
 
 ## 8. Consumo real y trazabilidad
 
