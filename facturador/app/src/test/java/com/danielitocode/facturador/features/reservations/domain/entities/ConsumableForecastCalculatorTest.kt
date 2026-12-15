@@ -45,6 +45,13 @@ class ConsumableForecastCalculatorTest {
         assertEquals(6, calculate(4, welding = true)[ForecastMaterialType.WELDING_ROD])
     }
 
+    @Test fun catalog_unit_must_match_forecast_unit() {
+        assertEquals(true, isForecastUnitCompatible("m", "metros"))
+        assertEquals(true, isForecastUnitCompatible("unidad", "u"))
+        assertEquals(true, isForecastUnitCompatible("varilla", "varillas"))
+        assertEquals(false, isForecastUnitCompatible("m", "unidad"))
+    }
+
     @Test fun highest_cost_active_support_product_is_selected() {
         val products = listOf(
             ConsumableProduct("a", "Support A", defaultCost = 8.0, isSupportMaterial = true),
