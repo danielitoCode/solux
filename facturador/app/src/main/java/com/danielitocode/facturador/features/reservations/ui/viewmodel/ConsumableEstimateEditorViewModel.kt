@@ -87,7 +87,7 @@ class ConsumableEstimateEditorViewModel(
                 it.copy(
                     canEdit = canEdit,
                     canEditPrices = canEditPrices,
-                    canGenerateForecast = canEditPrices && reservation?.status in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED),
+                    canGenerateForecast = canEditPrices && (reservation?.status == ReservationStatus.PENDING || reservation?.status == ReservationStatus.CONFIRMED),
                     errorMessage = if (canEdit) null else "Trabajo no asignado o permisos insuficientes."
                 )
             }
@@ -277,7 +277,7 @@ class ConsumableEstimateEditorViewModel(
         }
         viewModelScope.launch {
             val currentReservation = getReservation(reservationId).getOrNull()
-            if (!hasCurrentAccess() || !_uiState.value.canGenerateForecast || currentReservation?.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)) {
+            if (!hasCurrentAccess() || !_uiState.value.canGenerateForecast || (currentReservation == null || currentReservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED))) {
                 _uiState.update { it.copy(isSaving = false, errorMessage = "La previsión inicial solo puede modificarse en trabajos pending o confirmed por el Ingeniero responsable.") }
                 return@launch
             }
