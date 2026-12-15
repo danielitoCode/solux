@@ -33,6 +33,9 @@ class ConsumableForecastCalculatorTest {
 
     @Test fun roof_additions_are_per_base_and_part_of_doubled_base() {
         assertEquals(16, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.ZINC_SCREW])
+        assertEquals(4, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.EXPANSER])
+        assertEquals(24, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.BASE_SCREW])
+        assertEquals(4, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.SUPPORT])
         assertEquals(16, calculate(1, ForecastRoofType.FIBERCEMENT, 2)[ForecastMaterialType.FIBERCEMENT_SCREW])
         assertEquals(2, calculate(1, ForecastRoofType.FIBERCEMENT, 2)[ForecastMaterialType.FIBERCEMENT_L_ANGLE])
         assertEquals(16, calculate(4, ForecastRoofType.ZINC, beam = true)[ForecastMaterialType.ZINC_SCREW])
