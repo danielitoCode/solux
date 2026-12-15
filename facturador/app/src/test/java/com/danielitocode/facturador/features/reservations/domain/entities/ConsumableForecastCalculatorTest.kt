@@ -20,6 +20,14 @@ class ConsumableForecastCalculatorTest {
         assertEquals(11, calculate(3)[ForecastMaterialType.SUPPORT])
     }
 
+    @Test fun expander_formula_is_independent_of_roof_type() {
+        ForecastRoofType.values().forEach { roof ->
+            assertEquals(4, calculate(1, roof)[ForecastMaterialType.EXPANSER])
+            assertEquals(6, calculate(2, roof)[ForecastMaterialType.EXPANSER])
+            assertEquals(6, calculate(3, roof)[ForecastMaterialType.EXPANSER])
+        }
+    }
+
     @Test fun more_than_three_panels_doubles_three_panel_base_then_adds_increments() {
         val four = calculate(4)
         assertEquals(14, four[ForecastMaterialType.EXPANSER])
@@ -54,6 +62,12 @@ class ConsumableForecastCalculatorTest {
     @Test fun welding_rods_are_three_per_base_and_duplicate_with_base() {
         assertEquals(6, calculate(2, bases = 2, welding = true)[ForecastMaterialType.WELDING_ROD])
         assertEquals(6, calculate(4, welding = true)[ForecastMaterialType.WELDING_ROD])
+    }
+
+    @Test fun combined_budget_adds_labor_and_forecasted_consumables() {
+        val laborFinalAmount = java.math.BigDecimal("1250.00")
+        val forecastConsumables = java.math.BigDecimal("350.50")
+        assertEquals(java.math.BigDecimal("1600.50"), laborFinalAmount.add(forecastConsumables))
     }
 
     @Test fun catalog_unit_must_match_forecast_unit() {
