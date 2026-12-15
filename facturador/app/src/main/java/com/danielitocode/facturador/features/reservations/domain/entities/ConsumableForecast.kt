@@ -3,7 +3,7 @@ package com.danielitocode.facturador.features.reservations.domain.entities
 import java.math.BigDecimal
 
 enum class ForecastRoofType { CONCRETE, ZINC, FIBERCEMENT, OTHER }
-enum class ForecastMaterialType { EXPANSER, BASE_SCREW, SUPPORT, WELDING_ROD, ZINC_SCREW, FIBERCEMENT_SCREW, FIBERCEMENT_L_ANGLE }
+enum class ForecastMaterialType { EXPANSER, BASE_SCREW, SUPPORT, WELDING_ROD, FIBERCEMENT_L_ANGLE }
 
 data class ForecastMaterial(val type: ForecastMaterialType, val quantity: BigDecimal, val unit: String)
 
@@ -34,20 +34,21 @@ object ConsumableForecastCalculator {
 
         val expanders = when (basePanels) { 1 -> 4L; 2 -> 6L; else -> 2L * basePanels }
         add(ForecastMaterialType.EXPANSER, expanders * multiplier)
-        add(ForecastMaterialType.BASE_SCREW, 12L * (basePanels + 1) * multiplier)
+        var screwQuantity = 12L * (basePanels + 1)
         add(ForecastMaterialType.SUPPORT, supportMeters(basePanels) * multiplier)
 
         if (input.requiresWelding) add(ForecastMaterialType.WELDING_ROD, 3L * baseCount * multiplier)
         when (input.roofType) {
             ForecastRoofType.ZINC -> if (input.hasSupportBeam) {
-                add(ForecastMaterialType.ZINC_SCREW, 8L * baseCount * multiplier)
+                screwQuantity += 8L * baseCount
             }
             ForecastRoofType.FIBERCEMENT -> {
-                add(ForecastMaterialType.FIBERCEMENT_SCREW, 8 * baseCount * multiplier)
-                add(ForecastMaterialType.FIBERCEMENT_L_ANGLE, input.baseCount * multiplier)
+                screwQuantity += 8L * baseCount
+                add(ForecastMaterialType.FIBERCEMENT_L_ANGLE, input.baseCount.toLong() * multiplier)
             }
             ForecastRoofType.CONCRETE, ForecastRoofType.OTHER -> Unit
         }
+        add(ForecastMaterialType.BASE_SCREW, screwQuantity * multiplier)
         if (extraPanels > 0) {
             add(ForecastMaterialType.EXPANSER, 2L * extraPanels)
             add(ForecastMaterialType.BASE_SCREW, 12L * extraPanels)
