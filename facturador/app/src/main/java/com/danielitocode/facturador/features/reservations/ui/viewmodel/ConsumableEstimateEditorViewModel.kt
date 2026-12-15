@@ -254,6 +254,8 @@ class ConsumableEstimateEditorViewModel(
             _uiState.update { it.copy(errorMessage = "La unidad del producto de catálogo no coincide con la unidad prevista.") }
             return
         }
+        val forecastMarker = "auto_forecast:${material.type.name}"
+        val previousForecast = state.estimates.firstOrNull { it.notes.contains(forecastMarker) }
         val description = when (material.type) {
             ForecastMaterialType.EXPANSER -> "Expansores de presión"
             ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
@@ -265,14 +267,14 @@ class ConsumableEstimateEditorViewModel(
         }
         val estimate = runCatching {
             ConsumableEstimate(
-                id = UUID.randomUUID().toString(),
+                id = previousForecast?.id ?: UUID.randomUUID().toString(),
                 reservationId = reservationId,
                 productId = product.id,
                 description = description,
                 quantity = material.quantity,
                 unit = material.unit,
                 estimatedUnitCost = BigDecimal.valueOf(product.defaultCost),
-                notes = "Previsión automática · coste de catálogo al generar"
+                notes = "$forecastMarker · Previsión automática · coste de catálogo al generar"
             )
         }.getOrElse { error ->
             _uiState.update { it.copy(errorMessage = error.message ?: "Material previsto inválido.") }
