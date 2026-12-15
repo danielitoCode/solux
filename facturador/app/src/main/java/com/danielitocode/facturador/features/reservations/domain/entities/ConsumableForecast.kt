@@ -36,8 +36,10 @@ object ConsumableForecastCalculator {
             }
         }
 
-        val expanders = when (basePanels) { 1 -> 4L; 2 -> 6L; else -> 2L * basePanels }
-        add(ForecastMaterialType.EXPANSER, expanders * multiplier)
+        if (input.roofType == ForecastRoofType.CONCRETE) {
+            val expanders = when (basePanels) { 1 -> 4L; 2 -> 6L; else -> 2L * basePanels }
+            add(ForecastMaterialType.EXPANSER, expanders * multiplier)
+        }
         var screwQuantity = 12L * (basePanels + 1)
         add(ForecastMaterialType.SUPPORT, supportMeters(basePanels) * multiplier)
 
@@ -54,7 +56,9 @@ object ConsumableForecastCalculator {
         }
         add(ForecastMaterialType.BASE_SCREW, screwQuantity * multiplier)
         if (extraPanels > 0) {
-            add(ForecastMaterialType.EXPANSER, 2L * extraPanels)
+            if (input.roofType == ForecastRoofType.CONCRETE) {
+                add(ForecastMaterialType.EXPANSER, 2L * extraPanels)
+            }
             add(ForecastMaterialType.BASE_SCREW, 12L * extraPanels)
             add(ForecastMaterialType.SUPPORT, 3L * extraPanels)
         }
