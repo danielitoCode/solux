@@ -86,7 +86,7 @@ val reservationsModule = module {
     factory { ResolveBusinessEstimateConflictUseRemoteUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { ResolveBusinessEstimateConflictKeepLocalUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { ObserveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
-    factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), getReservation = get()) }
     factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { SaveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), getReservation = get()) }
     factory { RemoveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), getReservation = get()) }
