@@ -126,6 +126,21 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
+    fun observeEstimate_allowsAssignedOperatorToReadInProgressForecast() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val reservationRepository = FakeReservationRepository(
+            ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1")),
+            ReservationStatus.IN_PROGRESS
+        )
+        val useCase = ObserveBusinessEstimateUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(reservationRepository)
+        )
+        useCase("job-1").collect { }
+    }
+
+    @Test
     fun replaceGeneratedForecast_rejectsAssignedOperator() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val access = ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
