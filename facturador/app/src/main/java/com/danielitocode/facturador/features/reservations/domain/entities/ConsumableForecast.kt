@@ -29,7 +29,11 @@ object ConsumableForecastCalculator {
         val extraPanels = (input.panelCount - 3).coerceAtLeast(0).toLong()
         val quantities = linkedMapOf<ForecastMaterialType, BigDecimal>()
         fun add(type: ForecastMaterialType, quantity: Long) {
-            if (quantity > 0) quantities[type] = BigDecimal.valueOf(quantity)
+            if (quantity > 0) {
+                quantities[type] = quantities[type]
+                    ?.add(BigDecimal.valueOf(quantity))
+                    ?: BigDecimal.valueOf(quantity)
+            }
         }
 
         val expanders = when (basePanels) { 1 -> 4L; 2 -> 6L; else -> 2L * basePanels }
