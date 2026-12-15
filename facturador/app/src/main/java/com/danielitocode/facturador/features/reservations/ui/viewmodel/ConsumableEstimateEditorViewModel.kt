@@ -10,6 +10,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Consum
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterialType
 import com.danielitocode.facturador.features.reservations.domain.entities.isForecastUnitCompatible
+import com.danielitocode.facturador.features.reservations.domain.entities.highestCostSupportProduct
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
