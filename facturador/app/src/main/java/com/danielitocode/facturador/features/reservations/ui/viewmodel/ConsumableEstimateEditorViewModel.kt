@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
+import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterial
+import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterialType
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
@@ -221,6 +223,61 @@ class ConsumableEstimateEditorViewModel(
                     _uiState.update {
                         it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo guardar la previsión.")
                     }
+                }
+        }
+    }
+
+    fun saveGeneratedForecastMaterial(material: ForecastMaterial, productId: String) {
+        val state = _uiState.value
+        if (!state.canEditPrices) {
+            _uiState.update { it.copy(errorMessage = "Solo Ingeniero responsable puede generar la previsión inicial.") }
+            return
+        }
+        val product = state.products.firstOrNull { it.id == productId && it.isActive }
+        if (product == null) {
+            _uiState.update { it.copy(errorMessage = "Selecciona un producto activo del catálogo.") }
+            return
+        }
+        if (material.type == ForecastMaterialType.SUPPORT && !product.isSupportMaterial) {
+            _uiState.update { it.copy(errorMessage = "El producto debe estar clasificado como material de soporte.") }
+            return
+        }
+        val description = when (material.type) {
+            ForecastMaterialType.EXPANSER -> "Expansores de presión"
+            ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
+            ForecastMaterialType.SUPPORT -> "Material de soporte"
+            ForecastMaterialType.WELDING_ROD -> "Varillas de soldar"
+            ForecastMaterialType.ZINC_SCREW -> "Tornillos adicionales zinc 8 mm"
+            ForecastMaterialType.FIBERCEMENT_SCREW -> "Tornillos adicionales fibrocemento 8 mm"
+            ForecastMaterialType.FIBERCEMENT_L_ANGLE -> "Angular tipo L fibrocemento"
+        }
+        val estimate = runCatching {
+            ConsumableEstimate(
+                id = UUID.randomUUID().toString(),
+                reservationId = reservationId,
+                productId = product.id,
+                description = description,
+                quantity = material.quantity,
+                unit = material.unit,
+                estimatedUnitCost = BigDecimal.valueOf(product.defaultCost),
+                notes = "Previsión automática · coste de catálogo al generar"
+            )
+        }.getOrElse { error ->
+            _uiState.update { it.copy(errorMessage = error.message ?: "Material previsto inválido.") }
+            return
+        }
+        viewModelScope.launch {
+            if (!hasCurrentAccess() || !_uiState.value.canEditPrices) {
+                denyMutation()
+                return@launch
+            }
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            saveConsumable(estimate)
+                .onSuccess {
+                    _uiState.update { it.copy(isSaving = false, successMessage = "Material previsto agregado. No registra consumo real ni genera cargo.") }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo guardar material previsto.") }
                 }
         }
     }
