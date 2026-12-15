@@ -75,9 +75,14 @@ class LaborPricingCalculatorTest {
             panelCount = 2,
             discountAmount = BigDecimal("10.00")
         )
+        val aboveThreshold = LaborPricingCalculator.calculate(
+            panelCount = 2,
+            discountAmount = BigDecimal("9.99")
+        )
 
         assertTrue(belowThreshold.isBelowMinimumLaborPrice(BigDecimal("50")))
         assertFalse(atThreshold.isBelowMinimumLaborPrice(BigDecimal("50")))
+        assertFalse(aboveThreshold.isBelowMinimumLaborPrice(BigDecimal("50")))
     }
 
     @Test(expected = IllegalArgumentException::class)
