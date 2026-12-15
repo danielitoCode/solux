@@ -105,7 +105,6 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
-            GetJobMaterialsDataUseCase(FakeReservationWorkRepository()),
             GetReservationByIdUseCase(FakeReservationRepository(access))
         )
         assertTrue(useCase(consumableEstimate()).isFailure)
@@ -136,7 +135,6 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(reservationRepository),
-            GetJobMaterialsDataUseCase(FakeReservationWorkRepository()),
             GetReservationByIdUseCase(reservationRepository)
         )
         assertTrue(useCase(consumableEstimate()).isFailure)
