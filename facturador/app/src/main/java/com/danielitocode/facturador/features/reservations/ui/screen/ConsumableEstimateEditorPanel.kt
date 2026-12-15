@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
+import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableForecastCalculator
+import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableForecastInput
+import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterial
+import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterialType
+import com.danielitocode.facturador.features.reservations.domain.entities.ForecastRoofType
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.ConsumableEstimateEditorViewModel
 import com.danielitocode.facturador.ui.foundation.SoluxMessageBanner
@@ -55,6 +61,12 @@ fun ConsumableEstimateEditorPanel(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
+    var forecastPanels by remember { mutableStateOf("1") }
+    var forecastBases by remember { mutableStateOf("1") }
+    var forecastRoof by remember { mutableStateOf(ForecastRoofType.CONCRETE) }
+    var forecastWelding by remember { mutableStateOf(false) }
+    var forecastBeam by remember { mutableStateOf(false) }
+    var generatedMaterials by remember { mutableStateOf<List<ForecastMaterial>>(emptyList()) }
 
     SoluxPanelCard(
         title = "Presupuesto de consumibles",
@@ -68,6 +80,55 @@ fun ConsumableEstimateEditorPanel(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.canEditPrices) {
+                Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoluxTextField(value = forecastPanels, onValueChange = { forecastPanels = it.filter(Char::isDigit) }, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SoluxTextField(value = forecastBases, onValueChange = { forecastBases = it.filter(Char::isDigit) }, label = "Número de bases", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+                CatalogProductPicker(
+                    selectedLabel = when (forecastRoof) {
+                        ForecastRoofType.CONCRETE -> "Techo de concreto"
+                        ForecastRoofType.ZINC -> "Techo de zinc"
+                        ForecastRoofType.FIBERCEMENT -> "Techo de fibrocemento"
+                        ForecastRoofType.OTHER -> "Otro techo"
+                    },
+                    options = listOf(ForecastRoofType.CONCRETE.name to "Techo de concreto", ForecastRoofType.ZINC.name to "Techo de zinc", ForecastRoofType.FIBERCEMENT.name to "Techo de fibrocemento", ForecastRoofType.OTHER.name to "Otro techo"),
+                    enabled = !state.isSaving,
+                    onSelect = { forecastRoof = ForecastRoofType.valueOf(it) }
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = forecastWelding, onCheckedChange = { forecastWelding = it })
+                    Text("Requiere soldadura")
+                    Checkbox(checked = forecastBeam, onCheckedChange = { forecastBeam = it })
+                    Text("Tiene viga de apoyo")
+                }
+                SoluxSubmitButton(
+                    text = "Calcular materiales previstos",
+                    onClick = {
+                        runCatching {
+                            ConsumableForecastCalculator.calculate(
+                                ConsumableForecastInput(forecastPanels.toInt(), forecastRoof, forecastBases.toInt(), forecastWelding, forecastBeam)
+                            )
+                        }.onSuccess { generatedMaterials = it }
+                    },
+                    enabled = !state.isSaving && forecastPanels.toIntOrNull()?.let { it > 0 } == true && forecastBases.toIntOrNull()?.let { it > 0 } == true
+                )
+                generatedMaterials.forEach { material ->
+                    ForecastMaterialSuggestionRow(
+                        material = material,
+                        products = state.products,
+                        money = money,
+                        enabled = !state.isSaving,
+                        onSave = { productId -> viewModel.saveGeneratedForecastMaterial(material, productId) }
+                    )
+                }
+                if (generatedMaterials.isNotEmpty()) {
+                    Text("Cada línea requiere producto de catálogo. Soporte usa producto marcado como material de soporte y mayor coste unitario elegible.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+
             Text(
                 text = "Consumibles previstos",
                 style = MaterialTheme.typography.titleSmall,
@@ -280,6 +341,40 @@ private fun CatalogProductPicker(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ForecastMaterialSuggestionRow(
+    material: ForecastMaterial,
+    products: List<com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct>,
+    money: NumberFormat,
+    enabled: Boolean,
+    onSave: (String) -> Unit
+) {
+    val supportProducts = products.filter { it.isSupportMaterial }
+    val options = if (material.type == ForecastMaterialType.SUPPORT && supportProducts.isNotEmpty()) supportProducts else products
+    val defaultProduct = if (material.type == ForecastMaterialType.SUPPORT) supportProducts.maxByOrNull { it.defaultCost } else null
+    var selectedProductId by remember(material.type, products) { mutableStateOf(defaultProduct?.id.orEmpty()) }
+    val selected = options.firstOrNull { it.id == selectedProductId }
+    val label = when (material.type) {
+        ForecastMaterialType.EXPANSER -> "Expansores de presión"
+        ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
+        ForecastMaterialType.SUPPORT -> "Material de soporte"
+        ForecastMaterialType.WELDING_ROD -> "Varillas de soldar"
+        ForecastMaterialType.ZINC_SCREW -> "Tornillos zinc 8 mm"
+        ForecastMaterialType.FIBERCEMENT_SCREW -> "Tornillos fibrocemento 8 mm"
+        ForecastMaterialType.FIBERCEMENT_L_ANGLE -> "Angular L fibrocemento"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("${label}: ${material.quantity.toPlainString()} ${material.unit}", style = MaterialTheme.typography.bodyMedium)
+        CatalogProductPicker(
+            selectedLabel = selected?.let { "${it.name} · ${money.format(it.defaultCost)}/${it.unit}" },
+            options = options.map { it.id to "${it.name} · ${it.unit}" },
+            enabled = enabled,
+            onSelect = { selectedProductId = it }
+        )
+        SoluxSubmitButton(text = "Agregar a previsión", onClick = { selectedProductId.takeIf(String::isNotBlank)?.let(onSave) }, enabled = enabled && selected != null)
     }
 }
 
