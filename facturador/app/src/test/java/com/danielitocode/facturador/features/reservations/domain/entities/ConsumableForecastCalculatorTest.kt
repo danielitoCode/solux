@@ -25,6 +25,8 @@ class ConsumableForecastCalculatorTest {
             assertEquals(4, calculate(1, roof)[ForecastMaterialType.EXPANSER])
             assertEquals(6, calculate(2, roof)[ForecastMaterialType.EXPANSER])
             assertEquals(6, calculate(3, roof)[ForecastMaterialType.EXPANSER])
+            assertEquals(14, calculate(4, roof)[ForecastMaterialType.EXPANSER])
+            assertEquals(16, calculate(5, roof)[ForecastMaterialType.EXPANSER])
         }
     }
 
@@ -66,8 +68,21 @@ class ConsumableForecastCalculatorTest {
 
     @Test fun combined_budget_adds_labor_and_forecasted_consumables() {
         val laborFinalAmount = java.math.BigDecimal("1250.00")
-        val forecastConsumables = java.math.BigDecimal("350.50")
-        assertEquals(java.math.BigDecimal("1600.50"), laborFinalAmount.add(forecastConsumables))
+        val consumables = listOf(
+            ConsumableEstimate(
+                id = "line-1",
+                reservationId = "job-1",
+                productId = "product-1",
+                description = "Cable",
+                quantity = java.math.BigDecimal("3"),
+                unit = "m",
+                estimatedUnitCost = java.math.BigDecimal("2.50")
+            )
+        )
+        assertEquals(
+            java.math.BigDecimal("1257.50"),
+            combinedEstimateTotal(laborFinalAmount, consumables)
+        )
     }
 
     @Test fun catalog_unit_must_match_forecast_unit() {
