@@ -34,6 +34,7 @@ import java.util.UUID
 data class ConsumableEstimateEditorState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
+    val canRead: Boolean = false,
     val canEdit: Boolean = false,
     val canEditPrices: Boolean = false,
     val canGenerateForecast: Boolean = false,
@@ -82,6 +83,12 @@ class ConsumableEstimateEditorViewModel(
             val user = getSessionUser().getOrNull()
             val access = getWorkAccess(reservationId).getOrNull()
             val reservation = getReservation(reservationId).getOrNull()
+            val canRead = user?.let {
+                it.isActive && (
+                    it.role == UserRole.ADMIN ||
+                        access?.canEditConsumables(it.id) == true
+                    )
+            } == true
             val canEdit = user?.let {
                 it.isActive &&
                     it.role == UserRole.ENGINEER &&
@@ -92,26 +99,35 @@ class ConsumableEstimateEditorViewModel(
             activeUserId = user?.id
             _uiState.update {
                 it.copy(
+                    canRead = canRead,
                     canEdit = canEdit,
                     canEditPrices = canEditPrices,
-                    canGenerateForecast = canEditPrices && (reservation?.status == ReservationStatus.PENDING || reservation?.status == ReservationStatus.CONFIRMED),
-                    errorMessage = if (canEdit) null else "Trabajo no asignado o permisos insuficientes."
+                    canGenerateForecast = canEditPrices,
+                    errorMessage = when {
+                        !canRead -> "Trabajo no asignado o permisos insuficientes."
+                        !canEdit && reservation?.status == ReservationStatus.IN_PROGRESS ->
+                            "Previsión inicial en solo lectura. Registra necesidades adicionales en consumos reales."
+                        !canEdit -> "Previsión inicial editable únicamente por Ingeniero responsable en pending o confirmed."
+                        else -> null
+                    }
                 )
             }
-            if (!canEdit) {
+            if (!canRead) {
                 _uiState.update { it.copy(isLoading = false) }
                 return@launch
             }
 
-            getMaterialsData(reservationId)
-                .onSuccess { data ->
-                    _uiState.update { it.copy(products = data.products.filter { product -> product.isActive }) }
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(errorMessage = error.message ?: "Catálogo no disponible; puedes consultar previsiones guardadas.")
+            if (canEdit) {
+                getMaterialsData(reservationId)
+                    .onSuccess { data ->
+                        _uiState.update { it.copy(products = data.products.filter { product -> product.isActive }) }
                     }
-                }
+                    .onFailure { error ->
+                        _uiState.update {
+                            it.copy(errorMessage = error.message ?: "Catálogo no disponible; puedes consultar previsiones guardadas.")
+                        }
+                    }
+            }
 
             observeEstimate(reservationId).collectLatest { estimate ->
                 _uiState.update {
