@@ -195,3 +195,11 @@ internal val MIGRATION_11_12 = Migration(11, 12) { connection ->
         "CREATE INDEX IF NOT EXISTS index_invoice_document_index_accessUserId_closedAt ON invoice_document_index(accessUserId, closedAt)"
     )
 }
+
+
+/** Clasifica productos de soporte en caché; los productos existentes quedan desmarcados. */
+internal val MIGRATION_12_13 = Migration(12, 13) { connection ->
+    connection.execSQL(
+        "ALTER TABLE cached_consumable_products ADD COLUMN isSupportMaterial INTEGER NOT NULL DEFAULT 0"
+    )
+}
