@@ -3,6 +3,7 @@ package com.danielitocode.facturador.infrastructure.cache
 import androidx.room3.Dao
 import androidx.room3.Entity
 import androidx.room3.Insert
+import androidx.room3.Index
 import androidx.room3.OnConflictStrategy
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
@@ -23,7 +24,8 @@ import kotlinx.serialization.json.Json
 
 @Entity(
     tableName = "invoice_document_index",
-    primaryKeys = ["reservationId", "accessUserId"]
+    primaryKeys = ["reservationId", "accessUserId"],
+    indices = [Index(value = ["accessUserId", "closedAt"])]
 )
 data class InvoiceDocumentIndexEntity(
     val reservationId: String,
