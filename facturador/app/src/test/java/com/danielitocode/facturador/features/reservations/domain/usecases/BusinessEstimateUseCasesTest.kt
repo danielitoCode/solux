@@ -126,6 +126,34 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
+    fun replaceGeneratedForecast_rejectsAssignedOperator() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val access = ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
+        val useCase = ReplaceGeneratedForecastUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
+            GetReservationByIdUseCase(FakeReservationRepository(access))
+        )
+        assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isFailure)
+        assertEquals(null, repository.savedConsumable)
+    }
+
+    @Test
+    fun replaceGeneratedForecast_allowsAssignedEngineer() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val access = ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
+        val useCase = ReplaceGeneratedForecastUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
+            GetReservationByIdUseCase(FakeReservationRepository(access))
+        )
+        assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isSuccess)
+        assertEquals("c-1", repository.savedConsumable?.id)
+    }
+
+    @Test
     fun saveConsumableEstimate_rejectsEngineerAfterWorkStarts() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val access = ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
@@ -335,6 +363,11 @@ class BusinessEstimateUseCasesTest {
         override fun observeByReservation(reservationId: String): Flow<BusinessEstimate> = emptyFlow()
         override suspend fun saveLabor(estimate: LaborEstimate) = Unit
         override suspend fun saveConsumable(estimate: ConsumableEstimate) { savedConsumable = estimate }
+        override suspend fun replaceGeneratedForecast(
+            reservationId: String,
+            replacement: List<ConsumableEstimate>,
+            obsoleteIds: List<String>
+        ) { savedConsumable = replacement.firstOrNull() }
         override suspend fun removeConsumable(reservationId: String, estimateId: String) = Unit
         override suspend fun saveCustomerProvidedMaterial(material: CustomerProvidedMaterial) = Unit
         override suspend fun removeCustomerProvidedMaterial(reservationId: String, materialId: String) = Unit
