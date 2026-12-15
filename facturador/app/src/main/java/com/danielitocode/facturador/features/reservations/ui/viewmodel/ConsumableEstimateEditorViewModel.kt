@@ -9,6 +9,7 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterialType
+import com.danielitocode.facturador.features.reservations.domain.entities.isForecastUnitCompatible
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
@@ -247,6 +248,10 @@ class ConsumableEstimateEditorViewModel(
             !product.isSupportMaterial
         ) {
             _uiState.update { it.copy(errorMessage = "Selecciona un producto clasificado como material de soporte.") }
+            return
+        }
+        if (!isForecastUnitCompatible(material.unit, product.unit)) {
+            _uiState.update { it.copy(errorMessage = "La unidad del producto de catálogo no coincide con la unidad prevista.") }
             return
         }
         val description = when (material.type) {
