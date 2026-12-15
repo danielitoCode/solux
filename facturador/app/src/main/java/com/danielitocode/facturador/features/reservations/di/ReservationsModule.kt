@@ -13,6 +13,7 @@ import com.danielitocode.facturador.features.reservations.domain.usecases.Resolv
 import com.danielitocode.facturador.features.reservations.domain.usecases.ResolveBusinessEstimateConflictKeepLocalUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveConsumableEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ReplaceGeneratedForecastUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveCustomerProvidedMaterialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.SaveBusinessEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.SaveConsumableEstimateUseCase
@@ -89,6 +90,7 @@ val reservationsModule = module {
     factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), getReservation = get()) }
     factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { SaveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), getReservation = get()) }
+    factory { ReplaceGeneratedForecastUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), getReservation = get()) }
     factory { RemoveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), getReservation = get()) }
     factory { SaveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { RemoveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
@@ -128,6 +130,7 @@ val reservationsModule = module {
             getMaterialsData = get(),
             observeEstimate = get(),
             saveConsumable = get(),
+            replaceGeneratedForecast = get(),
             removeConsumable = get(),
             saveCustomerMaterial = get(),
             removeCustomerMaterial = get(),
