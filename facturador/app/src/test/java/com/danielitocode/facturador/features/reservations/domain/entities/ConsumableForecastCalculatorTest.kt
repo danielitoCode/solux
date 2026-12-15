@@ -20,16 +20,6 @@ class ConsumableForecastCalculatorTest {
         assertEquals(11, calculate(3)[ForecastMaterialType.SUPPORT])
     }
 
-    @Test fun expander_formula_is_independent_of_roof_type() {
-        ForecastRoofType.values().forEach { roof ->
-            assertEquals(4, calculate(1, roof)[ForecastMaterialType.EXPANSER])
-            assertEquals(6, calculate(2, roof)[ForecastMaterialType.EXPANSER])
-            assertEquals(6, calculate(3, roof)[ForecastMaterialType.EXPANSER])
-            assertEquals(14, calculate(4, roof)[ForecastMaterialType.EXPANSER])
-            assertEquals(16, calculate(5, roof)[ForecastMaterialType.EXPANSER])
-        }
-    }
-
     @Test fun complete_quantities_for_one_to_five_panels_by_roof_type() {
         val expectedBaseScrews = listOf(24, 36, 48, 108, 120)
         val expectedExpanders = listOf(4, 6, 6, 14, 16)
