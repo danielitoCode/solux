@@ -132,7 +132,8 @@ val reservationsModule = module {
             saveCustomerMaterial = get(),
             removeCustomerMaterial = get(),
             getSessionUser = get(),
-            getWorkAccess = get()
+            getWorkAccess = get(),
+            getReservation = get()
         )
     }
     viewModel { (reservationId: String) ->
