@@ -101,36 +101,11 @@ class SaveConsumableEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
-    private val getMaterialsData: GetJobMaterialsDataUseCase
+    private val getMaterialsData: GetJobMaterialsDataUseCase,
+    private val getReservation: GetReservationByIdUseCase
 ) {
     suspend operator fun invoke(estimate: ConsumableEstimate): Result<Unit> = runCatching {
-        val user = requireOperationalMember(getSessionUser, getWorkAccess, estimate.reservationId)
-        if (user.role == UserRole.OPERATOR) {
-            val current = repository.getByReservation(estimate.reservationId)
-                .consumables.firstOrNull { it.id == estimate.id }
-            if (current != null) {
-                require(
-                    estimate.estimatedUnitCost.compareTo(current.estimatedUnitCost) == 0 &&
-                        estimate.notes == current.notes
-                ) {
-                    "Operadores solo pueden modificar consumible y cantidad; precio y notas requieren Ingeniero."
-                }
-            } else {
-                val productId = estimate.productId
-                    ?: throw IllegalAccessException("Operadores deben seleccionar un consumible del catálogo.")
-                val product = getMaterialsData(estimate.reservationId).getOrThrow()
-                    .products.firstOrNull { it.id == productId }
-                    ?: throw IllegalArgumentException("Consumible no disponible en catálogo.")
-                require(
-                    estimate.description == product.name &&
-                        estimate.unit == product.unit &&
-                        estimate.estimatedUnitCost.compareTo(java.math.BigDecimal.valueOf(product.defaultCost)) == 0 &&
-                        estimate.notes.isBlank()
-                ) {
-                    "Operadores no pueden modificar precios ni notas del presupuesto."
-                }
-            }
-        }
+        requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, estimate.reservationId)
         repository.saveConsumable(estimate)
     }
 }
@@ -138,11 +113,12 @@ class SaveConsumableEstimateUseCase(
 class RemoveConsumableEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val getReservation: GetReservationByIdUseCase
 ) {
     suspend operator fun invoke(reservationId: String, estimateId: String): Result<Unit> =
         runCatching {
-            requireOperationalMember(getSessionUser, getWorkAccess, reservationId)
+            requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, reservationId)
             repository.removeConsumable(reservationId, estimateId)
         }
 }
@@ -174,6 +150,27 @@ class RemoveCustomerProvidedMaterialUseCase(
         }
 }
 
+private suspend fun requireForecastEngineer(
+    getSessionUser: GetSessionUserUseCase,
+    getWorkAccess: GetReservationWorkAccessUseCase,
+    getReservation: GetReservationByIdUseCase,
+    reservationId: String
+): User {
+    val user = getSessionUser().getOrThrow()
+        ?: throw IllegalAccessException("Sesión requerida.")
+    if (!user.isActive || user.role != UserRole.ENGINEER) {
+        throw IllegalAccessException("Solo Ingeniero responsable puede modificar la previsión inicial.")
+    }
+    val access = getWorkAccess(reservationId).getOrThrow()
+    if (!access.canManageLabor(user.id)) {
+        throw IllegalAccessException("Solo Ingeniero responsable asignado puede modificar la previsión inicial.")
+    }
+    val reservation = getReservation(reservationId).getOrThrow()
+    if (reservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)) {
+        throw IllegalAccessException("La previsión inicial solo puede modificarse en trabajos pending o confirmed.")
+    }
+    return user
+}
 
 private suspend fun requireWorkReadAccess(
     getSessionUser: GetSessionUserUseCase,
