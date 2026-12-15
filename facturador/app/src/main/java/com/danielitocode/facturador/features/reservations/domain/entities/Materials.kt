@@ -28,7 +28,8 @@ data class ConsumableProduct(
     val unit: String = "u",
     val defaultCost: Double = 0.0,
     val defaultMarkupPercent: Double = 0.0,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val isSupportMaterial: Boolean = false
 )
 
 data class ReservationMaterialLine(
