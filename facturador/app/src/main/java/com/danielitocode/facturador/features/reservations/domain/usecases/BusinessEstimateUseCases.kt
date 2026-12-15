@@ -102,11 +102,11 @@ class SaveConsumableEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
-    private val getMaterialsData: GetJobMaterialsDataUseCase,
     private val getReservation: GetReservationByIdUseCase
 ) {
     suspend operator fun invoke(estimate: ConsumableEstimate): Result<Unit> = runCatching {
         requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, estimate.reservationId)
+        require(!estimate.productId.isNullOrBlank()) { "Cada material previsto debe vincularse a un producto del catálogo." }
         repository.saveConsumable(estimate)
     }
 }
