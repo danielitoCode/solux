@@ -76,4 +76,34 @@ class ConsumableForecastCalculatorTest {
 
     @Test(expected = IllegalArgumentException::class) fun zero_panels_rejected() { calculate(0) }
     @Test(expected = IllegalArgumentException::class) fun zero_bases_rejected() { calculate(1, bases = 0) }
+
+    @Test fun reconciliation_removes_obsolete_generated_lines_and_keeps_manual_lines() {
+        fun estimate(id: String, marker: String) = ConsumableEstimate(
+            id = id,
+            reservationId = "reservation-1",
+            productId = "product-$id",
+            description = id,
+            quantity = java.math.BigDecimal.ONE,
+            unit = "unidad",
+            estimatedUnitCost = java.math.BigDecimal.ONE,
+            notes = marker
+        )
+        val existing = listOf(
+            estimate("expander-1", "auto_forecast:EXPANSER · Previsión automática"),
+            estimate("screw-1", "auto_forecast:BASE_SCREW · Previsión automática"),
+            estimate("welding-1", "auto_forecast:WELDING_ROD · Previsión automática"),
+            estimate("screw-duplicate", "auto_forecast:BASE_SCREW · Previsión automática"),
+            estimate("manual-1", "Ajuste manual")
+        )
+        val replacement = listOf(
+            estimate("expander-1", "auto_forecast:EXPANSER · Previsión automática"),
+            estimate("screw-1", "auto_forecast:BASE_SCREW · Previsión automática"),
+            estimate("support-1", "auto_forecast:SUPPORT · Previsión automática")
+        )
+        assertEquals(
+            setOf("welding-1", "screw-duplicate"),
+            obsoleteGeneratedForecastEstimates(existing, replacement).map { it.id }.toSet()
+        )
+    }
+
 }
