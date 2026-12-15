@@ -67,3 +67,9 @@ object ConsumableForecastCalculator {
         else -> 11 + 3 * (panels - 3)
     }
 }
+
+/** Selecciona producto activo de soporte con mayor coste unitario; null obliga a selección manual. */
+fun highestCostSupportProduct(products: List<ConsumableProduct>): ConsumableProduct? =
+    products.asSequence()
+        .filter { it.isActive && it.isSupportMaterial }
+        .maxByOrNull { it.defaultCost }
