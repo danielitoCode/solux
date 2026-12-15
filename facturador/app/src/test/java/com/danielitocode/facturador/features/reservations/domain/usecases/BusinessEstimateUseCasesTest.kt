@@ -41,57 +41,57 @@ import org.junit.Test
 class BusinessEstimateUseCasesTest {
 
     @Test
-    fun saveBusinessEstimate_allowsAssignedEngineer() = runBlocking {
+    fun saveBusinessEstimate_allowsAssignedEngineerBeforeWorkStarts() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
+        val access = ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
+        val reservationRepository = FakeReservationRepository(access)
         val useCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
-                ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
-            ))
+            GetReservationWorkAccessUseCase(reservationRepository),
+            GetReservationByIdUseCase(reservationRepository)
         )
-
         val result = useCase("job-1", BusinessEstimate())
-
         assertTrue(result.isSuccess)
         assertEquals("job-1", repository.savedReservationId)
     }
 
     @Test
-    fun saveBusinessEstimate_allowsAssignedOperatorForConsumables() = runBlocking {
+    fun saveBusinessEstimate_rejectsAssignedOperator() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
+        val access = ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
+        val reservationRepository = FakeReservationRepository(access)
         val useCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
-                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
-            ))
+            GetReservationWorkAccessUseCase(reservationRepository),
+            GetReservationByIdUseCase(reservationRepository)
         )
-
-        val result = useCase("job-1", BusinessEstimate())
-
-        assertTrue(result.isSuccess)
-        assertTrue(repository.saveAllCalled)
+        assertTrue(useCase("job-1", BusinessEstimate()).isFailure)
+        assertFalse(repository.saveAllCalled)
     }
 
     @Test
     fun saveBusinessEstimate_rejectsAdminAndUnassignedOperator() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
+        val adminAccess = FakeReservationRepository(
+            ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
+        )
+        val operatorAccess = FakeReservationRepository(
+            ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
+        )
         val adminUseCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
-                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
-            ))
+            GetReservationWorkAccessUseCase(adminAccess),
+            GetReservationByIdUseCase(adminAccess)
         )
         val operatorUseCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
-                ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
-            ))
+            GetReservationWorkAccessUseCase(operatorAccess),
+            GetReservationByIdUseCase(operatorAccess)
         )
-
         assertTrue(adminUseCase("job-1", BusinessEstimate()).isFailure)
         assertTrue(operatorUseCase("job-1", BusinessEstimate()).isFailure)
         assertFalse(repository.saveAllCalled)
@@ -119,7 +119,6 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
-            GetJobMaterialsDataUseCase(FakeReservationWorkRepository()),
             GetReservationByIdUseCase(FakeReservationRepository(access))
         )
         assertTrue(useCase(consumableEstimate()).isSuccess)
