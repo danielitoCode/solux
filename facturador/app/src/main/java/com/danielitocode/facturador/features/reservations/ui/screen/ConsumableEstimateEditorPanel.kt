@@ -96,7 +96,10 @@ fun ConsumableEstimateEditorPanel(
                     },
                     options = listOf(ForecastRoofType.CONCRETE.name to "Techo de concreto", ForecastRoofType.ZINC.name to "Techo de zinc", ForecastRoofType.FIBERCEMENT.name to "Techo de fibrocemento", ForecastRoofType.OTHER.name to "Otro techo"),
                     enabled = !state.isSaving,
-                    onSelect = { forecastRoof = ForecastRoofType.valueOf(it) }
+                    onSelect = { value ->
+                        forecastRoof = ForecastRoofType.valueOf(value)
+                        forecastBeam = if (value == ForecastRoofType.ZINC.name) null else false
+                    }
                 )
                 CatalogProductPicker(
                     selectedLabel = when (forecastWelding) {
@@ -119,15 +122,13 @@ fun ConsumableEstimateEditorPanel(
                         enabled = !state.isSaving,
                         onSelect = { forecastBeam = it == "yes" }
                     )
-                } else {
-                    forecastBeam = false
                 }
                 SoluxSubmitButton(
                     text = "Calcular materiales previstos",
                     onClick = {
                         runCatching {
                             ConsumableForecastCalculator.calculate(
-                                ConsumableForecastInput(forecastPanels.toInt(), requireNotNull(forecastRoof), forecastBases.toInt(), requireNotNull(forecastWelding), forecastBeam == true)
+                                ConsumableForecastInput(forecastPanels.toInt(), requireNotNull(forecastRoof), forecastBases.toInt(), requireNotNull(forecastWelding), forecastRoof == ForecastRoofType.ZINC && forecastBeam == true)
                             )
                         }.onSuccess { generatedMaterials = it }
                     },
