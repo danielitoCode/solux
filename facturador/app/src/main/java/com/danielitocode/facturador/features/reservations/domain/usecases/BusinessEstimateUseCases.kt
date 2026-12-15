@@ -113,6 +113,26 @@ class SaveConsumableEstimateUseCase(
     }
 }
 
+class ReplaceGeneratedForecastUseCase(
+    private val repository: BusinessEstimateRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val getReservation: GetReservationByIdUseCase
+) {
+    suspend operator fun invoke(
+        reservationId: String,
+        replacement: List<ConsumableEstimate>,
+        obsoleteIds: List<String>
+    ): Result<Unit> = runCatching {
+        requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, reservationId)
+        require(replacement.isNotEmpty()) { "Calcula una previsión antes de guardar." }
+        require(replacement.all { it.reservationId == reservationId && !it.productId.isNullOrBlank() }) {
+            "Cada material previsto debe pertenecer al trabajo y vincularse al catálogo."
+        }
+        repository.replaceGeneratedForecast(reservationId, replacement, obsoleteIds)
+    }
+}
+
 class RemoveConsumableEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
