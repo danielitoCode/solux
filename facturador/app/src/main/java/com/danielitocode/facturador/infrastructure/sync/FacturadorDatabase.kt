@@ -42,7 +42,7 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
         InvoiceSnapshotEntity::class,
         InvoiceDocumentIndexEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
@@ -73,7 +73,8 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 MIGRATION_9_10,
                 MIGRATION_10_11,
                 MIGRATION_11_12,
-                MIGRATION_12_13
+                MIGRATION_12_13,
+                MIGRATION_13_14
             )
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
