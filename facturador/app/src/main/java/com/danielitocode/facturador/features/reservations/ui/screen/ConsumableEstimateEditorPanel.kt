@@ -80,7 +80,7 @@ fun ConsumableEstimateEditorPanel(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.canEditPrices) {
+            if (state.canGenerateForecast) {
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SoluxTextField(value = forecastPanels, onValueChange = { forecastPanels = it.filter(Char::isDigit) }, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
