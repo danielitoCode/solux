@@ -63,7 +63,7 @@ fun ConsumableEstimateEditorPanel(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
     var forecastPanels by remember { mutableStateOf("1") }
-    var forecastBases by remember { mutableStateOf("1") }
+    var forecastBases by remember { mutableStateOf("") }
     var forecastRoof by remember { mutableStateOf(ForecastRoofType.CONCRETE) }
     var forecastWelding by remember { mutableStateOf(false) }
     var forecastBeam by remember { mutableStateOf(false) }
