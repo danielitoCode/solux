@@ -14,7 +14,8 @@ fun ConsumableProductDto.toDomain(): ConsumableProduct = ConsumableProduct(
     unit = unit,
     defaultCost = defaultCost,
     defaultMarkupPercent = defaultMarkupPercent,
-    isActive = isActive
+    isActive = isActive,
+    isSupportMaterial = isSupportMaterial
 )
 
 fun ReservationMaterialDto.toDomain(): ReservationMaterialLine = ReservationMaterialLine(
