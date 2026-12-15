@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
+import com.danielitocode.facturador.features.reservations.domain.entities.combinedEstimateTotal
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterialType
 import com.danielitocode.facturador.features.reservations.domain.entities.isForecastUnitCompatible
@@ -56,7 +57,7 @@ data class ConsumableEstimateEditorState(
     val estimatedTotal: BigDecimal
         get() = estimates.fold(BigDecimal.ZERO) { total, item -> total.add(item.estimatedTotalCost) }
     val combinedEstimatedTotal: BigDecimal
-        get() = laborFinalAmount.add(estimatedTotal)
+        get() = combinedEstimateTotal(laborFinalAmount, estimates)
 }
 
 class ConsumableEstimateEditorViewModel(
