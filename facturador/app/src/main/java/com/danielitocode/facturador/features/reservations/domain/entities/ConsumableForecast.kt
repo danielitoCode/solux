@@ -24,33 +24,34 @@ data class ConsumableForecastInput(
 object ConsumableForecastCalculator {
     fun calculate(input: ConsumableForecastInput): List<ForecastMaterial> {
         val basePanels = minOf(input.panelCount, 3)
-        val multiplier = if (input.panelCount > 3) 2 else 1
-        val extraPanels = (input.panelCount - 3).coerceAtLeast(0)
+        val multiplier = if (input.panelCount > 3) 2L else 1L
+        val baseCount = input.baseCount.toLong()
+        val extraPanels = (input.panelCount - 3).coerceAtLeast(0).toLong()
         val quantities = linkedMapOf<ForecastMaterialType, BigDecimal>()
-        fun add(type: ForecastMaterialType, quantity: Int) {
-            if (quantity > 0) quantities[type] = BigDecimal.valueOf(quantity.toLong())
+        fun add(type: ForecastMaterialType, quantity: Long) {
+            if (quantity > 0) quantities[type] = BigDecimal.valueOf(quantity)
         }
 
-        val expanders = when (basePanels) { 1 -> 4; 2 -> 6; else -> 2 * basePanels }
-        add(ForecastMaterialType.EXPANSER, expanders * input.baseCount * multiplier)
-        add(ForecastMaterialType.BASE_SCREW, 12 * (basePanels + 1) * input.baseCount * multiplier)
-        add(ForecastMaterialType.SUPPORT, supportMeters(basePanels) * input.baseCount * multiplier)
+        val expanders = when (basePanels) { 1 -> 4L; 2 -> 6L; else -> 2L * basePanels }
+        add(ForecastMaterialType.EXPANSER, expanders * baseCount * multiplier)
+        add(ForecastMaterialType.BASE_SCREW, 12L * (basePanels + 1) * baseCount * multiplier)
+        add(ForecastMaterialType.SUPPORT, supportMeters(basePanels) * baseCount * multiplier)
 
-        if (input.requiresWelding) add(ForecastMaterialType.WELDING_ROD, 3 * input.baseCount * multiplier)
+        if (input.requiresWelding) add(ForecastMaterialType.WELDING_ROD, 3L * baseCount * multiplier)
         when (input.roofType) {
             ForecastRoofType.ZINC -> if (input.hasSupportBeam) {
-                add(ForecastMaterialType.ZINC_SCREW, 8 * input.baseCount * multiplier)
+                add(ForecastMaterialType.ZINC_SCREW, 8L * baseCount * multiplier)
             }
             ForecastRoofType.FIBERCEMENT -> {
-                add(ForecastMaterialType.FIBERCEMENT_SCREW, 8 * input.baseCount * multiplier)
+                add(ForecastMaterialType.FIBERCEMENT_SCREW, 8 * baseCount * multiplier)
                 add(ForecastMaterialType.FIBERCEMENT_L_ANGLE, input.baseCount * multiplier)
             }
             ForecastRoofType.CONCRETE, ForecastRoofType.OTHER -> Unit
         }
         if (extraPanels > 0) {
-            add(ForecastMaterialType.EXPANSER, 2 * extraPanels * input.baseCount)
-            add(ForecastMaterialType.BASE_SCREW, 12 * extraPanels * input.baseCount)
-            add(ForecastMaterialType.SUPPORT, 3 * extraPanels * input.baseCount)
+            add(ForecastMaterialType.EXPANSER, 2L * extraPanels * baseCount)
+            add(ForecastMaterialType.BASE_SCREW, 12L * extraPanels * baseCount)
+            add(ForecastMaterialType.SUPPORT, 3L * extraPanels * baseCount)
         }
         return quantities.map { (type, quantity) ->
             ForecastMaterial(type, quantity, when (type) {
@@ -61,10 +62,10 @@ object ConsumableForecastCalculator {
         }
     }
 
-    private fun supportMeters(panels: Int): Int = when (panels) {
-        1 -> 4
-        2 -> 8
-        else -> 11 + 3 * (panels - 3)
+    private fun supportMeters(panels: Int): Long = when (panels) {
+        1 -> 4L
+        2 -> 8L
+        else -> 11L + 3L * (panels - 3)
     }
 }
 
