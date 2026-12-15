@@ -261,8 +261,6 @@ class ConsumableEstimateEditorViewModel(
             ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
             ForecastMaterialType.SUPPORT -> "Material de soporte"
             ForecastMaterialType.WELDING_ROD -> "Varillas de soldar"
-            ForecastMaterialType.ZINC_SCREW -> "Tornillos adicionales zinc 8 mm"
-            ForecastMaterialType.FIBERCEMENT_SCREW -> "Tornillos adicionales fibrocemento 8 mm"
             ForecastMaterialType.FIBERCEMENT_L_ANGLE -> "Angular tipo L fibrocemento"
         }
         val estimate = runCatching {
