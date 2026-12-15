@@ -135,6 +135,35 @@ class BusinessEstimateRepositoryImpl(
         enqueueSnapshot(estimate.reservationId)
     }
 
+    override suspend fun replaceGeneratedForecast(
+        reservationId: String,
+        replacement: List<ConsumableEstimate>,
+        obsoleteIds: List<String>
+    ) {
+        require(reservationId.isNotBlank()) { "reservationId es obligatorio." }
+        require(replacement.all { it.reservationId == reservationId }) {
+            "Hay líneas previstas de otro trabajo."
+        }
+        require(replacement.all { !it.productId.isNullOrBlank() }) {
+            "Cada material previsto debe vincularse a un producto del catálogo."
+        }
+        require(replacement.map { it.id }.distinct().size == replacement.size) {
+            "La previsión contiene identificadores duplicados."
+        }
+        require(obsoleteIds.distinct().size == obsoleteIds.size) {
+            "La lista de líneas obsoletas contiene identificadores duplicados."
+        }
+        require(replacement.none { it.id in obsoleteIds }) {
+            "Una línea nueva no puede eliminarse en la misma operación."
+        }
+        dao.replaceGeneratedForecastAndMarkLocal(
+            reservationId = reservationId,
+            replacement = replacement.map { it.toRoomEntity() },
+            obsoleteIds = obsoleteIds
+        )
+        enqueueSnapshot(reservationId)
+    }
+
     override suspend fun removeConsumable(reservationId: String, estimateId: String) {
         dao.getConsumableEstimate(estimateId)?.let {
             require(it.reservationId == reservationId) { "El consumible no pertenece al trabajo." }
