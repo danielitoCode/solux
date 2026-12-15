@@ -30,6 +30,35 @@ class ConsumableForecastCalculatorTest {
         }
     }
 
+    @Test fun complete_quantities_for_one_to_five_panels_by_roof_type() {
+        val expectedBaseScrews = listOf(24, 36, 48, 108, 120)
+        val expectedExpanders = listOf(4, 6, 6, 14, 16)
+        val expectedSupport = listOf(4, 8, 11, 25, 28)
+        for (panels in 1..5) {
+            val concrete = calculate(panels)
+            assertEquals(expectedBaseScrews[panels - 1], concrete[ForecastMaterialType.BASE_SCREW])
+            assertEquals(expectedExpanders[panels - 1], concrete[ForecastMaterialType.EXPANSER])
+            assertEquals(expectedSupport[panels - 1], concrete[ForecastMaterialType.SUPPORT])
+
+            val zincWithBeam = calculate(panels, ForecastRoofType.ZINC, beam = true)
+            assertEquals(expectedBaseScrews[panels - 1] + if (panels <= 3) 8 else 16, zincWithBeam[ForecastMaterialType.BASE_SCREW])
+            val zincWithoutBeam = calculate(panels, ForecastRoofType.ZINC, beam = false)
+            assertEquals(expectedBaseScrews[panels - 1], zincWithoutBeam[ForecastMaterialType.BASE_SCREW])
+
+            val fiber = calculate(panels, ForecastRoofType.FIBERCEMENT)
+            assertEquals(expectedBaseScrews[panels - 1] + if (panels <= 3) 8 else 16, fiber[ForecastMaterialType.BASE_SCREW])
+            assertEquals(if (panels <= 3) 1 else 2, fiber[ForecastMaterialType.FIBERCEMENT_L_ANGLE])
+        }
+    }
+
+    @Test fun welding_is_three_rods_per_base_and_doubles_with_three_panel_base() {
+        for (panels in 1..3) {
+            assertEquals(6, calculate(panels, bases = 2, welding = true)[ForecastMaterialType.WELDING_ROD])
+        }
+        assertEquals(12, calculate(4, bases = 2, welding = true)[ForecastMaterialType.WELDING_ROD])
+        assertEquals(12, calculate(5, bases = 2, welding = true)[ForecastMaterialType.WELDING_ROD])
+    }
+
     @Test fun more_than_three_panels_doubles_three_panel_base_then_adds_increments() {
         val four = calculate(4)
         assertEquals(14, four[ForecastMaterialType.EXPANSER])
