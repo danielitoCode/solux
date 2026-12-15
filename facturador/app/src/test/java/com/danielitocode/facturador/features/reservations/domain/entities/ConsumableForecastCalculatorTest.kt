@@ -31,15 +31,18 @@ class ConsumableForecastCalculatorTest {
         assertEquals(28, five[ForecastMaterialType.SUPPORT])
     }
 
-    @Test fun roof_additions_are_per_base_and_part_of_doubled_base() {
-        assertEquals(16, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.ZINC_SCREW])
+    @Test fun roof_screws_are_added_to_base_screw_total_per_base() {
+        assertEquals(40, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.BASE_SCREW])
         assertEquals(4, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.EXPANSER])
-        assertEquals(24, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.BASE_SCREW])
         assertEquals(4, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.SUPPORT])
-        assertEquals(16, calculate(1, ForecastRoofType.FIBERCEMENT, 2)[ForecastMaterialType.FIBERCEMENT_SCREW])
+        assertEquals(24, calculate(1, ForecastRoofType.ZINC, 2, beam = false)[ForecastMaterialType.BASE_SCREW])
+
+        assertEquals(40, calculate(1, ForecastRoofType.FIBERCEMENT, 2)[ForecastMaterialType.BASE_SCREW])
         assertEquals(2, calculate(1, ForecastRoofType.FIBERCEMENT, 2)[ForecastMaterialType.FIBERCEMENT_L_ANGLE])
-        assertEquals(16, calculate(4, ForecastRoofType.ZINC, beam = true)[ForecastMaterialType.ZINC_SCREW])
-        assertEquals(16, calculate(4, ForecastRoofType.FIBERCEMENT)[ForecastMaterialType.FIBERCEMENT_SCREW])
+
+        // 3-panel base: (48 + 8) × 2, then +12 screws for panel 4.
+        assertEquals(124, calculate(4, ForecastRoofType.ZINC, beam = true)[ForecastMaterialType.BASE_SCREW])
+        assertEquals(124, calculate(4, ForecastRoofType.FIBERCEMENT)[ForecastMaterialType.BASE_SCREW])
         assertEquals(2, calculate(4, ForecastRoofType.FIBERCEMENT)[ForecastMaterialType.FIBERCEMENT_L_ANGLE])
     }
 
