@@ -32,12 +32,18 @@ class ConsumableForecastCalculatorTest {
 
             val zincWithBeam = calculate(panels, ForecastRoofType.ZINC, beam = true)
             assertEquals(expectedBaseScrews[panels - 1] + if (panels <= 3) 8 else 16, zincWithBeam[ForecastMaterialType.BASE_SCREW])
+            assertEquals(null, zincWithBeam[ForecastMaterialType.EXPANSER])
             val zincWithoutBeam = calculate(panels, ForecastRoofType.ZINC, beam = false)
             assertEquals(expectedBaseScrews[panels - 1], zincWithoutBeam[ForecastMaterialType.BASE_SCREW])
+            assertEquals(null, zincWithoutBeam[ForecastMaterialType.EXPANSER])
 
             val fiber = calculate(panels, ForecastRoofType.FIBERCEMENT)
             assertEquals(expectedBaseScrews[panels - 1] + if (panels <= 3) 8 else 16, fiber[ForecastMaterialType.BASE_SCREW])
             assertEquals(if (panels <= 3) 1 else 2, fiber[ForecastMaterialType.FIBERCEMENT_L_ANGLE])
+            assertEquals(null, fiber[ForecastMaterialType.EXPANSER])
+
+            val other = calculate(panels, ForecastRoofType.OTHER)
+            assertEquals(null, other[ForecastMaterialType.EXPANSER])
         }
     }
 
