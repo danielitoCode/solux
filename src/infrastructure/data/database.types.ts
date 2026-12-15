@@ -275,8 +275,8 @@ export interface Database {
         Relationships: [];
       };
       consumable_products: {
-        Row: { id: string; name: string; sku: string | null; category: string; unit: string; description: string; default_cost: number; default_markup_percent: number; is_active: boolean; created_at: string; updated_at: string };
-        Insert: { id?: string; name: string; sku?: string | null; category?: string; unit?: string; description?: string; default_cost?: number; default_markup_percent?: number; is_active?: boolean };
+        Row: { id: string; name: string; sku: string | null; category: string; unit: string; description: string; default_cost: number; default_markup_percent: number; is_active: boolean; is_support_material: boolean; created_at: string; updated_at: string };
+        Insert: { id?: string; name: string; sku?: string | null; category?: string; unit?: string; description?: string; default_cost?: number; default_markup_percent?: number; is_active?: boolean; is_support_material?: boolean };
         Update: Partial<Database['public']['Tables']['consumable_products']['Insert']>;
         Relationships: [];
       };
