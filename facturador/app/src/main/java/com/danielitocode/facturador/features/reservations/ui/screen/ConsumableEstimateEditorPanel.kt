@@ -372,9 +372,12 @@ private fun ForecastMaterialSuggestionRow(
     enabled: Boolean,
     onSave: (String) -> Unit
 ) {
-    val supportProducts = products.filter { it.isSupportMaterial }
-    val options = if (material.type == ForecastMaterialType.SUPPORT && supportProducts.isNotEmpty()) supportProducts else products
     val defaultProduct = if (material.type == ForecastMaterialType.SUPPORT) highestCostSupportProduct(products) else null
+    val options = if (material.type == ForecastMaterialType.SUPPORT && defaultProduct != null) {
+        listOf(defaultProduct)
+    } else {
+        products
+    }
     var selectedProductId by remember(material.type, products) { mutableStateOf(defaultProduct?.id.orEmpty()) }
     val selected = options.firstOrNull { it.id == selectedProductId }
     val label = when (material.type) {
