@@ -208,7 +208,7 @@ fun ConsumableEstimateEditorPanel(
                         ConsumableEstimateRow(
                             estimate = estimate,
                             money = money,
-                            enabled = !state.isSaving,
+                            enabled = state.canEdit && !state.isSaving,
                             onEdit = { viewModel.editEstimate(estimate.id) },
                             onRemove = { viewModel.removeEstimate(estimate.id) }
                         )
@@ -284,7 +284,7 @@ fun ConsumableEstimateEditorPanel(
                     state.customerMaterials.forEach { material ->
                         CustomerMaterialRow(
                             material = material,
-                            enabled = !state.isSaving,
+                            enabled = state.canEdit && !state.isSaving,
                             onRemove = { viewModel.removeCustomerMaterial(material.id) }
                         )
                     }
