@@ -85,7 +85,7 @@ fun ConsumableEstimateEditorPanel(
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SoluxTextField(value = forecastPanels, onValueChange = { forecastPanels = it.filter(Char::isDigit) }, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    SoluxTextField(value = forecastBases, onValueChange = { forecastBases = it.filter(Char::isDigit) }, label = "Número de bases", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SoluxTextField(value = forecastBases, onValueChange = { forecastBases = it.filter(Char::isDigit) }, label = "Bases (soldadura/zinc/fibrocemento)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
                 CatalogProductPicker(
                     selectedLabel = when (forecastRoof) {
