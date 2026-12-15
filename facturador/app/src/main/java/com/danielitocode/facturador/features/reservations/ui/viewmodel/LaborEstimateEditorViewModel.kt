@@ -26,9 +26,13 @@ data class LaborEstimateEditorState(
     val groundingRequired: Boolean = false,
     val discountAmount: String = "0",
     val breakdown: LaborPricingCalculator.Breakdown? = null,
+    val calculatedCost: BigDecimal? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null
-)
+) {
+    val belowMinimumLaborPrice: Boolean
+        get() = calculatedCost?.let { cost -> breakdown?.isBelowMinimumLaborPrice(cost) } == true
+}
 
 class LaborEstimateEditorViewModel(
     private val reservationId: String,
@@ -55,11 +59,12 @@ class LaborEstimateEditorViewModel(
                             backupPowerKw = labor.backupInstallationPowerKw?.toPlainString().orEmpty(),
                             groundingRequired = labor.groundingAmount > BigDecimal.ZERO,
                             discountAmount = labor.discountAmount.toPlainString(),
+                            calculatedCost = labor.calculatedCost.takeIf { it > BigDecimal.ZERO },
                             isLoading = false
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(isLoading = false) }
+                    _uiState.update { it.copy(calculatedCost = null, isLoading = false) }
                 }
                 recalculate()
             }
