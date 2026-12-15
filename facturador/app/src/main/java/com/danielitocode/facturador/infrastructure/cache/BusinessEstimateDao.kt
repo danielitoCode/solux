@@ -151,6 +151,21 @@ interface BusinessEstimateDao {
     }
 
     @Transaction
+    suspend fun replaceGeneratedForecastAndMarkLocal(
+        reservationId: String,
+        replacement: List<ConsumableEstimateEntity>,
+        obsoleteIds: List<String>
+    ) {
+        insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
+        obsoleteIds.forEach { estimateId ->
+            unlinkCustomerMaterialsFromEstimate(estimateId)
+            deleteConsumableEstimate(estimateId)
+        }
+        if (replacement.isNotEmpty()) upsertConsumableEstimates(replacement)
+        markLocalChanges(reservationId)
+    }
+
+    @Transaction
     suspend fun removeConsumableAndMarkLocal(reservationId: String, estimateId: String) {
         insertSyncStateIfAbsent(BusinessEstimateSyncStateEntity(reservationId = reservationId))
         unlinkCustomerMaterialsFromEstimate(estimateId)
