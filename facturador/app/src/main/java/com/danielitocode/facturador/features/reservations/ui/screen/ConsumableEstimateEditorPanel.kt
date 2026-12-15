@@ -67,6 +67,7 @@ fun ConsumableEstimateEditorPanel(
     var forecastWelding by remember { mutableStateOf<Boolean?>(null) }
     var forecastBeam by remember { mutableStateOf<Boolean?>(null) }
     var generatedMaterials by remember { mutableStateOf<List<ForecastMaterial>>(emptyList()) }
+    var generatedProductIds by remember { mutableStateOf<Map<ForecastMaterialType, String>>(emptyMap()) }
 
     SoluxPanelCard(
         title = "Presupuesto de consumibles",
@@ -130,7 +131,10 @@ fun ConsumableEstimateEditorPanel(
                             ConsumableForecastCalculator.calculate(
                                 ConsumableForecastInput(forecastPanels.toInt(), requireNotNull(forecastRoof), forecastBases.toInt(), requireNotNull(forecastWelding), forecastRoof == ForecastRoofType.ZINC && forecastBeam == true)
                             )
-                        }.onSuccess { generatedMaterials = it }
+                        }.onSuccess {
+                            generatedMaterials = it
+                            generatedProductIds = emptyMap()
+                        }
                     },
                     enabled = !state.isSaving && forecastPanels.toIntOrNull()?.let { it > 0 } == true && forecastBases.toIntOrNull()?.let { it > 0 } == true && forecastRoof != null && forecastWelding != null && (forecastRoof != ForecastRoofType.ZINC || forecastBeam != null)
                 )
@@ -139,12 +143,33 @@ fun ConsumableEstimateEditorPanel(
                         material = material,
                         products = state.products,
                         money = money,
+                        selectedProductId = generatedProductIds[material.type],
                         enabled = !state.isSaving,
-                        onSave = { productId -> viewModel.saveGeneratedForecastMaterial(material, productId) }
+                        onSelect = { productId ->
+                            generatedProductIds = generatedProductIds + (material.type to productId)
+                        }
                     )
                 }
                 if (generatedMaterials.isNotEmpty()) {
+                    val completeSelection = generatedMaterials.all { material ->
+                        val selectedId = generatedProductIds[material.type]
+                            ?: if (material.type == ForecastMaterialType.SUPPORT) highestCostSupportProduct(state.products)?.id else null
+                        selectedId != null
+                    }
                     Text("Cada línea requiere producto de catálogo. Soporte usa producto marcado como material de soporte y mayor coste unitario elegible.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SoluxSubmitButton(
+                        text = "Guardar previsión completa",
+                        onClick = {
+                            val selected = generatedMaterials.mapNotNull { material ->
+                                val productId = generatedProductIds[material.type]
+                                    ?: if (material.type == ForecastMaterialType.SUPPORT) highestCostSupportProduct(state.products)?.id else null
+                                productId?.let { material to it }
+                            }
+                            if (selected.size == generatedMaterials.size) viewModel.replaceGeneratedForecast(selected)
+                        },
+                        enabled = !state.isSaving && completeSelection,
+                        isLoading = state.isSaving
+                    )
                 }
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -369,8 +394,9 @@ private fun ForecastMaterialSuggestionRow(
     material: ForecastMaterial,
     products: List<com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct>,
     money: NumberFormat,
+    selectedProductId: String?,
     enabled: Boolean,
-    onSave: (String) -> Unit
+    onSelect: (String) -> Unit
 ) {
     val defaultProduct = if (material.type == ForecastMaterialType.SUPPORT) highestCostSupportProduct(products) else null
     val options = if (material.type == ForecastMaterialType.SUPPORT && defaultProduct != null) {
@@ -378,8 +404,7 @@ private fun ForecastMaterialSuggestionRow(
     } else {
         products
     }
-    var selectedProductId by remember(material.type, products) { mutableStateOf(defaultProduct?.id.orEmpty()) }
-    val selected = options.firstOrNull { it.id == selectedProductId }
+    val selected = options.firstOrNull { it.id == (selectedProductId ?: defaultProduct?.id) }
     val label = when (material.type) {
         ForecastMaterialType.EXPANSER -> "Expansores de presión"
         ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
@@ -393,9 +418,8 @@ private fun ForecastMaterialSuggestionRow(
             selectedLabel = selected?.let { "${it.name} · ${money.format(it.defaultCost)}/${it.unit}" },
             options = options.map { it.id to "${it.name} · ${it.unit}" },
             enabled = enabled,
-            onSelect = { selectedProductId = it }
+            onSelect = onSelect
         )
-        SoluxSubmitButton(text = "Agregar a previsión", onClick = { selectedProductId.takeIf(String::isNotBlank)?.let(onSave) }, enabled = enabled && selected != null)
     }
 }
 
