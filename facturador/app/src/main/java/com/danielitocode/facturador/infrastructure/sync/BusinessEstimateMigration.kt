@@ -203,3 +203,11 @@ internal val MIGRATION_12_13 = Migration(12, 13) { connection ->
         "ALTER TABLE cached_consumable_products ADD COLUMN isSupportMaterial INTEGER NOT NULL DEFAULT 0"
     )
 }
+
+
+/** Repara el índice documental en instalaciones que migraron con un esquema incompleto. */
+internal val MIGRATION_13_14 = Migration(13, 14) { connection ->
+    connection.execSQL(
+        "CREATE INDEX IF NOT EXISTS index_invoice_document_index_accessUserId_closedAt ON invoice_document_index(accessUserId, closedAt)"
+    )
+}
