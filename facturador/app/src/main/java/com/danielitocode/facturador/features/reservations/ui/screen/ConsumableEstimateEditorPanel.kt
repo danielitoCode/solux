@@ -62,9 +62,9 @@ fun ConsumableEstimateEditorPanel(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
-    var forecastPanels by remember { mutableStateOf("1") }
+    var forecastPanels by remember { mutableStateOf("") }
     var forecastBases by remember { mutableStateOf("") }
-    var forecastRoof by remember { mutableStateOf(ForecastRoofType.CONCRETE) }
+    var forecastRoof by remember { mutableStateOf<ForecastRoofType?>(null) }
     var forecastWelding by remember { mutableStateOf(false) }
     var forecastBeam by remember { mutableStateOf(false) }
     var generatedMaterials by remember { mutableStateOf<List<ForecastMaterial>>(emptyList()) }
@@ -93,6 +93,7 @@ fun ConsumableEstimateEditorPanel(
                         ForecastRoofType.ZINC -> "Techo de zinc"
                         ForecastRoofType.FIBERCEMENT -> "Techo de fibrocemento"
                         ForecastRoofType.OTHER -> "Otro techo"
+                        null -> "Seleccionar tipo de techo"
                     },
                     options = listOf(ForecastRoofType.CONCRETE.name to "Techo de concreto", ForecastRoofType.ZINC.name to "Techo de zinc", ForecastRoofType.FIBERCEMENT.name to "Techo de fibrocemento", ForecastRoofType.OTHER.name to "Otro techo"),
                     enabled = !state.isSaving,
@@ -109,11 +110,11 @@ fun ConsumableEstimateEditorPanel(
                     onClick = {
                         runCatching {
                             ConsumableForecastCalculator.calculate(
-                                ConsumableForecastInput(forecastPanels.toInt(), forecastRoof, forecastBases.toInt(), forecastWelding, forecastBeam)
+                                ConsumableForecastInput(forecastPanels.toInt(), requireNotNull(forecastRoof), forecastBases.toInt(), forecastWelding, forecastBeam)
                             )
                         }.onSuccess { generatedMaterials = it }
                     },
-                    enabled = !state.isSaving && forecastPanels.toIntOrNull()?.let { it > 0 } == true && forecastBases.toIntOrNull()?.let { it > 0 } == true
+                    enabled = !state.isSaving && forecastPanels.toIntOrNull()?.let { it > 0 } == true && forecastBases.toIntOrNull()?.let { it > 0 } == true && forecastRoof != null
                 )
                 generatedMaterials.forEach { material ->
                     ForecastMaterialSuggestionRow(
