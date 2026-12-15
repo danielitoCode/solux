@@ -33,9 +33,9 @@ object ConsumableForecastCalculator {
         }
 
         val expanders = when (basePanels) { 1 -> 4L; 2 -> 6L; else -> 2L * basePanels }
-        add(ForecastMaterialType.EXPANSER, expanders * baseCount * multiplier)
-        add(ForecastMaterialType.BASE_SCREW, 12L * (basePanels + 1) * baseCount * multiplier)
-        add(ForecastMaterialType.SUPPORT, supportMeters(basePanels) * baseCount * multiplier)
+        add(ForecastMaterialType.EXPANSER, expanders * multiplier)
+        add(ForecastMaterialType.BASE_SCREW, 12L * (basePanels + 1) * multiplier)
+        add(ForecastMaterialType.SUPPORT, supportMeters(basePanels) * multiplier)
 
         if (input.requiresWelding) add(ForecastMaterialType.WELDING_ROD, 3L * baseCount * multiplier)
         when (input.roofType) {
@@ -49,9 +49,9 @@ object ConsumableForecastCalculator {
             ForecastRoofType.CONCRETE, ForecastRoofType.OTHER -> Unit
         }
         if (extraPanels > 0) {
-            add(ForecastMaterialType.EXPANSER, 2L * extraPanels * baseCount)
-            add(ForecastMaterialType.BASE_SCREW, 12L * extraPanels * baseCount)
-            add(ForecastMaterialType.SUPPORT, 3L * extraPanels * baseCount)
+            add(ForecastMaterialType.EXPANSER, 2L * extraPanels)
+            add(ForecastMaterialType.BASE_SCREW, 12L * extraPanels)
+            add(ForecastMaterialType.SUPPORT, 3L * extraPanels)
         }
         return quantities.map { (type, quantity) ->
             ForecastMaterial(type, quantity, when (type) {
