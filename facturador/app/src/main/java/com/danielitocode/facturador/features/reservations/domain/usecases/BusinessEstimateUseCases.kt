@@ -76,13 +76,15 @@ class ObserveBusinessEstimateUseCase(
 class SaveBusinessEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val getReservation: GetReservationByIdUseCase
 ) {
     suspend operator fun invoke(
         reservationId: String,
         estimate: BusinessEstimate
     ): Result<Unit> = runCatching {
-        requireOperationalMember(getSessionUser, getWorkAccess, reservationId)
+        requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, reservationId)
+        require(estimate.consumables.all { !it.productId.isNullOrBlank() }) { "Cada material previsto debe vincularse a un producto del catálogo." }
         repository.saveAll(reservationId, estimate)
     }
 }
