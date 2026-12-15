@@ -128,6 +128,22 @@ class BusinessEstimateUseCasesTest {
     }
 
     @Test
+    fun saveConsumableEstimate_rejectsEngineerAfterWorkStarts() = runBlocking {
+        val repository = FakeBusinessEstimateRepository()
+        val access = ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
+        val reservationRepository = FakeReservationRepository(access, ReservationStatus.IN_PROGRESS)
+        val useCase = SaveConsumableEstimateUseCase(
+            repository,
+            GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            GetReservationWorkAccessUseCase(reservationRepository),
+            GetJobMaterialsDataUseCase(FakeReservationWorkRepository()),
+            GetReservationByIdUseCase(reservationRepository)
+        )
+        assertTrue(useCase(consumableEstimate()).isFailure)
+        assertEquals(null, repository.savedConsumable)
+    }
+
+    @Test
     fun saveLaborEstimate_requiresAssignedEngineer() = runBlocking {
         val repository = FakeBusinessEstimateRepository()
         val engineerUseCase = SaveLaborEstimateUseCase(
@@ -237,7 +253,8 @@ class BusinessEstimateUseCasesTest {
     }
 
     private class FakeReservationRepository(
-        private val workAccess: ReservationWorkAccess
+        private val workAccess: ReservationWorkAccess,
+        private val reservationStatus: ReservationStatus = ReservationStatus.PENDING
     ) : ReservationRepository {
         override suspend fun getWorkAccess(reservationId: String) = Result.success(workAccess)
         override suspend fun listOperationalUsers(role: String) = Result.success(emptyList<OperationalUser>())
@@ -256,7 +273,7 @@ class BusinessEstimateUseCasesTest {
                 preferredDate = "",
                 preferredTimeSlot = "",
                 address = "",
-                status = ReservationStatus.PENDING,
+                status = reservationStatus,
                 createdAt = "",
                 updatedAt = ""
             )
