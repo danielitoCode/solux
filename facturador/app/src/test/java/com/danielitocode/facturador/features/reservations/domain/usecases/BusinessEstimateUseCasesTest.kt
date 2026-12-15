@@ -239,6 +239,7 @@ class BusinessEstimateUseCasesTest {
         override suspend fun signOut() = Result.success(Unit)
         override suspend fun getSessionUser() = Result.success(currentUser)
         override suspend fun refreshSession(force: Boolean) = Result.success(currentUser)
+        override suspend fun revalidateSessionForSync(): Result<User?> = Result.success(currentUser)
         override suspend fun getUserPermissions(userId: String) = Result.success(emptyList<UserPermissionGrant>())
         override fun observeAuthState(): Flow<User?> = emptyFlow()
         override fun observePermissionRevision(): Flow<Long> = emptyFlow()
