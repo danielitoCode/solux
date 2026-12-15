@@ -101,13 +101,15 @@ fun LaborEstimateEditorPanel(
                 style = MaterialTheme.typography.bodySmall
             )
 
-            if (state.belowMinimumLaborPrice && state.calculatedCost != null && state.breakdown != null) {
+            val breakdown = state.breakdown
+            val calculatedCost = state.calculatedCost
+            if (state.belowMinimumLaborPrice && calculatedCost != null && breakdown != null) {
                 Text(
-                    "Alerta: precio final (${state.breakdown.finalAmount.setScale(2).toPlainString()} USD) inferior al 80% del coste de mano de obra (${state.calculatedCost.setScale(2).toPlainString()} USD). Revisa el descuento. Puedes guardar igualmente.",
+                    "Alerta: precio final (${breakdown.finalAmount.setScale(2).toPlainString()} USD) inferior al 80% del coste de mano de obra (${calculatedCost.setScale(2).toPlainString()} USD). Revisa el descuento. Puedes guardar igualmente.",
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
-            } else if (state.calculatedCost == null) {
+            } else if (calculatedCost == null) {
                 Text(
                     "Coste interno de mano de obra no registrado; no es posible evaluar el mínimo del 80%.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
