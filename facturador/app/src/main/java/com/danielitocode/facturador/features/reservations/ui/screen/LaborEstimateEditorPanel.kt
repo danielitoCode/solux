@@ -101,8 +101,21 @@ fun LaborEstimateEditorPanel(
                 style = MaterialTheme.typography.bodySmall
             )
 
+            if (state.belowMinimumLaborPrice && state.calculatedCost != null && state.breakdown != null) {
+                Text(
+                    "Alerta: precio final (${state.breakdown.finalAmount.setScale(2).toPlainString()} USD) inferior al 80% del coste de mano de obra (${state.calculatedCost.setScale(2).toPlainString()} USD). Revisa el descuento. Puedes guardar igualmente.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else if (state.calculatedCost == null) {
+                Text(
+                    "Coste interno de mano de obra no registrado; no es posible evaluar el mínimo del 80%.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             Text(
-                "El coste interno aún no está definido; alerta del 80% queda pendiente. Este presupuesto no registra consumo ni cierra el trabajo.",
+                "El descuento afecta solo a mano de obra. Este presupuesto no registra consumo ni cierra el trabajo.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
