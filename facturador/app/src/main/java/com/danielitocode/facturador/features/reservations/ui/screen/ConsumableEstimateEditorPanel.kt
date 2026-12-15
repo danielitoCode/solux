@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,8 +64,8 @@ fun ConsumableEstimateEditorPanel(
     var forecastPanels by remember { mutableStateOf("") }
     var forecastBases by remember { mutableStateOf("") }
     var forecastRoof by remember { mutableStateOf<ForecastRoofType?>(null) }
-    var forecastWelding by remember { mutableStateOf(false) }
-    var forecastBeam by remember { mutableStateOf(false) }
+    var forecastWelding by remember { mutableStateOf<Boolean?>(null) }
+    var forecastBeam by remember { mutableStateOf<Boolean?>(null) }
     var generatedMaterials by remember { mutableStateOf<List<ForecastMaterial>>(emptyList()) }
 
     SoluxPanelCard(
@@ -99,22 +98,40 @@ fun ConsumableEstimateEditorPanel(
                     enabled = !state.isSaving,
                     onSelect = { forecastRoof = ForecastRoofType.valueOf(it) }
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = forecastWelding, onCheckedChange = { forecastWelding = it })
-                    Text("Requiere soldadura")
-                    Checkbox(checked = forecastBeam, onCheckedChange = { forecastBeam = it })
-                    Text("Tiene viga de apoyo")
+                CatalogProductPicker(
+                    selectedLabel = when (forecastWelding) {
+                        true -> "Soldadura: sí"
+                        false -> "Soldadura: no"
+                        null -> "¿Requiere soldadura?"
+                    },
+                    options = listOf("yes" to "Sí, requiere soldadura", "no" to "No requiere soldadura"),
+                    enabled = !state.isSaving,
+                    onSelect = { forecastWelding = it == "yes" }
+                )
+                if (forecastRoof == ForecastRoofType.ZINC) {
+                    CatalogProductPicker(
+                        selectedLabel = when (forecastBeam) {
+                            true -> "Viga de apoyo: sí"
+                            false -> "Viga de apoyo: no"
+                            null -> "¿Existe viga de apoyo?"
+                        },
+                        options = listOf("yes" to "Sí, existe viga", "no" to "No existe viga"),
+                        enabled = !state.isSaving,
+                        onSelect = { forecastBeam = it == "yes" }
+                    )
+                } else {
+                    forecastBeam = false
                 }
                 SoluxSubmitButton(
                     text = "Calcular materiales previstos",
                     onClick = {
                         runCatching {
                             ConsumableForecastCalculator.calculate(
-                                ConsumableForecastInput(forecastPanels.toInt(), requireNotNull(forecastRoof), forecastBases.toInt(), forecastWelding, forecastBeam)
+                                ConsumableForecastInput(forecastPanels.toInt(), requireNotNull(forecastRoof), forecastBases.toInt(), requireNotNull(forecastWelding), forecastBeam == true)
                             )
                         }.onSuccess { generatedMaterials = it }
                     },
-                    enabled = !state.isSaving && forecastPanels.toIntOrNull()?.let { it > 0 } == true && forecastBases.toIntOrNull()?.let { it > 0 } == true && forecastRoof != null
+                    enabled = !state.isSaving && forecastPanels.toIntOrNull()?.let { it > 0 } == true && forecastBases.toIntOrNull()?.let { it > 0 } == true && forecastRoof != null && forecastWelding != null && (forecastRoof != ForecastRoofType.ZINC || forecastBeam != null)
                 )
                 generatedMaterials.forEach { material ->
                     ForecastMaterialSuggestionRow(
