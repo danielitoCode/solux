@@ -74,3 +74,13 @@ fun highestCostSupportProduct(products: List<ConsumableProduct>): ConsumableProd
     products.asSequence()
         .filter { it.isActive && it.isSupportMaterial }
         .maxByOrNull { it.defaultCost }
+
+fun isForecastUnitCompatible(forecastUnit: String, catalogUnit: String): Boolean {
+    fun normalize(value: String): String = when (value.trim().lowercase()) {
+        "u", "unidad", "unidades", "pieza", "piezas" -> "unidad"
+        "m", "metro", "metros" -> "m"
+        "varilla", "varillas" -> "varilla"
+        else -> value.trim().lowercase()
+    }
+    return normalize(forecastUnit) == normalize(catalogUnit)
+}
