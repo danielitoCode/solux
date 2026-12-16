@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.auth.domain.entities.FeatureAccess
 import com.danielitocode.facturador.features.auth.domain.entities.FeatureKey
 import com.danielitocode.facturador.features.auth.domain.entities.User
 import com.danielitocode.facturador.features.auth.domain.entities.UserPermissionGrant
+import com.danielitocode.facturador.features.auth.domain.entities.JobActionGrant
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
@@ -336,6 +337,8 @@ class BusinessEstimateUseCasesTest {
         override suspend fun refreshSession(force: Boolean) = Result.success(currentUser)
         override suspend fun revalidateSessionForSync(): Result<User?> = Result.success(currentUser)
         override suspend fun getUserPermissions(userId: String) = Result.success(emptyList<UserPermissionGrant>())
+        override suspend fun getJobActionPermissions(userId: String) = Result.success(emptyList<JobActionGrant>())
+        override fun hasJobActionPermission(actionKey: String) = false
         override fun observeAuthState(): Flow<User?> = emptyFlow()
         override fun observePermissionRevision(): Flow<Long> = emptyFlow()
         override fun hasFeature(feature: FeatureKey, access: FeatureAccess) = false
