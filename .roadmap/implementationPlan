@@ -88,15 +88,15 @@ Android is the primary operational application. Back office remains administrati
 - [x] Map Android modules, repositories, use cases, DAOs, entities, workers, and navigation for the full job lifecycle. Evidence: `.roadmap/androidTechnicalAudit.md`.
 - [x] Map Supabase tables, RPCs, RLS policies, triggers, and generated API models used by Android. Evidence: `.roadmap/androidTechnicalAudit.md`, `.policies/backendPermissionMapping.md`.
 - [x] Identify web implementations that share records/RPCs with Android. Cross-platform formula parity remains unverified.
-- [x] Record current build/test commands and available CI workflows. Android CI was not run for audited HEAD.
+- [x] Record current build/test commands and available CI workflows. CI Android on HEAD `876a4bc`: unit tests and assemble debug SUCCESS; instrumented/E2E not run.
 
 ### Session, permissions, and cache
 
 - [x] Trace sign-in, sign-out, session restore, offline lease restore, account switching, and token refresh.
 - [x] Trace all calls to `UserScopedCacheCleaner` and identify every cache it deletes. Inventory: `AppModule`, `AuthRepositoryImpl`, `ReservationWorkRepositoryImpl`, `BusinessEstimateRepositoryImpl`; current methods only maintain owner metadata and do not delete Room/files.
 - [x] Trace `AuthRepositoryImpl.hasFeature()` and all role shortcuts; specifically verify Admin bypass behavior. `hasFeature()` retains module-level Admin bypass; `hasJobActionPermission()` requires explicit action grant. See `.roadmap/androidTechnicalAudit.md` §11.
-- [x] Trace permission grant loading, expiry, invalidation, and offline behavior. Android currently loads only `user_permissions`, not `job_action_permissions`.
-- [x] Identify user-specific state versus shared team data; current cache ownership/purge behavior conflicts with approved shared-team model.
+- [x] Trace permission grant loading, expiry, invalidation, and offline behavior. Current Android loads `user_permissions` and `job_action_permissions`; offline lease carries action grants. Backend runtime validation remains pending.
+- [x] Identify user-specific state versus shared team data; current cleaner retains shared Room/files on account switch/logout. Some entities retain legacy `accessUserId` fields; shared queries currently ignore that scope.
 
 ### Offline queue and sync
 
@@ -119,7 +119,7 @@ Android is the primary operational application. Back office remains administrati
 - [x] Dependency map and data ownership map documented in `.roadmap/androidTechnicalAudit.md`.
 - [x] Every identified critical path has source-file references in `.roadmap/androidTechnicalAudit.md`.
 - [x] Risks and required changes are ranked by data-loss, authorization, financial, and UX impact in `.roadmap/androidTechnicalAudit.md`.
-- [x] Baseline build/test status is recorded without claiming unexecuted checks; no Android Gradle run for this audit.
+- [x] Baseline build/test status is recorded: Android CI unit tests and debug assembly passed on HEAD `876a4bc`; no local Gradle, instrumented/E2E, or Room migration test was run.
 
 **Evidence:** audit notes with paths and symbols; migration inventory; backend policy inventory; baseline test output.
 
