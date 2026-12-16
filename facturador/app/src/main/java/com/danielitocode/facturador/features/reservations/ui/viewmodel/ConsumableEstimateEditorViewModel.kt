@@ -106,7 +106,7 @@ class ConsumableEstimateEditorViewModel(
                     canEditPrices = canEditPrices && hasJobActionPermission("jobs.budget.write"),
                     canGenerateForecast = canEditPrices && hasJobActionPermission("jobs.forecast.write"),
                     errorMessage = when {
-                        !canRead -> "Trabajo no asignado o permisos insuficientes."
+                        !canRead || !hasJobActionPermission("jobs.read_team") -> "Trabajo no asignado o permisos insuficientes."
                         !canEdit && reservation?.status == ReservationStatus.IN_PROGRESS ->
                             "Previsión inicial en solo lectura. Registra necesidades adicionales en consumos reales."
                         !canEdit -> "Previsión inicial editable únicamente por Ingeniero responsable en pending o confirmed."
@@ -114,12 +114,12 @@ class ConsumableEstimateEditorViewModel(
                     }
                 )
             }
-            if (!canRead) {
+            if (!canRead || !hasJobActionPermission("jobs.read_team")) {
                 _uiState.update { it.copy(isLoading = false) }
                 return@launch
             }
 
-            if (canEdit) {
+            if (canEdit && hasJobActionPermission("jobs.budget.write")) {
                 getMaterialsData(reservationId)
                     .onSuccess { data ->
                         _uiState.update { it.copy(products = data.products.filter { product -> product.isActive }) }
