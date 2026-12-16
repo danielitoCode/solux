@@ -143,8 +143,10 @@ class AuthRepositoryImpl(
             mutex.withLock { writeCache(null) }
             return@runCatching null
         }
+        cacheCleaner.ensureOwner(userId)
         val profile = remote.getProfile(userId) ?: run {
             offlineLeaseStore.clear()
+            cacheCleaner.clear()
             mutex.withLock { writeCache(null) }
             return@runCatching null
         }
