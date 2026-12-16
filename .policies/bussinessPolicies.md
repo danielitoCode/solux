@@ -40,7 +40,8 @@ Android utiliza exactamente tres roles operativos: **Administrador**, **Ingenier
 | Modificar mano de obra, precios y presupuesto no consumible | No | Sí, en sus trabajos | No |
 | Crear o modificar previsión inicial | No | Sí, en sus trabajos | No |
 | Registrar, modificar o retirar consumibles reales | No | No | Sí, en trabajos asignados |
-| Cambiar estado o cerrar trabajo | No | Sí, en sus trabajos | No |
+| Cambiar estado, cerrar o cancelar trabajo | No | Sí, en sus trabajos | No |
+| Subir, reemplazar o retirar adjuntos | No | Sí, en sus trabajos | Sí, en trabajos asignados |
 | Corrección administrativa de datos operativos | No por defecto | No fuera de su ámbito | No |
 
 Los permisos de lectura son de equipo y no dependen de asignación. Los permisos de escritura requieren rol, acción y contexto válidos. No existen permisos operativos implícitos por ser Administrador. Cualquier futura excepción de corrección administrativa requiere grant explícito, actor, motivo e historial; esta política no concede ese grant a ningún rol por defecto.
