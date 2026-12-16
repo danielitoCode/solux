@@ -251,6 +251,11 @@ class ReservationWorkRepositoryImpl(
             SyncWrite(input.operationKey, queued = result is QueueResult.Queued)
         }
     }
+    private suspend fun currentUserId(): String {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        cacheCleaner.ensureOwner(userId)
+        return userId
+    }
 }
 
 private fun Throwable.isAuthorizationFailure(): Boolean {
