@@ -47,18 +47,28 @@ Android is the primary operational application. Back office remains administrati
 - [ ] One responsible engineer maximum per job; multiple operators allowed.
 - [ ] Admin alone assigns/reassigns engineer; responsible engineer alone assigns/removes operators.
 - [ ] Assignment changes retain actor, target, timestamp, and history.
-- [ ] Read visibility is a blocking business decision: current policy says users cannot view unassigned jobs, while product clarification says team data is shared. Do not implement a new read policy until the policy file and backend RLS agree. Proposed resolution: team-wide read access, while write permissions remain assignment-scoped.
+- [x] Read visibility decision documented: all authenticated operational users in the same team can read all jobs and operational fields, regardless of assignment or job status; write permissions remain role- and assignment-scoped. Backend RLS alignment remains pending.
 
 ## Phase 0 — Resolve business policy and acceptance contract
 
-- [ ] Review `.policies/bussinessPolicies.md` against the agreed shared-data operating model.
-- [ ] Decide explicitly whether engineers/operators can read every team job or only assigned jobs.
-- [ ] Define whether team-wide read access includes customer details, attachments, financial values, and archived/cancelled jobs; specify any field-level restrictions.
-- [ ] Define exact permission keys/grants for read, create, assignment, labor, budget, consumables, status, close, and administrative correction.
-- [ ] Confirm that Admin has no implicit operational grants; remove any conflict between role shortcuts and explicit grants.
-- [ ] Confirm how revoked permissions affect queued offline operations: server rejection, visible reason, and no infinite retry.
-- [ ] Update the business policy and backend permission contract only after decision is confirmed.
-- [ ] Write acceptance scenarios for each role and each protected action.
+- [x] Review `.policies/bussinessPolicies.md` against the shared-team-data operating model.
+- [x] Decide team-wide read access: Engineers and Operators can read every team job, not only assigned jobs.
+- [x] Include customer details, attachments, financial values, estimates, consumption, history, and active/completed/cancelled jobs in operational read visibility; authentication secrets and session credentials remain private.
+- [x] Document action-level permissions and functional keys in `.policies/bussinessPolicies.md`; administrative correction has no default grant.
+- [x] Confirm Admin has no implicit operational grants.
+- [x] Preserve server rejection and visible terminal reason for queued operations whose actor, assignment, or grant is no longer valid; no infinite retry.
+- [x] Update business policy after product decision.
+- [ ] Map functional permission keys to actual backend grants, RPC, and RLS policies; backend contract is not yet audited or changed.
+- [x] Document role/action acceptance scenarios below.
+
+**Acceptance scenarios documented**
+
+- Admin: can read every team job, create jobs, manage users, and assign/reassign the responsible Engineer; cannot change labor, budget, consumption, status, or close without a separately approved grant.
+- Engineer: can read every team job; can edit labor, non-consumable budget, and initial forecast, change status, close, and manage Operators only on jobs assigned to that Engineer.
+- Operator: can read every team job; can add/edit/remove actual consumables only on assigned jobs; cannot edit initial forecast, labor, prices, budget, status, or close.
+- Unassigned Engineer/Operator: read succeeds; assignment-scoped mutation is rejected.
+- Revoked grant or changed assignment: queued mutation is rejected by backend with a visible terminal reason and is not retried indefinitely.
+- Back-office support/sales: administrative global read only; no operational mutation by default.
 
 **Exit criteria**
 - [ ] Policy has no contradictory read-access rule.
@@ -309,4 +319,5 @@ These are audit observations, not completed fixes. Revalidate against current br
 
 | Date | Phase | Change / verification | Commit or evidence | Status |
 |---|---|---|---|---|
-| 2026-12-16 | Planning | Initial step-by-step plan documented. No implementation or tests performed. | Pending commit from this change | Planned |
+| 2026-12-16 | Planning | Initial step-by-step plan documented. No implementation or tests performed. | `2dff6fc743ff32c6caf417825696cc6c7d8bc2d6` | Recorded |
+| 2026-12-16 | Phase 0 | Confirmed shared team read visibility and role/action matrix; updated business policy and acceptance scenarios. Backend RPC/RLS mapping and validation remain pending. | Policy commits `8f4c8fc4b1725797f958d2b59bccbeb55a0f595e`, `1f941e24782e2d10c0f3cbf868780e78c3d95397`; plan update pending | Policy documented; backend pending |
