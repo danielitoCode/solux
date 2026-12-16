@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.auth.data.datasource.remote
 
 import com.danielitocode.facturador.features.auth.data.dto.PermissionDto
+import com.danielitocode.facturador.features.auth.data.dto.JobActionPermissionDto
 import com.danielitocode.facturador.features.auth.data.dto.ProfileDto
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
@@ -62,6 +63,19 @@ class AuthRemoteDataSource(
                 }
             }
             .decodeList<PermissionDto>()
+    }
+
+    suspend fun getJobActionPermissions(userId: String): List<JobActionPermissionDto> {
+        clientProvider.assertConfigured()
+        return client
+            .from("job_action_permissions")
+            .select {
+                filter {
+                    eq("user_id", userId)
+                    exact("revoked_at", null)
+                }
+            }
+            .decodeList<JobActionPermissionDto>()
     }
 
     /** Emite userId o null según el estado de sesión. */
