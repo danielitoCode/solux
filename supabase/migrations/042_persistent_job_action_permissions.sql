@@ -156,7 +156,6 @@ $$;
 
 revoke all on function public.job_action_role_allowed(uuid,text) from public,anon;
 revoke all on function public.has_job_action_permission(text,uuid) from public,anon;
-grant execute on function public.job_action_role_allowed(uuid,text) to authenticated;
 grant execute on function public.has_job_action_permission(text,uuid) to authenticated;
 
 -- Administración de grants: solo Admin activo. Cada cambio conserva historial.
