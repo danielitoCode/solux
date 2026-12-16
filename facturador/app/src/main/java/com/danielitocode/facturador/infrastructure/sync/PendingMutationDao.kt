@@ -24,9 +24,10 @@ interface PendingMutationDao {
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE actorUserId = :actorUserId AND status IN ('PENDING', 'FAILED')")
     suspend fun pendingCount(actorUserId: String): Int
 
-    // Barrera global deliberada: ninguna cuenta cambia mientras exista una mutación sin resolver.
-    @Query("SELECT COUNT(*) FROM pending_mutations")
-    suspend fun countAll(): Int
+    // Solo se bloquea el cambio mientras una mutación de la cuenta actual está ejecutándose.
+    // Las mutaciones pendientes permanecen asociadas a actorUserId y pueden sincronizarse al volver.
+    @Query("SELECT COUNT(*) FROM pending_mutations WHERE actorUserId = :actorUserId AND status = 'RUNNING'")
+    suspend fun countRunning(actorUserId: String): Int
 
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE actorUserId = :actorUserId AND status = 'REJECTED'")
     fun observeRejectedCount(actorUserId: String): Flow<Int>
