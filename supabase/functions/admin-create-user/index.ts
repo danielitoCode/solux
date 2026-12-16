@@ -29,6 +29,12 @@ type PermissionInput = {
   expiresAt?: string | null;
 };
 
+type JobPermissionInput = {
+  actionKey: string;
+  expiresAt?: string | null;
+  reason?: string;
+};
+
 type CreateBody = {
   email?: string;
   password?: string;
@@ -38,6 +44,7 @@ type CreateBody = {
   operationalRole?: 'engineer' | 'operator' | null;
   isActive?: boolean;
   permissions?: PermissionInput[];
+  jobPermissions?: JobPermissionInput[];
 };
 
 const VALID_ROLES = new Set<UserRole>(["admin", "support", "sales"]);
@@ -171,7 +178,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Grants opcionales (solo si no es admin)
+  // Grants de módulos backoffice.
   const permissions = Array.isArray(body.permissions) ? body.permissions : [];
   if (role !== "admin" && permissions.length > 0) {
     const nowIso = new Date().toISOString();
@@ -199,6 +206,52 @@ Deno.serve(async (req) => {
           email,
         });
       }
+    }
+  }
+
+  // Grants persistentes por acción de trabajo. Si no se especifican,
+  // aplicar matriz base aprobada para el rol; el backend valida compatibilidad.
+  const defaultJobActions = role === "admin"
+    ? ["jobs.read_team", "jobs.create", "jobs.assign_engineer"]
+    : operationalRole === "engineer"
+      ? [
+          "jobs.read_team",
+          "jobs.assign_operators",
+          "jobs.labor.write",
+          "jobs.budget.write",
+          "jobs.forecast.write",
+          "jobs.status.write",
+          "jobs.close",
+          "jobs.cancel",
+          "jobs.attachments.write",
+        ]
+      : operationalRole === "operator"
+        ? ["jobs.read_team", "jobs.consumption.write", "jobs.attachments.write"]
+        : ["jobs.read_team"];
+
+  const requestedJobPermissions = Array.isArray(body.jobPermissions)
+    ? body.jobPermissions
+    : defaultJobActions.map((actionKey) => ({ actionKey }));
+
+  for (const permission of requestedJobPermissions) {
+    if (!permission || typeof permission.actionKey !== "string") {
+      return json(400, { error: "Permiso operativo inválido", userId });
+    }
+    const { error: jobPermissionError } = await callerClient.rpc(
+      "admin_grant_job_action",
+      {
+        p_user_id: userId,
+        p_action_key: permission.actionKey,
+        p_expires_at: permission.expiresAt ?? null,
+        p_reason: permission.reason?.trim() || "Asignación inicial al crear usuario",
+      },
+    );
+    if (jobPermissionError) {
+      return json(207, {
+        warning: `Usuario creado; grants operativos parciales: ${jobPermissionError.message}`,
+        userId,
+        email,
+      });
     }
   }
 
