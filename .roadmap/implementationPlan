@@ -126,18 +126,18 @@ Android is the primary operational application. Back office remains administrati
 ## Phase 2 — Identity, authorization, and shared local data
 
 - [ ] Implement the approved permission matrix in the domain layer.
-- [ ] Remove implicit Admin access to operational features; use explicit grants.
+- [x] Remove implicit Admin access to operational features; use explicit grants. Admin bypass removed; explicit jobs.* grants loaded into session.
 - [ ] Keep global back-office role and operational role distinct.
-- [ ] Separate session/user-specific cache cleanup from shared business-data retention.
-- [ ] Remove account-owner switching behavior that deletes shared team records.
-- [ ] Ensure sign-out clears credentials/session state without deleting shared jobs, estimates, consumptions, or team catalog data.
-- [ ] Preserve actor attribution on mutations across sign-out and account switching.
-- [ ] Ensure offline lease is bound to its actor and expiry; never treat it as permission for another actor.
+- [x] Separate session/user-specific cache cleanup from shared business-data retention. Cache cleaner no longer deletes Room rows or local invoice files.
+- [x] Remove account-owner switching behavior that deletes shared team records. Cache ownership is metadata only; operational cache queries are team-wide.
+- [x] Ensure sign-out clears credentials/session state without deleting shared jobs, estimates, consumptions, or team catalog data.
+- [x] Preserve actor attribution on mutations across sign-out and account switching. Pending rows remain actor-scoped and are retained across session changes.
+- [x] Ensure offline lease is bound to its actor and expiry; never treat it as permission for another actor. Lease now carries active jobs.* grants; offline scopes use action keys.
 - [ ] Ensure every repository/use case checks the relevant capability, while backend remains authoritative.
 - [x] Add migrations 041/042 for team-wide read, private attachments, and persistent action-level grants; preserve existing user data.
 - [ ] Apply/validate Supabase RPC/RLS against the approved matrix in a non-production environment.
 - [ ] Align Android permission loading/UI and remove Admin shortcut for operational actions.
-- [ ] Review migration 14→15 impact. If deployed destructive migration already removed data, document that lost data cannot be reconstructed automatically; do not claim recovery.
+- [x] Replace destructive migration 14→15 with data-preserving table rebuild. Actorless queue rows remain REJECTED under __unknown_actor__; invoice snapshots migrate under __shared__. Existing installations already migrated destructively cannot be reconstructed automatically.
 - [ ] Add tests for Admin without grants, expired grants, revoked grants, account switch, sign-out, and shared cache retention.
 
 **Exit criteria**
@@ -304,6 +304,9 @@ Android is the primary operational application. Back office remains administrati
 - [ ] Android and web calculation/document outputs remain compatible.
 - [ ] No critical/high-severity unresolved defect remains.
 - [ ] Evidence and known limitations are documented.
+
+
+| 2026-12-16 | Phase 2 / Android identity, grants, sync, Room | Removed shared-cache purges on account change/logout; changed reservation/material/invoice cache reads to team-wide; removed Admin feature bypass; added job_action_permissions loading and signed offline-lease claims; changed queue execution to require immutable expected actor and serialized session/mutation lock; rewrote Room 14→15 to preserve pending rows, invoice snapshots, and operational caches; removed destructive Room fallback. SQLite fixture smoke test preserved actor-owned queue rows, quarantined actorless rows as REJECTED, and preserved invoice snapshot. Android Gradle/Room tests not run. Offline-lease Edge Function not deployed; Supabase migration 042 not applied remotely. | HEAD before roadmap update e210c5c44ef2ac9c26b6c11c4a7125e45d2cedba; code commits: 70d36efbcb3b3a071393acf259dd7eb2a43977a8, 5e67088651044350300592744f5e00af0ad2b60a, 539c4c1775480d9feb33664da69212cf5cdcd4f9, 1d0b8a6e6bb035593357eef00b1784ea503b25ed, e26eb613cfd88cb30f48ba2a01b67ead02ba30d5, f428ccbb7f5fff279611c517fb6dfddf9ceb4223, fc0023a312e476a0b739cf26831cc372dde568be, ac062f6596ddb73a8dff976bfa1ae3af2adf24ae, c40452541460fb397ed35bc833f937dcef3952f8, 4d0ce4dfa6475430ad84732a4c0c1446802ab1a3, 9f1bae71a0d4fb93361a476b9890c835b62a982e, ef10b20dd47ba3dd2cb9c2ead03ad4e102eabdcb, b95512c7052995f5eb6483ea1ce6fd2881c9fcd7, 6438eef2e6365061810e309c31f4dcd1ca39f427, ac5a9eac2cb98898d5508aba7f873e9d87db8788, e210c5c44ef2ac9c26b6c11c4a7125e45d2cedba | Code committed; runtime validation pending |
 
 ## Current baseline and known risks
 
