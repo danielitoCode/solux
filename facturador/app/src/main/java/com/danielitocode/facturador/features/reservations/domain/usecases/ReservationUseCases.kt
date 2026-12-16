@@ -2,6 +2,7 @@ package com.danielitocode.facturador.features.reservations.domain.usecases
 
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
@@ -23,13 +24,16 @@ class GetReservationByIdUseCase(
 
 class CreateReservationUseCase(
     private val repository: ReservationRepository,
-    private val getSessionUser: GetSessionUserUseCase
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(input: CreateReservationInput): Result<SyncWrite<Reservation>> {
         val admin = getSessionUser().getOrNull()?.let {
             it.isActive && it.role == UserRole.ADMIN
         } == true
-        if (!admin) return Result.failure(IllegalAccessException("Solo administradores pueden crear trabajos."))
+        if (!admin || !hasJobActionPermission("jobs.create")) {
+            return Result.failure(IllegalAccessException("Permiso jobs.create requerido para crear trabajos."))
+        }
         return repository.create(input)
     }
 }
