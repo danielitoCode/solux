@@ -20,10 +20,10 @@ internal val MIGRATION_14_15 = Migration(14, 15) { connection ->
             lastError TEXT,
             actorUserId TEXT NOT NULL,
             createdAtMs INTEGER NOT NULL,
-            updatedAtMs INTEGER NOT NULL,
-            UNIQUE(actorUserId, idempotencyKey)
+            updatedAtMs INTEGER NOT NULL
         )
     """.trimIndent())
+    connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_pending_mutations_actorUserId_idempotencyKey ON pending_mutations(actorUserId, idempotencyKey)")
     connection.execSQL("CREATE INDEX IF NOT EXISTS index_pending_mutations_status_createdAtMs ON pending_mutations(status, createdAtMs)")
     connection.execSQL("CREATE INDEX IF NOT EXISTS index_pending_mutations_actorUserId_status_createdAtMs ON pending_mutations(actorUserId, status, createdAtMs)")
     connection.execSQL("DROP TABLE IF EXISTS invoice_snapshots")
