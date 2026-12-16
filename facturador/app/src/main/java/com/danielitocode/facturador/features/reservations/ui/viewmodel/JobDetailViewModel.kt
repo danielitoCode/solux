@@ -85,6 +85,7 @@ class JobDetailViewModel(
         if (!_uiState.value.isEngineer || !_uiState.value.canWriteStatus) return
         val notes = _uiState.value.notesDraft
         viewModelScope.launch {
+            if (!hasJobActionPermission("jobs.status.write")) return@launch
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
             }
@@ -113,6 +114,7 @@ class JobDetailViewModel(
     fun changeStatus(status: ReservationStatus) {
         if (!_uiState.value.isEngineer || !hasJobActionPermission("jobs.status.write")) return
         viewModelScope.launch {
+            if (!hasJobActionPermission("jobs.status.write")) return@launch
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
             }
@@ -143,6 +145,7 @@ class JobDetailViewModel(
     fun cancel(reason: String? = null) {
         if (!_uiState.value.isEngineer || !hasJobActionPermission("jobs.cancel")) return
         viewModelScope.launch {
+            if (!hasJobActionPermission("jobs.cancel")) return@launch
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
             }
