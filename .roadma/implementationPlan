@@ -1,0 +1,312 @@
+# Android implementation plan
+
+**Repository:** `danielitoCode/solux`  
+**Branch:** `ui-updates`  
+**Primary scope:** Android `facturador/`  
+**Functional baseline:** `.policies/bussinessPolicies.md`  
+**Status:** planned; no implementation phase is marked complete by this document.
+
+## Objective
+
+Deliver an Android workflow that supports shared team data, individually authenticated users, per-action permissions, auditable offline operations, accurate estimates and actual consumption, confirmed job closure, and financially correct documents.
+
+Android is the primary operational application. Back office remains administrative and must produce compatible business results.
+
+## Execution rules
+
+- [ ] Work only on `ui-updates`; never modify `master`.
+- [ ] Execute one phase at a time. Do not start the next phase until the current exit criteria pass.
+- [ ] Before each change, refresh branch HEAD and target file blob SHAs. Stop if branch changed unexpectedly.
+- [ ] Keep changes scoped; inspect every consumer before changing shared auth, cache, database, or sync behavior.
+- [ ] Every permission must be enforced by backend RPC/RLS. UI visibility is not authorization.
+- [ ] Preserve existing records and historical calculation values. No silent recalculation.
+- [ ] Do not apply Supabase migrations, open PRs, merge, or delete branches without explicit authorization.
+- [ ] Do not mark a checkbox complete without evidence: commit SHA, test name/result, backend policy/RPC evidence, or reproducible manual verification.
+- [ ] Record blockers and unresolved business decisions explicitly. Do not infer missing business rules.
+- [ ] No build, test, emulator, or CI result may be reported unless actually executed.
+
+## Target operating model
+
+### Identity and data
+
+- [ ] One shared team dataset per installation; no per-user database or blanket `ownerUserId` isolation for shared business records.
+- [ ] Each employee authenticates with an individual account.
+- [ ] Each mutation records its initiating `actorUserId`.
+- [ ] Pending offline mutations remain attributed to their original actor.
+- [ ] A different signed-in user must never execute another actor's queued mutation under their own credentials.
+- [ ] Account switch clears/replaces session credentials, leases, and user-specific permission state; it must not purge shared team data.
+- [ ] Backend revalidates actor identity, current assignment, and permission when accepting a queued mutation.
+
+### Roles and permissions
+
+- [ ] Operational roles remain exactly `admin`, `ingeniero`, `operador`.
+- [ ] Global back-office roles `admin`, `support`, `sales` remain separate from operational role.
+- [ ] Admin: create jobs, manage users, assign/reassign responsible engineer, supervise all jobs; no automatic operational edit permission.
+- [ ] Engineer: operate jobs assigned as responsible engineer; edit labor and non-consumable budget, change status, close job, assign/remove operators.
+- [ ] Operator: add/remove/edit consumables and quantities only where assigned; cannot edit labor, prices, status, or close.
+- [ ] One responsible engineer maximum per job; multiple operators allowed.
+- [ ] Admin alone assigns/reassigns engineer; responsible engineer alone assigns/removes operators.
+- [ ] Assignment changes retain actor, target, timestamp, and history.
+- [ ] Read visibility is a blocking business decision: current policy says users cannot view unassigned jobs, while product clarification says team data is shared. Do not implement a new read policy until the policy file and backend RLS agree. Proposed resolution: team-wide read access, while write permissions remain assignment-scoped.
+
+## Phase 0 — Resolve business policy and acceptance contract
+
+- [ ] Review `.policies/bussinessPolicies.md` against the agreed shared-data operating model.
+- [ ] Decide explicitly whether engineers/operators can read every team job or only assigned jobs.
+- [ ] Define whether team-wide read access includes customer details, attachments, financial values, and archived/cancelled jobs; specify any field-level restrictions.
+- [ ] Define exact permission keys/grants for read, create, assignment, labor, budget, consumables, status, close, and administrative correction.
+- [ ] Confirm that Admin has no implicit operational grants; remove any conflict between role shortcuts and explicit grants.
+- [ ] Confirm how revoked permissions affect queued offline operations: server rejection, visible reason, and no infinite retry.
+- [ ] Update the business policy and backend permission contract only after decision is confirmed.
+- [ ] Write acceptance scenarios for each role and each protected action.
+
+**Exit criteria**
+- [ ] Policy has no contradictory read-access rule.
+- [ ] Role/action matrix is explicit and approved.
+- [ ] Backend and Android permission identifiers have a documented mapping.
+- [ ] No unresolved business rule is silently assumed.
+
+**Evidence:** policy commit, permission matrix, backend RPC/RLS references, acceptance scenario list.
+
+## Phase 1 — Complete technical audit and baseline
+
+### Repository and architecture
+
+- [ ] Refresh `ui-updates` HEAD and record baseline commit.
+- [ ] Map Android modules, repositories, use cases, DAOs, entities, workers, and navigation for the full job lifecycle.
+- [ ] Map Supabase tables, RPCs, RLS policies, triggers, and generated API models used by Android.
+- [ ] Identify web implementations that share calculations or mutate the same records.
+- [ ] Record current build/test commands and available CI workflows.
+
+### Session, permissions, and cache
+
+- [ ] Trace sign-in, sign-out, session restore, offline lease restore, account switching, and token refresh.
+- [ ] Trace all calls to `UserScopedCacheCleaner` and identify every cache it deletes.
+- [ ] Trace `AuthRepositoryImpl.hasFeature()` and all role shortcuts; specifically verify Admin bypass behavior.
+- [ ] Trace permission grant loading, expiry, invalidation, and offline behavior.
+- [ ] Identify user-specific state versus shared team data.
+
+### Offline queue and sync
+
+- [ ] Trace mutation creation through `MutationExecutor`, `MutationQueue`, `PendingMutationDao`, and `SyncWorker`.
+- [ ] Verify actor ID is mandatory and immutable for every queued mutation.
+- [ ] Verify idempotency keys, ordering, retry states, conflict handling, and rejected-operation UX.
+- [ ] Inspect `enqueuePendingLocalChanges()` for cross-account attribution or mutation capture.
+- [ ] Verify worker behavior when current session actor differs from queued mutation actor.
+- [ ] Inspect interrupted mutation recovery and RUNNING lease behavior.
+- [ ] Audit Room migrations, especially migration 14→15 and destructive cache/queue changes.
+
+### Business calculations and documents
+
+- [ ] Locate labor calculation implementation and every caller.
+- [ ] Locate material estimate formulas, catalog selection, support-material calculation, and roof-specific rules.
+- [ ] Trace estimate, actual consumption, closure, charge, and payment persistence separately.
+- [ ] Trace partial report and final invoice generation, local storage, sharing, and pending-sync labeling.
+
+**Exit criteria**
+- [ ] Dependency map and data ownership map documented.
+- [ ] Every identified critical path has source-file references.
+- [ ] Risks and required changes are ranked by data-loss, authorization, financial, and UX impact.
+- [ ] Baseline build/test status is recorded without claiming unexecuted checks.
+
+**Evidence:** audit notes with paths and symbols; migration inventory; backend policy inventory; baseline test output.
+
+## Phase 2 — Identity, authorization, and shared local data
+
+- [ ] Implement the approved permission matrix in the domain layer.
+- [ ] Remove implicit Admin access to operational features; use explicit grants.
+- [ ] Keep global back-office role and operational role distinct.
+- [ ] Separate session/user-specific cache cleanup from shared business-data retention.
+- [ ] Remove account-owner switching behavior that deletes shared team records.
+- [ ] Ensure sign-out clears credentials/session state without deleting shared jobs, estimates, consumptions, or team catalog data.
+- [ ] Preserve actor attribution on mutations across sign-out and account switching.
+- [ ] Ensure offline lease is bound to its actor and expiry; never treat it as permission for another actor.
+- [ ] Ensure every repository/use case checks the relevant capability, while backend remains authoritative.
+- [ ] Align Supabase RPC/RLS with the approved matrix.
+- [ ] Add migration(s) only if required; preserve existing user data and queued operations.
+- [ ] Review migration 14→15 impact. If deployed destructive migration already removed data, document that lost data cannot be reconstructed automatically; do not claim recovery.
+- [ ] Add tests for Admin without grants, expired grants, revoked grants, account switch, sign-out, and shared cache retention.
+
+**Exit criteria**
+- [ ] Account switch does not delete shared team data.
+- [ ] No user can execute a mutation created by another actor.
+- [ ] Admin has no operational permission without explicit grant.
+- [ ] Backend rejects unauthorized reads/writes according to approved policy.
+- [ ] Migration tests prove upgrade and data preservation from supported database versions.
+
+**Evidence:** unit/integration tests, migration tests, RPC/RLS tests, before/after cache inventory.
+
+## Phase 3 — Job lifecycle and assignments
+
+- [ ] Verify reservation-to-job conversion and creation without an initial estimate.
+- [ ] Enforce valid states: `pending`, `confirmed`, `in_progress`, `completed`, `cancelled`.
+- [ ] Enforce one responsible engineer per job.
+- [ ] Enforce Admin-only engineer assignment/reassignment.
+- [ ] Enforce responsible-engineer-only operator assignment/removal.
+- [ ] Persist assignment actor, target, timestamp, and history.
+- [ ] Enforce that only responsible engineer changes status and closes job.
+- [ ] Ensure Admin assignment privileges do not imply operational editing privileges.
+- [ ] Preserve completed/cancelled history and prevent invalid mutations.
+- [ ] Add role-based tests for every lifecycle transition and assignment action.
+
+**Exit criteria**
+- [ ] Lifecycle transitions match policy on Android and backend.
+- [ ] Assignment invariants enforced server-side.
+- [ ] Unauthorized transition/assignment attempts fail without local false success.
+
+**Evidence:** transition matrix tests, RPC/RLS tests, audit-history verification.
+
+## Phase 4 — Labor, estimate, and budget calculations
+
+- [ ] Implement panel labor: 1–10 panels at 20 USD each; above 10, 15 USD for every panel.
+- [ ] Implement base labor: 5 USD per panel.
+- [ ] Apply roof/height/access surcharge up to 30% only to panel plus base labor.
+- [ ] Exclude backup equipment and grounding labor from that surcharge.
+- [ ] Implement backup labor brackets: ≤2 kW = 20 USD; >2–4 kW = 30 USD; >4–8 kW = 50 USD; >8 kW = 80 USD.
+- [ ] Implement grounding labor at 10 USD.
+- [ ] Implement labor discount with 80% cost floor warning; warning remains non-blocking.
+- [ ] Preserve original labor price, discount, final price, cost, actor, and rule version.
+- [ ] Keep consumable prices/costs unaffected by labor discount.
+- [ ] Generate estimate after engineer inspection; allow job creation before estimate completion.
+- [ ] Persist labor breakdown and estimate line items with catalog product, quantity, unit cost snapshot, and material supplier (Solux/customer).
+- [ ] Use highest eligible support-material catalog unit cost for generic support line; do not invent a value when no eligible item exists.
+- [ ] Allow engineer to edit estimate quantities/products as policy permits.
+- [ ] Freeze estimate rule/version and unit-cost snapshots; future catalog changes must not rewrite existing estimates.
+- [ ] Add boundary tests for panel counts 1, 2, 3, 10, 11; surcharge 0% and 30%; power 2, 4, 8 kW and just above each boundary; discount at, above, and below 80%.
+
+**Exit criteria**
+- [ ] All formula outputs match documented examples and boundaries.
+- [ ] Android and web produce equivalent results for same inputs.
+- [ ] Existing saved estimates do not silently recalculate.
+- [ ] Every amount can be explained from persisted inputs and rule version.
+
+**Evidence:** deterministic unit tests, cross-platform fixtures, calculation snapshots.
+
+## Phase 5 — Material forecast and actual consumption
+
+### Forecast formulas
+
+- [ ] Enforce one roof type per job.
+- [ ] Implement concrete expansion anchors: 4 for 1 panel, 6 for 2, 2 per panel from 3 onward.
+- [ ] Implement base 8 mm screws: 12 × (panel count + 1).
+- [ ] Implement support length: 4 m for 1 panel, 8 m for 2, then +3 m per panel from panel 3 onward.
+- [ ] Implement welding rods: 3 per base when welding is required.
+- [ ] For zinc with support beam, add 8 × 8 mm screws per base.
+- [ ] For fiber cement, add 8 × 8 mm screws and 1 m L-angle per base.
+- [ ] For more than 3 panels, calculate full 3-panel result including roof/welding/support rules, double it once, then add only specified per-extra-panel increments.
+- [ ] Do not add roof-specific materials or welding rods again for each extra panel.
+- [ ] Exclude grounding materials from automatic forecast.
+- [ ] Link each forecast line to catalog product; support line uses eligible support catalog maximum unit cost.
+- [ ] Test panel counts 1, 2, 3, 4, and larger counts for each roof type, with/without welding and support beam.
+
+### Actual consumption
+
+- [ ] Keep forecast records separate from actual consumption records.
+- [ ] Only confirmed usage enters actual consumption.
+- [ ] Allow operator to record additional actual consumables while job is in progress, within permission scope.
+- [ ] Prevent operator from editing initial forecast.
+- [ ] Record supplier (Solux/customer) per consumed item; exclude customer-provided materials from Solux cost.
+- [ ] Preserve add/remove/quantity changes with actor and timestamp.
+- [ ] Prevent edits that violate completed/cancelled job integrity.
+- [ ] Ensure consumption confirmation is idempotent.
+
+**Exit criteria**
+- [ ] Forecast formulas pass all roof/panel boundary tests.
+- [ ] Forecast never silently becomes actual consumption.
+- [ ] Only confirmed actual consumption is included in closure.
+- [ ] Customer-provided materials are excluded from Solux cost.
+
+**Evidence:** formula fixtures, DAO/repository tests, audit-history tests, duplicate-sync tests.
+
+## Phase 6 — Offline-first operation and synchronization
+
+- [ ] Support local job creation and persistence while offline.
+- [ ] Support local forecast editing, actual consumption recording, and customer-supplied material tracking offline.
+- [ ] Persist mutation actor, target job, operation type, payload, entity version, creation order, and idempotency key.
+- [ ] Make actor attribution immutable after enqueue.
+- [ ] Partition sync execution by actor; never submit another actor's queue under current session credentials.
+- [ ] Define behavior when a different user signs in while another actor has pending mutations: retain queue, pause it, and require original actor reauthentication or an explicitly authorized server-side workflow.
+- [ ] Revalidate actor, assignment, and grants on server for each mutation.
+- [ ] Handle revoked permissions and reassignment with terminal, user-visible rejection reason.
+- [ ] Detect version conflicts; never silently overwrite confirmed server data.
+- [ ] Make retries safe for jobs, assignments, estimates, consumptions, closure, and charges.
+- [ ] Recover interrupted RUNNING mutations safely.
+- [ ] Ensure background workers do not cross actor boundaries.
+- [ ] Add network interruption, process death, account switch, token expiry, duplicate request, conflict, and permission-revocation tests.
+
+**Exit criteria**
+- [ ] No cross-actor mutation execution.
+- [ ] Repeated sync creates no duplicate records or charges.
+- [ ] Conflicts and rejected operations are visible and recoverable.
+- [ ] Offline work survives app restart and account switch.
+- [ ] Sync never reports success before backend confirmation.
+
+**Evidence:** WorkManager/instrumentation tests, server idempotency tests, queue state traces.
+
+## Phase 7 — Closure, charge, payment, reports, and PDF
+
+- [ ] Separate estimate, actual consumption, closure, charge, and payment in models and UI.
+- [ ] Allow only responsible engineer to close assigned job.
+- [ ] Require confirmed closure before marking job `completed`.
+- [ ] Derive final invoice exclusively from confirmed closure and confirmed actual consumption.
+- [ ] Keep charge recorded separate from payment received.
+- [ ] Generate partial consumables report during `in_progress`; distinguish forecast, actual consumption, and customer-provided materials.
+- [ ] Ensure partial report does not close job, change state, or create final charge.
+- [ ] Generate PDF locally and share through Android Sharesheet while offline.
+- [ ] Mark local final-invoice candidate as pending/unconfirmed until closure is server-confirmed.
+- [ ] Generate confirmed final invoice only after confirmed closure.
+- [ ] Match Android PDF visual format to back-office invoice.
+- [ ] Test partial report, offline PDF, pending closure, confirmed closure, charge/payment separation, and regenerated documents.
+
+**Exit criteria**
+- [ ] Partial report cannot create a closure or final charge.
+- [ ] Final invoice cannot exist as confirmed without confirmed closure.
+- [ ] Invoice totals derive from confirmed actual consumption and closure snapshot.
+- [ ] Payment status is not inferred from closure or charge.
+- [ ] PDF can be shared offline with correct pending/confirmed labeling.
+
+**Evidence:** document snapshot tests, PDF inspection, lifecycle integration tests.
+
+## Phase 8 — End-to-end validation and release readiness
+
+- [ ] Run Android unit tests.
+- [ ] Run Room migration tests from every supported schema version.
+- [ ] Run repository and backend integration tests.
+- [ ] Run permission matrix tests for all three operational roles.
+- [ ] Run full offline/online lifecycle tests, including account switching.
+- [ ] Run calculation boundary and cross-platform parity tests.
+- [ ] Run document and PDF acceptance tests.
+- [ ] Run static analysis and Android build using repository-defined commands.
+- [ ] Resolve all critical/high-severity data-loss, authorization, financial, and sync defects.
+- [ ] Review changed files and generated migrations.
+- [ ] Record exact commands, environment, results, skipped tests, and known limitations.
+- [ ] Prepare concise implementation report with commit SHAs and acceptance evidence.
+- [ ] Request explicit authorization before applying production migrations, opening PR, or merging.
+
+**Final acceptance**
+- [ ] Shared team data survives user changes and sign-out.
+- [ ] Individual identity and action-level permissions are enforced by backend.
+- [ ] All job, estimate, consumption, closure, charge, and payment semantics match policy.
+- [ ] Offline queue preserves actor attribution and sync correctness.
+- [ ] Android and web calculation/document outputs remain compatible.
+- [ ] No critical/high-severity unresolved defect remains.
+- [ ] Evidence and known limitations are documented.
+
+## Current baseline and known risks
+
+These are audit observations, not completed fixes. Revalidate against current branch before implementation.
+
+- [ ] `FacturadorDatabase` currently uses one Room database (`facturador.db`), consistent with shared local team data.
+- [ ] `UserScopedCacheCleaner.ensureOwner()` currently clears business caches when account owner changes; incompatible with shared team data.
+- [ ] `AuthRepositoryImpl.signIn/signOut` currently block when pending mutations exist; review against actor-preserving queue behavior.
+- [ ] `AuthRepositoryImpl.hasFeature()` contains an Admin shortcut returning true; conflicts with no automatic operational grants.
+- [ ] `PendingMutationDao` scopes queue operations by `actorUserId`; preserve this security property.
+- [ ] `SyncWorker` revalidates current session and processes mutations for that actor; audit all enqueue paths for cross-actor capture.
+- [ ] Room migration 14→15 drops/recreates pending mutations and deletes business caches; verify deployment history and data-loss implications before any follow-up migration.
+- [ ] Existing policy text restricts unassigned-job reads, conflicting with the stated shared-data product model; Phase 0 must resolve this before access-control changes.
+
+## Progress log
+
+| Date | Phase | Change / verification | Commit or evidence | Status |
+|---|---|---|---|---|
+| 2026-12-16 | Planning | Initial step-by-step plan documented. No implementation or tests performed. | Pending commit from this change | Planned |
