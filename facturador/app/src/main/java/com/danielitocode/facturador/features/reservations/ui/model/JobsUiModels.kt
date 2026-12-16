@@ -14,6 +14,7 @@ data class JobDetailUiState(
     val isLoading: Boolean = true,
     val isEngineer: Boolean = false,
     val canEditConsumables: Boolean = false,
+    val canEditBudget: Boolean = false,
     val canWriteStatus: Boolean = false,
     val job: Reservation? = null,
     val errorMessage: String? = null,
