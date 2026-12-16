@@ -104,7 +104,7 @@ class ConsumableEstimateEditorViewModel(
                     canRead = canRead && hasJobActionPermission("jobs.read_team"),
                     canEdit = canEdit && hasJobActionPermission("jobs.budget.write"),
                     canEditPrices = canEditPrices && hasJobActionPermission("jobs.budget.write"),
-                    canGenerateForecast = canEditPrices && hasJobActionPermission("jobs.forecast.write"),
+                    canGenerateForecast = canEdit && hasJobActionPermission("jobs.forecast.write"),
                     errorMessage = when {
                         !canRead || !hasJobActionPermission("jobs.read_team") -> "Trabajo no asignado o permisos insuficientes."
                         !canEdit && reservation?.status == ReservationStatus.IN_PROGRESS ->
@@ -317,7 +317,7 @@ class ConsumableEstimateEditorViewModel(
         }
         viewModelScope.launch {
             val currentReservation = getReservation(reservationId).getOrNull()
-            if (!hasCurrentAccess() || !hasJobActionPermission("jobs.forecast.write") || !_uiState.value.canGenerateForecast ||
+            if (!hasCurrentAccess("jobs.forecast.write") || !_uiState.value.canGenerateForecast ||
                 currentReservation?.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)
             ) {
                 _uiState.update { it.copy(isSaving = false, errorMessage = "La previsión inicial solo puede modificarse en trabajos pending o confirmed por el Ingeniero responsable.") }
@@ -396,7 +396,7 @@ class ConsumableEstimateEditorViewModel(
             return
         }
         viewModelScope.launch {
-            if (!hasCurrentAccess()) {
+            if (!hasCurrentAccess("jobs.consumption.write")) {
                 denyMutation()
                 return@launch
             }
@@ -444,7 +444,7 @@ class ConsumableEstimateEditorViewModel(
 
     fun removeCustomerMaterial(materialId: String) {
         viewModelScope.launch {
-            if (!hasCurrentAccess()) {
+            if (!hasCurrentAccess("jobs.consumption.write")) {
                 denyMutation()
                 return@launch
             }
@@ -459,10 +459,10 @@ class ConsumableEstimateEditorViewModel(
         }
     }
 
-    private suspend fun hasCurrentAccess(): Boolean {
+    private suspend fun hasCurrentAccess(actionKey: String = "jobs.budget.write"): Boolean {
         val user = getSessionUser().getOrNull() ?: return false
         if (!user.isActive || user.role != UserRole.ENGINEER) return false
-        if (!hasJobActionPermission("jobs.budget.write")) return false
+        if (!hasJobActionPermission(actionKey)) return false
         val access = getWorkAccess(reservationId).getOrNull() ?: return false
         val reservation = getReservation(reservationId).getOrNull() ?: return false
         if (reservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)) return false
