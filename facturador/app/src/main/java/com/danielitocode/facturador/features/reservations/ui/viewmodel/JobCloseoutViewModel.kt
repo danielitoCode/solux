@@ -29,7 +29,7 @@ class JobCloseoutViewModel(
     private val onClosed: () -> Unit = {}
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CloseoutUiState(status = initialStatus))
+    private val _uiState = MutableStateFlow(CloseoutUiState(status = initialStatus, hasClosePermission = hasJobActionPermission("jobs.close")))
     val uiState: StateFlow<CloseoutUiState> = _uiState.asStateFlow()
 
     init {
@@ -54,6 +54,7 @@ class JobCloseoutViewModel(
                 it.copy(
                     isLoading = true,
                     materialsConfirmed = false,
+                    hasClosePermission = hasJobActionPermission("jobs.close"),
                     errorMessage = null
                 )
             }
