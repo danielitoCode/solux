@@ -25,11 +25,11 @@ class SyncWorker(
                     return if (runAttemptCount < 5) Result.retry() else Result.failure()
                 } ?: return if (runAttemptCount < 5) Result.retry() else Result.failure()
 
-            dao.recoverInterruptedMutations()
+            dao.recoverInterruptedMutations(validatedUser.id)
             businessEstimateRepository.enqueuePendingLocalChanges()
             // Cada mutación vuelve a pasar por RPC/RLS con JWT actual; no confiar en permisos cacheados.
             mutationQueue.processPending(expectedActorUserId = validatedUser.id)
-            val remaining = dao.pendingCount()
+            val remaining = dao.pendingCount(validatedUser.id)
             if (remaining > 0 && runAttemptCount < 5) {
                 Result.retry()
             } else {
