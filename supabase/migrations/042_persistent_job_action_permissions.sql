@@ -361,6 +361,14 @@ begin
      if not public.has_job_action_permission(v_action,old.id) then
        raise exception 'job_action_forbidden: %',v_action;
      end if;
+     if new.status::text='completed'
+        and not exists(select 1 from public.job_closeouts c where c.reservation_id=old.id) then
+       raise exception 'job_closeout_required';
+     end if;
+     if new.status::text='cancelled'
+        and not exists(select 1 from public.job_cancellations c where c.reservation_id=old.id) then
+       raise exception 'job_cancellation_required';
+     end if;
    end if;
    return new;
  end if;
