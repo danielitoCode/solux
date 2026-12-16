@@ -85,6 +85,7 @@ class FinanceRepositoryImpl(
     override suspend fun recordCustomerPayment(
         input: RecordPaymentInput
     ): Result<SyncWrite<String>> {
+        try { requireCacheOwner() } catch (error: Throwable) { return Result.failure(error) }
         val payload = buildJsonObject {
             put("operationKey", input.operationKey)
             put("chargeOperationId", input.chargeOperationId)
