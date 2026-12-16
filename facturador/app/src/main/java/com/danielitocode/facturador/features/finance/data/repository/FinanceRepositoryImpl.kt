@@ -1,5 +1,7 @@
 package com.danielitocode.facturador.features.finance.data.repository
 
+import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
+import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.features.finance.data.datasource.remote.FinanceRemoteDataSource
 import com.danielitocode.facturador.features.finance.data.mapper.toCacheEntity
 import com.danielitocode.facturador.features.finance.data.mapper.toDomain
@@ -25,10 +27,13 @@ class FinanceRepositoryImpl(
     private val remote: FinanceRemoteDataSource,
     private val mutationQueue: MutationQueue,
     private val cache: FinanceCacheDao,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val authRepository: AuthRepository,
+    private val cacheCleaner: UserScopedCacheCleaner
 ) : FinanceRepository {
 
     override suspend fun getCustomerCharges(): Result<List<CustomerCharge>> = runCatching {
+        requireCacheOwner()
         if (networkMonitor.isOnline()) {
             try {
                 val list = fetchChargesFromRemote()
@@ -45,6 +50,7 @@ class FinanceRepositoryImpl(
     }
 
     override suspend fun getChargeById(id: String): Result<CustomerCharge> = runCatching {
+        requireCacheOwner()
         if (networkMonitor.isOnline()) {
             try {
                 val charge = fetchChargeFromRemote(id)
@@ -61,6 +67,7 @@ class FinanceRepositoryImpl(
 
     override suspend fun getPaymentsForCharge(chargeId: String): Result<List<FinancialOperation>> =
         runCatching {
+            requireCacheOwner()
             if (networkMonitor.isOnline()) {
                 try {
                     val payments = remote.listPaymentsForCharge(chargeId).map { it.toDomain() }
@@ -143,7 +150,7 @@ class FinanceRepositoryImpl(
         remote.getFinancialSummary(from, to).toDomain()
     }
 
-    private suspend fun fetchChargesFromRemote(): List<CustomerCharge> {
+    private suspend fun requireCacheOwner() {\n        val user = authRepository.getSessionUser().getOrThrow() ?: error("Sesión no disponible")\n        cacheCleaner.assertOwner(user.id)\n    }\n\n    private suspend fun fetchChargesFromRemote(): List<CustomerCharge> {
         val charges = remote.listCustomerCharges()
         val reservationIds = charges.mapNotNull { it.reservationId }.distinct()
         val briefs = remote.getReservationsBrief(reservationIds).associateBy { it.id }
