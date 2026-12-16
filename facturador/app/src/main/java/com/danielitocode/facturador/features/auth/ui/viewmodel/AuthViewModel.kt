@@ -106,13 +106,16 @@ class AuthViewModel(
      * hasta resolver; Login solo si no hay sesión válida.
      */
     fun revalidateSession() {
-        if (_uiState.value.isLoading) return
-        if (_uiState.value.isCheckingSession) return
+        val current = _uiState.value
+        // Login no restaura ni renueva sesiones: esa responsabilidad pertenece al Splash inicial.
+        if (current.user == null || !current.isAuthenticated) return
+        if (current.isLoading || current.isCheckingSession) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingSession = true, errorMessage = null) }
 
-            // Preferir refresh si había sesión; si falla o no hay user, getSessionUser.
+            // Refresh valida/renueva token y vuelve a cargar perfil y permisos.
+            // Si falla por red, getSessionUser permite restaurar un lease offline válido.
             val refreshed = refreshSession(force = true)
             if (refreshed.isSuccess) {
                 _uiState.update {
