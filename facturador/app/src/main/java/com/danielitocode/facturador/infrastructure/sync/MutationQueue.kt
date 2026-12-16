@@ -3,6 +3,8 @@ package com.danielitocode.facturador.infrastructure.sync
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -19,9 +21,18 @@ class MutationQueue(
     private val offlineLeaseStore: OfflineLeaseStore
 ) {
 
-    fun observePendingCount(): Flow<Int> = dao.observePendingCount()
-    fun observeRejectedCount(): Flow<Int> = dao.observeRejectedCount()
-    suspend fun listRejected(limit: Int = 50): List<PendingMutationEntity> = dao.listRejected(limit)
+    fun observePendingCount(): Flow<Int> = flow {
+        val actor = executor.currentUserId()
+        if (actor == null) emit(0) else emitAll(dao.observePendingCount(actor))
+    }
+    fun observeRejectedCount(): Flow<Int> = flow {
+        val actor = executor.currentUserId()
+        if (actor == null) emit(0) else emitAll(dao.observeRejectedCount(actor))
+    }
+    suspend fun listRejected(limit: Int = 50): List<PendingMutationEntity> {
+        val actor = executor.currentUserId() ?: return emptyList()
+        return dao.listRejected(actor, limit)
+    }
 
     /** Encola snapshots en orden, incluso con red, para evitar sobrescrituras fuera de orden. */
     suspend fun enqueuePending(
@@ -30,7 +41,7 @@ class MutationQueue(
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
         val actorUserId = actorUserIdForEnqueue(type)
-        val existing = dao.findByKey(idempotencyKey)
+        val existing = dao.findByKey(idempotencyKey, actorUserId)
         if (existing != null && existing.actorUserId != actorUserId) {
             error("La operación pertenece a otra sesión")
         }
@@ -56,7 +67,7 @@ class MutationQueue(
         idempotencyKey: String
     ): Result<QueueResult> = runCatching {
         val actorUserId = actorUserIdForEnqueue(type)
-        val existing = dao.findByKey(idempotencyKey)
+        val existing = dao.findByKey(idempotencyKey, actorUserId)
         if (existing != null && existing.actorUserId != actorUserId) {
             error("La operación pertenece a otra sesión")
         }
@@ -103,6 +114,7 @@ class MutationQueue(
             if (item.actorUserId.isNullOrBlank() || item.actorUserId != actorBeforeMutation) {
                 dao.updateProgress(
                     id = item.id,
+                    actorUserId = currentActor,
                     status = MutationStatus.REJECTED.name,
                     attempts = item.attempts,
                     lastError = "actor_session_changed"
@@ -120,6 +132,7 @@ class MutationQueue(
             if (actorAtExecution != item.actorUserId) {
                 dao.updateProgress(
                     id = item.id,
+                    actorUserId = currentActor,
                     status = if (actorAtExecution == null) MutationStatus.FAILED.name else MutationStatus.REJECTED.name,
                     attempts = item.attempts + 1,
                     lastError = if (actorAtExecution == null) "session_unavailable_before_sync" else "actor_session_changed"
@@ -129,7 +142,7 @@ class MutationQueue(
             }
             val result = executor.execute(item.type, item.payloadJson)
             if (result.isSuccess) {
-                dao.delete(item.id)
+                dao.delete(item.id, currentActor)
                 done++
             } else {
                 val error = result.exceptionOrNull()?.message.orEmpty()
@@ -143,6 +156,7 @@ class MutationQueue(
                 }
                 dao.updateProgress(
                     id = item.id,
+                    actorUserId = currentActor,
                     status = status.name,
                     attempts = item.attempts + 1,
                     lastError = error.take(500)
