@@ -61,6 +61,7 @@ class InvoiceSnapshotCacheTest {
 
         val restored = InvoiceSnapshotEntity(
             reservationId = "reservation-1",
+            accessUserId = "user-1",
             snapshotJson = preview.toInvoiceSnapshotJson()
         ).toCloseoutPreview()
 
@@ -108,6 +109,7 @@ class InvoiceSnapshotCacheTest {
         )
         val entity = InvoiceSnapshotEntity(
             reservationId = reservation.id,
+            accessUserId = "user-1",
             snapshotJson = preview.toInvoiceSnapshotJson(reservation)
         )
 
