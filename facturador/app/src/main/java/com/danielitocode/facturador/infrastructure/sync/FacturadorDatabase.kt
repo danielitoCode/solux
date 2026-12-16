@@ -77,7 +77,6 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 MIGRATION_13_14,
                 MIGRATION_14_15
             )
-                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
 }
