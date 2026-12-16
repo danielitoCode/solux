@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.reservations.domain.entities.OperationalUser
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.AssignEngineerUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
@@ -26,7 +27,8 @@ class WorkAssignmentViewModel(
     private val assignEngineer: AssignEngineerUseCase,
     private val setOperator: SetWorkOperatorUseCase,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WorkAssignmentUiState())
@@ -40,7 +42,8 @@ class WorkAssignmentViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val user = getSessionUser().getOrNull()
-            val isAdmin = user?.let { it.isActive && it.role == UserRole.ADMIN } == true
+            val isAdmin = user?.let { it.isActive && it.role == UserRole.ADMIN } == true &&
+                hasJobActionPermission("jobs.assign_engineer")
             val job = getReservation(reservationId)
             if (job.isFailure) {
                 _uiState.update {
@@ -54,7 +57,8 @@ class WorkAssignmentViewModel(
             val access = accessResult.getOrNull()
             val isEngineer = user?.let {
                 it.isActive && it.role == UserRole.ENGINEER &&
-                    access?.canManageLabor(it.id) == true
+                    access?.canManageLabor(it.id) == true &&
+                    hasJobActionPermission("jobs.assign_operators")
             } == true
 
             val usersResult: Result<List<OperationalUser>> = when {
@@ -96,6 +100,10 @@ class WorkAssignmentViewModel(
     fun assignEngineer(engineerId: String?) {
         if (!_uiState.value.isAdmin || _uiState.value.isSaving) return
         viewModelScope.launch {
+            if (!hasJobActionPermission("jobs.assign_engineer")) {
+                _uiState.update { it.copy(errorMessage = "Permiso jobs.assign_engineer requerido.") }
+                return@launch
+            }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
             assignEngineer(reservationId, engineerId)
                 .onSuccess {
@@ -120,6 +128,10 @@ class WorkAssignmentViewModel(
     fun setOperator(operatorId: String, assigned: Boolean) {
         if (!_uiState.value.isEngineer || _uiState.value.isSaving) return
         viewModelScope.launch {
+            if (!hasJobActionPermission("jobs.assign_operators")) {
+                _uiState.update { it.copy(errorMessage = "Permiso jobs.assign_operators requerido.") }
+                return@launch
+            }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
             setOperator(reservationId, operatorId, assigned)
                 .onSuccess {
