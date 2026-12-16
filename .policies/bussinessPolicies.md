@@ -45,7 +45,7 @@ Android utiliza exactamente tres roles operativos: **Administrador**, **Ingenier
 
 Los permisos de lectura son de equipo y no dependen de asignación. Los permisos de escritura requieren rol, acción y contexto válidos. No existen permisos operativos implícitos por ser Administrador. Cualquier futura excepción de corrección administrativa requiere grant explícito, actor, motivo e historial; esta política no concede ese grant a ningún rol por defecto.
 
-Claves funcionales de permiso: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.admin_correction`. Son identificadores funcionales documentales; su correspondencia con grants, RPC y políticas RLS del backend queda pendiente de auditoría y validación antes de implementar.
+Claves funcionales de permiso: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.admin_correction`. Son capacidades de dominio; no equivalen a los grants de módulo existentes. El mapeo auditado, RPC/RLS actuales y brechas constan en `.policies/backendPermissionMapping.md`. Backend actual no cumple todavía la matriz aprobada.
 
 
 ## 3. Estados y cierre del trabajo
