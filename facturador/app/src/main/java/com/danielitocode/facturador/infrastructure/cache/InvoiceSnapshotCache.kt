@@ -48,6 +48,9 @@ interface InvoiceDocumentIndexDao {
 
     @Query("DELETE FROM invoice_document_index WHERE accessUserId = :userId")
     suspend fun clearForUser(userId: String)
+
+    @Query("DELETE FROM invoice_document_index")
+    suspend fun clearAll()
 }
 
 @Entity(tableName = "invoice_snapshots")
@@ -70,6 +73,9 @@ interface InvoiceSnapshotDao {
 
     @Query("DELETE FROM invoice_snapshots WHERE reservationId = :reservationId")
     suspend fun delete(reservationId: String)
+
+    @Query("DELETE FROM invoice_snapshots")
+    suspend fun clearAll()
 }
 
 @Serializable
