@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.AdjustmentType
 import com.danielitocode.facturador.features.reservations.domain.usecases.AddJobMaterialUseCase
@@ -23,7 +24,8 @@ class JobMaterialsViewModel(
     private val addMaterial: AddJobMaterialUseCase,
     private val removeMaterial: RemoveJobMaterialUseCase,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MaterialsUiState())
@@ -37,7 +39,7 @@ class JobMaterialsViewModel(
         val user = getSessionUser().getOrNull() ?: return false
         if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) return false
         val access = getWorkAccess(reservationId).getOrNull() ?: return false
-        return access.canEditConsumables(user.id)
+        return access.canEditConsumables(user.id) && hasJobActionPermission("jobs.consumption.write")
     }
 
     private fun denyMutation() {
@@ -50,7 +52,8 @@ class JobMaterialsViewModel(
             val access = getWorkAccess(reservationId).getOrNull()
             val canEditPrices = user?.let {
                 it.isActive && it.role == UserRole.ENGINEER &&
-                    access?.canManageLabor(it.id) == true
+                    access?.canManageLabor(it.id) == true &&
+                    hasJobActionPermission("jobs.budget.write")
             } == true
             _uiState.update {
                 it.copy(isLoading = true, errorMessage = null, canEditPrices = canEditPrices)
