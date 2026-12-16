@@ -22,7 +22,8 @@ val authModule = module {
             remote = get(),
             offlineLeaseClient = get(),
             offlineLeaseStore = get(),
-            pendingMutationDao = get()
+            pendingMutationDao = get(),
+            cacheCleaner = get()
         )
     }
 
