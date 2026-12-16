@@ -233,7 +233,12 @@ class BusinessEstimateRepositoryImpl(
         enqueueSnapshot(reservationId)
     }
 
-    private suspend fun requireCacheOwner() {\n        val user = authRepository.getSessionUser().getOrThrow() ?: error("Sesión no disponible")\n        cacheCleaner.assertOwner(user.id)\n    }\n\n    private suspend fun enqueueSnapshot(reservationId: String) {
+    private suspend fun requireCacheOwner() {
+        val user = authRepository.getSessionUser().getOrThrow() ?: error("Sesión no disponible")
+        cacheCleaner.assertOwner(user.id)
+    }
+
+    private suspend fun enqueueSnapshot(reservationId: String) {
         val syncState = dao.getSyncState(reservationId)
             ?: error("No existe estado local de sincronización.")
         if (syncState.hasConflict) return
