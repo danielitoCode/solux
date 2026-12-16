@@ -1,0 +1,444 @@
+-- SOLUX: grants persistentes por acción jobs.*.
+-- La asignación y el estado del trabajo siguen siendo condiciones adicionales.
+begin;
+
+create table if not exists public.job_action_catalog (
+  action_key text primary key,
+  label text not null,
+  description text not null default '',
+  allowed_roles text[] not null,
+  created_at timestamptz not null default now()
+);
+
+insert into public.job_action_catalog(action_key,label,description,allowed_roles) values
+ ('jobs.read_team','Leer trabajos del equipo','Lectura global de trabajos y datos operativos asociados.',array['admin','support','sales','engineer','operator']),
+ ('jobs.create','Crear trabajos','Crear nuevas reservas/trabajos.',array['admin']),
+ ('jobs.assign_engineer','Asignar Ingeniero','Asignar o reasignar Ingeniero responsable.',array['admin']),
+ ('jobs.assign_operators','Gestionar Operadores','Asignar y retirar Operadores del trabajo propio.',array['engineer']),
+ ('jobs.labor.write','Editar mano de obra','Crear, modificar y eliminar estimaciones de mano de obra.',array['engineer']),
+ ('jobs.budget.write','Editar presupuesto','Modificar presupuesto comercial del trabajo.',array['engineer']),
+ ('jobs.forecast.write','Editar previsión','Modificar previsión de consumibles y materiales aportados por cliente.',array['engineer']),
+ ('jobs.consumption.write','Registrar consumo real','Registrar, modificar y retirar consumibles reales del trabajo asignado.',array['operator']),
+ ('jobs.status.write','Cambiar estado','Cambiar estado operativo del trabajo asignado.',array['engineer']),
+ ('jobs.close','Cerrar trabajo','Confirmar cierre y generar cargo final.',array['engineer']),
+ ('jobs.cancel','Cancelar trabajo','Confirmar cancelación y liquidación.',array['engineer']),
+ ('jobs.attachments.write','Gestionar adjuntos','Subir, reemplazar y borrar adjuntos de trabajos asignados.',array['engineer','operator'])
+on conflict(action_key) do update set
+ label=excluded.label, description=excluded.description, allowed_roles=excluded.allowed_roles;
+
+create table if not exists public.job_action_permissions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  action_key text not null references public.job_action_catalog(action_key) on delete restrict,
+  granted_by uuid references public.profiles(id) on delete set null,
+  granted_at timestamptz not null default now(),
+  grant_reason text not null,
+  expires_at timestamptz,
+  revoked_by uuid references public.profiles(id) on delete set null,
+  revoked_at timestamptz,
+  revocation_reason text,
+  constraint job_action_permissions_reason_nonempty check (length(btrim(grant_reason)) > 0),
+  constraint job_action_permissions_revocation_consistent check (
+    (revoked_at is null and revoked_by is null and revocation_reason is null)
+    or (revoked_at is not null and length(btrim(coalesce(revocation_reason,''))) > 0)
+  )
+);
+
+create index if not exists job_action_permissions_active_user_idx
+ on public.job_action_permissions(user_id, action_key, expires_at)
+ where revoked_at is null;
+
+alter table public.job_action_catalog enable row level security;
+alter table public.job_action_permissions enable row level security;
+
+drop policy if exists "Authenticated read job action catalog" on public.job_action_catalog;
+create policy "Authenticated read job action catalog"
+ on public.job_action_catalog for select to authenticated using (true);
+
+drop policy if exists "Users read own job action grants" on public.job_action_permissions;
+create policy "Users read own job action grants"
+ on public.job_action_permissions for select to authenticated
+ using (user_id=auth.uid() or public.current_user_role()='admin');
+
+revoke all on public.job_action_catalog from anon, authenticated;
+grant select on public.job_action_catalog to authenticated;
+revoke all on public.job_action_permissions from anon, authenticated;
+grant select on public.job_action_permissions to authenticated;
+
+create or replace function public.job_action_role_allowed(
+ p_user_id uuid, p_action_key text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path=public
+as $$
+ select exists (
+   select 1
+   from public.profiles p
+   join public.job_action_catalog c on c.action_key=p_action_key
+   where p.id=p_user_id
+     and p.is_active=true
+     and (
+       (p.operational_role is null and p.role::text=any(c.allowed_roles))
+       or (p.operational_role is not null and p.operational_role=any(c.allowed_roles))
+     )
+ );
+$$;
+
+create or replace function public.has_job_action_permission(
+ p_action_key text,
+ p_reservation_id uuid default null
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path=public
+as $$
+declare
+ v_role text;
+begin
+ select case when p.operational_role is null then p.role::text else p.operational_role end
+ into v_role
+ from public.profiles p
+ where p.id=auth.uid() and p.is_active=true;
+
+ if v_role is null
+    or not public.job_action_role_allowed(auth.uid(),p_action_key)
+    or not exists (
+      select 1 from public.job_action_permissions g
+      where g.user_id=auth.uid()
+        and g.action_key=p_action_key
+        and g.revoked_at is null
+        and (g.expires_at is null or g.expires_at>now())
+    ) then
+   return false;
+ end if;
+
+ if p_reservation_id is null then
+   return true;
+ end if;
+
+ if not exists(select 1 from public.reservations r where r.id=p_reservation_id) then
+   return false;
+ end if;
+
+ case p_action_key
+   when 'jobs.assign_operators' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.labor.write' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.budget.write' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.forecast.write' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.status.write' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.close' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.cancel' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.consumption.write' then
+     return public.is_reservation_operator(p_reservation_id)
+       and exists(select 1 from public.reservations r where r.id=p_reservation_id and r.status='in_progress');
+   when 'jobs.attachments.write' then
+     return public.is_reservation_engineer(p_reservation_id)
+       or public.is_reservation_operator(p_reservation_id);
+   when 'jobs.read_team' then return true;
+   else return false;
+ end case;
+end;
+$$;
+
+revoke all on function public.job_action_role_allowed(uuid,text) from public,anon;
+revoke all on function public.has_job_action_permission(text,uuid) from public,anon;
+grant execute on function public.job_action_role_allowed(uuid,text) to authenticated;
+grant execute on function public.has_job_action_permission(text,uuid) to authenticated;
+
+-- Administración de grants: solo Admin activo. Cada cambio conserva historial.
+create or replace function public.admin_grant_job_action(
+ p_user_id uuid,
+ p_action_key text,
+ p_expires_at timestamptz default null,
+ p_reason text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path=public
+as $$
+declare
+ v_grant_id uuid;
+begin
+ if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true and p.role='admin') then
+   raise exception 'forbidden';
+ end if;
+ if p_user_id is null or p_action_key is null or nullif(btrim(p_reason),'') is null then
+   raise exception 'invalid_job_permission_parameters';
+ end if;
+ if p_expires_at is not null and p_expires_at<=now() then
+   raise exception 'job_permission_expiry_must_be_future';
+ end if;
+ if not public.job_action_role_allowed(p_user_id,p_action_key) then
+   raise exception 'job_action_not_allowed_for_user_role';
+ end if;
+
+ update public.job_action_permissions
+ set revoked_at=now(), revoked_by=auth.uid(), revocation_reason='Replaced by a new grant'
+ where user_id=p_user_id and action_key=p_action_key and revoked_at is null;
+
+ insert into public.job_action_permissions(user_id,action_key,granted_by,grant_reason,expires_at)
+ values(p_user_id,p_action_key,auth.uid(),btrim(p_reason),p_expires_at)
+ returning id into v_grant_id;
+ return v_grant_id;
+end;
+$$;
+
+create or replace function public.admin_revoke_job_action(
+ p_grant_id uuid,
+ p_reason text
+)
+returns void
+language plpgsql
+security definer
+set search_path=public
+as $$
+begin
+ if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true and p.role='admin') then
+   raise exception 'forbidden';
+ end if;
+ if p_grant_id is null or nullif(btrim(p_reason),'') is null then
+   raise exception 'invalid_job_permission_revocation';
+ end if;
+ update public.job_action_permissions
+ set revoked_at=now(), revoked_by=auth.uid(), revocation_reason=btrim(p_reason)
+ where id=p_grant_id and revoked_at is null;
+ if not found then raise exception 'active_job_permission_not_found'; end if;
+end;
+$$;
+
+revoke all on function public.admin_grant_job_action(uuid,text,timestamptz,text) from public,anon;
+revoke all on function public.admin_revoke_job_action(uuid,text) from public,anon;
+grant execute on function public.admin_grant_job_action(uuid,text,timestamptz,text) to authenticated;
+grant execute on function public.admin_revoke_job_action(uuid,text) to authenticated;
+
+-- Grants iniciales explícitos para usuarios activos existentes.
+-- granted_by NULL identifica el bootstrap de esta migración.
+insert into public.job_action_permissions(user_id,action_key,grant_reason)
+select p.id, x.action_key, 'Bootstrap de matriz aprobada en migración 042'
+from public.profiles p
+cross join lateral (
+ values
+  ('jobs.read_team'),
+  ('jobs.create'),
+  ('jobs.assign_engineer')
+) x(action_key)
+where p.is_active=true and p.role='admin' and p.operational_role is null
+ and not exists(select 1 from public.job_action_permissions g where g.user_id=p.id and g.action_key=x.action_key and g.revoked_at is null);
+
+insert into public.job_action_permissions(user_id,action_key,grant_reason)
+select p.id, x.action_key, 'Bootstrap de matriz aprobada en migración 042'
+from public.profiles p
+cross join lateral (
+ values
+  ('jobs.read_team'),
+  ('jobs.assign_operators'),
+  ('jobs.labor.write'),
+  ('jobs.budget.write'),
+  ('jobs.forecast.write'),
+  ('jobs.status.write'),
+  ('jobs.close'),
+  ('jobs.cancel'),
+  ('jobs.attachments.write')
+) x(action_key)
+where p.is_active=true and p.operational_role='engineer'
+ and not exists(select 1 from public.job_action_permissions g where g.user_id=p.id and g.action_key=x.action_key and g.revoked_at is null);
+
+insert into public.job_action_permissions(user_id,action_key,grant_reason)
+select p.id, x.action_key, 'Bootstrap de matriz aprobada en migración 042'
+from public.profiles p
+cross join lateral (
+ values ('jobs.read_team'),('jobs.consumption.write'),('jobs.attachments.write')
+) x(action_key)
+where p.is_active=true and p.operational_role='operator'
+ and not exists(select 1 from public.job_action_permissions g where g.user_id=p.id and g.action_key=x.action_key and g.revoked_at is null);
+
+insert into public.job_action_permissions(user_id,action_key,grant_reason)
+select p.id,'jobs.read_team','Bootstrap de lectura administrativa en migración 042'
+from public.profiles p
+where p.is_active=true and p.operational_role is null and p.role in ('support','sales')
+ and not exists(select 1 from public.job_action_permissions g where g.user_id=p.id and g.action_key='jobs.read_team' and g.revoked_at is null);
+
+-- Lectura global y consumos reales exigen grant persistente además de contexto.
+create or replace function public.can_access_reservation_work(p_reservation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path=public
+as $$
+ select public.has_job_action_permission('jobs.read_team',null)
+   and exists(select 1 from public.reservations r where r.id=p_reservation_id);
+$$;
+
+create or replace function public.can_edit_reservation_consumables(p_reservation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path=public
+as $$
+ select public.has_job_action_permission('jobs.consumption.write',p_reservation_id)
+   and exists(select 1 from public.reservations r where r.id=p_reservation_id and r.status='in_progress');
+$$;
+
+-- Trigger central: protege también escrituras realizadas desde RPC SECURITY DEFINER.
+create or replace function public.enforce_job_action_grants()
+returns trigger
+language plpgsql
+security definer
+set search_path=public
+as $$
+declare
+ v_reservation_id uuid;
+ v_action text;
+begin
+ if tg_table_name='reservations' then
+   if tg_op='INSERT' then
+     if not public.has_job_action_permission('jobs.create',null) then raise exception 'job_action_forbidden: jobs.create'; end if;
+     return new;
+   end if;
+   if old.assigned_to is distinct from new.assigned_to
+      and not public.has_job_action_permission('jobs.assign_engineer',null) then
+     raise exception 'job_action_forbidden: jobs.assign_engineer';
+   end if;
+   if old.status is distinct from new.status then
+     v_action := case new.status::text
+       when 'completed' then 'jobs.close'
+       when 'cancelled' then 'jobs.cancel'
+       else 'jobs.status.write'
+     end;
+     if not public.has_job_action_permission(v_action,old.id) then
+       raise exception 'job_action_forbidden: %',v_action;
+     end if;
+   end if;
+   return new;
+ end if;
+
+ if tg_table_name='reservation_materials' then
+   v_reservation_id := case when tg_op='DELETE' then old.reservation_id else new.reservation_id end;
+   v_action := 'jobs.consumption.write';
+ elsif tg_table_name='labor_estimates' then
+   v_reservation_id := case when tg_op='DELETE' then old.reservation_id else new.reservation_id end;
+   v_action := 'jobs.labor.write';
+ elsif tg_table_name in ('reservation_consumable_estimates','customer_provided_materials') then
+   v_reservation_id := case when tg_op='DELETE' then old.reservation_id else new.reservation_id end;
+   v_action := 'jobs.forecast.write';
+ elsif tg_table_name='reservation_operators' then
+   v_reservation_id := case when tg_op='DELETE' then old.reservation_id else new.reservation_id end;
+   v_action := 'jobs.assign_operators';
+   if not public.has_job_action_permission(v_action,v_reservation_id)
+      and not public.has_job_action_permission('jobs.assign_engineer',null) then
+     raise exception 'job_action_forbidden: jobs.assign_operators';
+   end if;
+   return case when tg_op='DELETE' then old else new end;
+ elsif tg_table_name='reservation_assignment_events' then
+   v_reservation_id := new.reservation_id;
+   if new.event_type in ('engineer_assigned','engineer_removed') then
+     v_action := 'jobs.assign_engineer';
+   elsif new.event_type='operator_removed'
+      and public.has_job_action_permission('jobs.assign_engineer',null) then
+     v_action := 'jobs.assign_engineer';
+   else
+     v_action := 'jobs.assign_operators';
+   end if;
+ elsif tg_table_name='job_closeouts' then
+   v_reservation_id := new.reservation_id;
+   v_action := 'jobs.close';
+ elsif tg_table_name='job_cancellations' then
+   v_reservation_id := new.reservation_id;
+   v_action := 'jobs.cancel';
+ else
+   raise exception 'unsupported_job_action_trigger_table';
+ end if;
+
+ if not public.has_job_action_permission(v_action,v_reservation_id) then
+   raise exception 'job_action_forbidden: %',v_action;
+ end if;
+
+ return case when tg_op='DELETE' then old else new end;
+end;
+$$;
+
+drop trigger if exists job_action_grants_reservations on public.reservations;
+create trigger job_action_grants_reservations
+before insert or update on public.reservations
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_reservation_materials on public.reservation_materials;
+create trigger job_action_grants_reservation_materials
+before insert or update or delete on public.reservation_materials
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_labor_estimates on public.labor_estimates;
+create trigger job_action_grants_labor_estimates
+before insert or update or delete on public.labor_estimates
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_consumable_estimates on public.reservation_consumable_estimates;
+create trigger job_action_grants_consumable_estimates
+before insert or update or delete on public.reservation_consumable_estimates
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_customer_materials on public.customer_provided_materials;
+create trigger job_action_grants_customer_materials
+before insert or update or delete on public.customer_provided_materials
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_reservation_operators on public.reservation_operators;
+create trigger job_action_grants_reservation_operators
+before insert or update or delete on public.reservation_operators
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_assignment_events on public.reservation_assignment_events;
+create trigger job_action_grants_assignment_events
+before insert on public.reservation_assignment_events
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_closeouts on public.job_closeouts;
+create trigger job_action_grants_closeouts
+before insert on public.job_closeouts
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_cancellations on public.job_cancellations;
+create trigger job_action_grants_cancellations
+before insert on public.job_cancellations
+for each row execute function public.enforce_job_action_grants();
+
+revoke all on function public.enforce_job_action_grants() from public,anon,authenticated;
+
+-- El bucket privado también exige grant persistente para mutaciones.
+create or replace function public.can_access_job_attachment(
+ p_object_name text,
+ p_write boolean default false
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path=public,storage
+as $$
+declare
+ v_reservation_id uuid;
+begin
+ if p_object_name is null
+    or p_object_name !~ '^jobs/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/[^/]+$' then
+   return false;
+ end if;
+ v_reservation_id := split_part(p_object_name,'/',2)::uuid;
+ if p_write then
+   return public.has_job_action_permission('jobs.attachments.write',v_reservation_id);
+ end if;
+ return public.can_access_reservation_work(v_reservation_id);
+end;
+$$;
+
+revoke all on function public.can_access_job_attachment(text,boolean) from public,anon;
+grant execute on function public.can_access_job_attachment(text,boolean) to authenticated;
+
+commit;
