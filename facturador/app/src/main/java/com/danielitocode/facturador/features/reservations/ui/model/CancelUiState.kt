@@ -10,10 +10,11 @@ data class CancelUiState(
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
-    val expanded: Boolean = false
+    val expanded: Boolean = false,
+    val hasCancelPermission: Boolean = false
 ) {
     val canCancel: Boolean
-        get() = !isSaving &&
+        get() = hasCancelPermission && !isSaving &&
             status != ReservationStatus.COMPLETED &&
             status != ReservationStatus.CANCELLED &&
             reason.isNotBlank()
