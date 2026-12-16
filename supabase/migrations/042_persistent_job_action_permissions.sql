@@ -79,7 +79,6 @@ as $$
    from public.profiles p
    join public.job_action_catalog c on c.action_key=p_action_key
    where p.id=p_user_id
-     and p.is_active=true
      and (
        (p.operational_role is null and p.role::text=any(c.allowed_roles))
        or (p.operational_role is not null and p.operational_role=any(c.allowed_roles))
@@ -126,8 +125,11 @@ begin
  end if;
 
  case p_action_key
+   when 'jobs.assign_engineer' then return true;
+   when 'jobs.create' then return true;
    when 'jobs.assign_operators' then return public.is_reservation_engineer(p_reservation_id);
    when 'jobs.labor.write' then return public.is_reservation_engineer(p_reservation_id);
+   when 'jobs.budget.write' then return public.is_reservation_engineer(p_reservation_id);
    when 'jobs.budget.write' then return public.is_reservation_engineer(p_reservation_id);
    when 'jobs.forecast.write' then return public.is_reservation_engineer(p_reservation_id);
    when 'jobs.status.write' then return public.is_reservation_engineer(p_reservation_id);
@@ -359,6 +361,10 @@ begin
 
  if not public.has_job_action_permission(v_action,v_reservation_id) then
    raise exception 'job_action_forbidden: %',v_action;
+ end if;
+ if tg_table_name in ('labor_estimates','reservation_consumable_estimates','customer_provided_materials')
+    and not public.has_job_action_permission('jobs.budget.write',v_reservation_id) then
+   raise exception 'job_action_forbidden: jobs.budget.write';
  end if;
 
  return case when tg_op='DELETE' then old else new end;
