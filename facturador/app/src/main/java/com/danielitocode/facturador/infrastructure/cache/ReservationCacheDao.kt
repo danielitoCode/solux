@@ -46,7 +46,7 @@ interface ReservationCacheDao {
     suspend fun deleteByTrackingCodeForUser(code: String, userId: String)
 
     @Query(
-        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId LIMIT 1"
+        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId ORDER BY cachedAtMs DESC LIMIT 1"
     )
     suspend fun getWorkAccess(reservationId: String, userId: String): CachedReservationWorkAccessEntity?
 
@@ -99,7 +99,7 @@ interface MaterialsCacheDao {
     @Query(
         """
         SELECT * FROM cached_reservation_materials
-        WHERE reservationId = :reservationId AND accessUserId = :userId
+        WHERE reservationId = :reservationId
         ORDER BY cachedAtMs ASC
         """
     )
@@ -111,10 +111,10 @@ interface MaterialsCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMaterials(entities: List<CachedReservationMaterialEntity>)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId AND accessUserId = :userId")
+    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId")
     suspend fun clearMaterials(reservationId: String, userId: String)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE id = :id AND accessUserId = :userId")
+    @Query("DELETE FROM cached_reservation_materials WHERE id = :id")
     suspend fun deleteMaterial(id: String, userId: String)
 
     @Transaction
