@@ -123,6 +123,22 @@ Android is the primary operational application. Back office remains administrati
 
 **Evidence:** audit notes with paths and symbols; migration inventory; backend policy inventory; baseline test output.
 
+## Pre-Phase 2 — Session Gate: Splash validation
+
+**Objective:** Centralize session/token validation in the Splash gate. Login must never restore or refresh an existing session.
+
+- [ ] Cold start shows Splash while bootstrap validates token, profile, permissions, and eligible offline lease.
+- [ ] Valid session enters `AppNavShell`; missing/invalid session enters Login only after validation resolves.
+- [ ] Returning from background or device unlock revalidates an active session on `ON_RESUME`, with Splash covering the app during validation.
+- [ ] Login performs credential sign-in only; it does not call session restore/refresh or trigger navigation during composition.
+- [ ] Successful credential sign-in enters the shell without a second Splash validation.
+- [ ] Avoid duplicate validation on initial lifecycle resume and while another validation/login is running.
+- [ ] Add/execute tests for valid, expired/revoked, offline-lease, login, and lifecycle-resume paths.
+
+**Exit criteria:** no Login frame while validation is pending; Login never initiates session validation; all navigation decisions originate from the session gate.
+
+**Evidence:** source changes, targeted unit/instrumentation tests, Android CI result.
+
 ## Phase 2 — Identity, authorization, and shared local data
 
 - [ ] Implement the approved permission matrix in the domain layer.
