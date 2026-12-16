@@ -36,4 +36,15 @@ internal val MIGRATION_14_15 = Migration(14, 15) { connection ->
             PRIMARY KEY(reservationId, accessUserId)
         )
     """.trimIndent())
+
+    // Purga de cachés privadas heredadas sin propietario verificable.
+    connection.execSQL("DELETE FROM cached_reservations")
+    connection.execSQL("DELETE FROM cached_reservation_materials")
+    connection.execSQL("DELETE FROM cached_reservation_work_access")
+    connection.execSQL("DELETE FROM cached_customer_charges")
+    connection.execSQL("DELETE FROM cached_financial_operations")
+    connection.execSQL("DELETE FROM labor_estimates")
+    connection.execSQL("DELETE FROM reservation_consumable_estimates")
+    connection.execSQL("DELETE FROM customer_provided_materials")
+    connection.execSQL("DELETE FROM business_estimate_sync_state")
 }
