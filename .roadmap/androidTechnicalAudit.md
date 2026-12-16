@@ -1,7 +1,7 @@
 # Auditoría técnica Android — Facturador
 
 **Rama:** `ui-updates`  
-**HEAD auditado:** `dc92665ba5ce7b39e8c032fc6be685aa2dee32af`  
+**HEAD auditado:** `876a4bccc75dbad56940278e78cb0c67ad3d9cb5`  
 **Fecha del registro:** 2026-12-16  
 **Alcance:** revisión estática de código, configuración, migraciones, tests y flujos Android. Sin cambios funcionales, ejecución local de Gradle ni acceso a Supabase remoto.
 
@@ -142,4 +142,62 @@ La rama contiene migraciones 041/042 con RLS, triggers y grants `jobs.*`. Androi
 
 **Completado:** mapa de arquitectura, datasources/RPC principales, repositorios de jobs, sesión y lease, flujo de cola, migración Room 14→15, fórmulas principales, cierre/cargo/pago y PDF final.
 
-**Pendiente para cerrar Fase 1:** búsqueda exhaustiva de todos los consumers de `UserScopedCacheCleaner` y shortcuts de rol; localizar todos los callers de calculadoras; completar trazado de reporte parcial; confirmar inventario de migraciones Room y baseline Android ejecutado. Ningún riesgo P0 está corregido por esta auditoría.
+**Fase 1 cerrada:** revisión estática ampliada y baseline CI ejecutado en HEAD `876a4bccc75dbad56940278e78cb0c67ad3d9cb5`. La auditoría no corrige riesgos funcionales; los riesgos P0/P1 permanecen como trabajo de fases posteriores.
+
+## 11. Ampliación de auditoría y baseline — HEAD 876a4bc
+
+### Caché y sesión: inventario completo de consumidores
+
+- `AppModule.kt`: única instancia singleton de `UserScopedCacheCleaner`.
+- `AuthRepositoryImpl.kt`: `ensureOwner()` durante login, restauración/validación de sesión y revalidación para sync; `clear()` en logout y ante perfil remoto confirmado como inexistente/inactivo.
+- `ReservationWorkRepositoryImpl.kt`: `ensureOwner()` desde `currentUserId()`, usado por lecturas/escrituras de materiales, cierre y cancelación.
+- `BusinessEstimateRepositoryImpl.kt`: `assertOwner()` antes de leer/actualizar previsiones.
+- No se encontraron otros consumidores en el inventario Android de fuentes Kotlin.
+- Estado actual: `ensureOwner()` solo persiste `owner_user_id`; `assertOwner()` solo valida ID no vacío; `clear()` elimina metadata SharedPreferences. Ninguno borra Room ni `filesDir/invoices`.
+- `UserScopedCacheCleaner.database` está inyectado pero no utilizado. El nombre/clase conserva semántica obsoleta de caché por usuario.
+- Riesgo restante: filas operativas siguen conteniendo `accessUserId` en algunos modelos/DAOs; consultas compartidas usan predicados tautológicos para ignorar ese ámbito. Requiere limpieza posterior, no bloquea trazado Phase 1.
+
+### Permisos y shortcuts por rol
+
+- `AuthRepositoryImpl.hasFeature()`: Admin devuelve `true` para cualquier `FeatureKey`, tras validar usuario activo y lease offline. Es bypass de acceso a módulos/navegación, no grant de acción `jobs.*`.
+- `AuthRepositoryImpl.hasJobActionPermission()`: no tiene bypass Admin; requiere grant explícito vigente, no revocado, y lease válido cuando la sesión es offline.
+- `ConsumableEstimateEditorViewModel`: además del grant, limita edición de previsión/presupuesto a Engineer responsable y estados `PENDING/CONFIRMED`; lectura usa `jobs.read_team`.
+- `JobCloseoutViewModel`: cierre exige rol Engineer, grant `jobs.close` y asignación como responsable.
+- El bypass modular Admin fue restaurado en commit `2e4fb12`; el test de cierre fue corregido en `876a4bc`. El comportamiento debe quedar explícito en Phase 2: no inferir permiso de acción desde acceso a módulo. Alinear navegación Admin con política aprobada sin debilitar grants de backend.
+
+### Calculadoras: implementación y callers
+
+- `LaborPricingCalculator.calculate()`: único caller productivo encontrado en `LaborEstimateEditorViewModel`; pruebas en `LaborPricingCalculatorTest.kt`. Calcula importes de mano de obra; no define coste interno, que llega como dato independiente.
+- `ConsumableForecastCalculator.calculate()`: único caller productivo encontrado en `ConsumableEstimateEditorPanel`; pruebas en `ConsumableForecastCalculatorTest.kt`. Genera previsión, no consumo real ni cargos.
+- No se encontraron otros callers productivos Kotlin en el árbol Android del HEAD auditado.
+- La paridad Android/web sigue sin fixtures comunes ni verificación automatizada.
+
+### Reportes, factura, almacenamiento y compartir
+
+- No se encontró implementación Android de reporte parcial de consumibles ni generador/flujo equivalente. Requisito Phase 7 permanece sin implementar.
+- Factura final: `InvoicePdfGenerator.generate()`, invocado desde `JobCloseoutPanel` y `InvoiceHistoryScreen`.
+- Generador exige `preview.closeout` y `materialsConfirmedAt`; usa snapshot de cierre confirmado, consumos confirmados, mano de obra, cargos y materiales aportados por cliente.
+- Almacenamiento: `filesDir/invoices/{userId}/Factura_SOLUX_{reservationId}.pdf`; índice/snapshot Room por trabajo y usuario (con lectura de snapshot compartido en DAO).
+- Compartir: `FileProvider` + `Intent.ACTION_SEND` + Android Sharesheet. No se encontró etiqueta PDF de “pendiente de sincronización”.
+- Si cierre está encolado offline y no hay PDF final previo, `JobCloseoutPanel` bloquea generación/compartición hasta sincronización confirmada. No se genera candidato provisional offline.
+- `InvoiceHistoryScreen` consulta cierres remotos confirmados y usa snapshot local como fallback. Test instrumentado comprueba URI/MIME/cabecera; no automatiza interacción real con Sharesheet.
+
+### Inventario Room y baseline
+
+- DB `facturador.db`, schema version 15.
+- Cadena registrada en `FacturadorDatabase.create()`: migraciones 3→4, 4→5, 5→6, 6→7, 7→8, 8→9, 9→10, 10→11, 11→12, 12→13, 13→14 y 14→15.
+- Definiciones repartidas en `BusinessEstimateMigration.kt` (3→9 y 10→14), `ExchangeMigration.kt` (9→10) y `CacheIsolationMigration.kt` (14→15).
+- No existe directorio `facturador/app/schemas/` versionado ni tests Room migration en árbol. No se puede certificar upgrade real de todas las versiones.
+- No se ejecutó Gradle localmente. CI del commit auditado: workflow `CI` run 1910 SUCCESS; `Facturador Android CI` run 531 SUCCESS. Job Android `Unit tests + assemble debug`: pasos `Unit tests` y `Assemble debug` completados SUCCESS. Instrumented/E2E no ejecutado.
+- Comandos definidos por workflow Android: `./gradlew :app:testDebugUnitTest --stacktrace` y `./gradlew :app:assembleDebug --stacktrace`.
+
+### Cierre de Phase 1
+
+- [x] Consumers de `UserScopedCacheCleaner` inventariados.
+- [x] Bypass de módulos y grants por acción diferenciados; shortcuts de rol relevantes registrados.
+- [x] Caller productivo de cada calculadora inventariado.
+- [x] Reporte parcial y factura final trazados; ausencia de reporte parcial registrada como gap.
+- [x] Cadena de migraciones Room inventariada; ausencia de schemas/tests registrada como limitación.
+- [x] Baseline Android verificado por CI en HEAD `876a4bc`; E2E/instrumented y upgrade Room siguen pendientes.
+
+**Resultado:** auditoría estática Phase 1 completa. No equivale a validación runtime de Supabase/RLS, migraciones Room ni E2E.
