@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.auth.data.datasource.remote.AuthRem
 import com.danielitocode.facturador.features.auth.data.repository.AuthRepositoryImpl
 import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.GetUserPermissionsUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.HasFeatureUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.ObserveAuthStateUseCase
@@ -30,6 +31,7 @@ val authModule = module {
     factory { SignInUseCase(repository = get()) }
     factory { SignOutUseCase(repository = get()) }
     factory { GetSessionUserUseCase(repository = get()) }
+    factory { HasJobActionPermissionUseCase(repository = get()) }
     factory { GetUserPermissionsUseCase(repository = get()) }
     factory { ObserveAuthStateUseCase(repository = get()) }
     factory { HasFeatureUseCase(repository = get()) }
