@@ -206,6 +206,7 @@ Los grants iniciales se insertan para perfiles activos existentes. admin-create-
 ### Enforcement SQL
 
 - Trigger central valida INSERT de reservations (jobs.create), cambio de responsable (jobs.assign_engineer) y cambios de estado (jobs.status.write, jobs.close o jobs.cancel). Los estados terminales exigen además su fila job_closeouts/job_cancellations dentro de la misma transacción.
+- RPC admin_create_reservation, admin_assign_reservation_engineer, engineer_set_reservation_operator y admin_update_reservation_status validan grants al entrar, incluidos reintentos idempotentes.
 - reservation_operators y reservation_assignment_events: jobs.assign_operators o jobs.assign_engineer según actor/evento.
 - reservation_materials: jobs.consumption.write, además de Operador asignado y estado in_progress.
 - labor_estimates: jobs.labor.write y jobs.budget.write.
