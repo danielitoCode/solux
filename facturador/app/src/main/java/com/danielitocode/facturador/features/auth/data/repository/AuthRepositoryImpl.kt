@@ -70,8 +70,9 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun signIn(email: String, password: String): Result<User> = runCatching {
-        if (pendingMutationDao.countAll() > 0) {
-            error("pending_mutations_must_sync_before_login")
+        val currentActor = remote.currentUserId()
+        if (currentActor != null && pendingMutationDao.countRunning(currentActor) > 0) {
+            error("running_mutation_must_finish_before_account_switch")
         }
         mutex.withLock { invalidateCache() }
         remote.signIn(email, password)
@@ -96,8 +97,9 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun signOut(): Result<Unit> = runCatching {
-        if (pendingMutationDao.countAll() > 0) {
-            error("pending_mutations_must_sync_before_logout")
+        val currentActor = remote.currentUserId()
+        if (currentActor != null && pendingMutationDao.countRunning(currentActor) > 0) {
+            error("running_mutation_must_finish_before_logout")
         }
         suppressOfflineRestore = true
         var remoteSignedOut = false
@@ -267,7 +269,6 @@ class AuthRepositoryImpl(
         val user = cachedUser ?: return false
         if (!user.isActive) return false
         if (cachedFromOfflineLease && offlineLeaseStore.validate(user.id) == null) return false
-        if (user.role == UserRole.ADMIN) return true
         val grant = cachedPermissions.find { it.featureKey == feature } ?: return false
         if (grant.expiresAt != null) {
             try {
