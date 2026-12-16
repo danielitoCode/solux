@@ -4,13 +4,13 @@ import androidx.room3.migration.Migration
 import androidx.sqlite.execSQL
 
 /**
- * Las colas antiguas carecen de propietario fiable y los snapshots no tenían ámbito de usuario.
- * Datos de prueba se purgan; nunca se atribuyen a la cuenta que inicia sesión.
+ * Preserva cola, snapshots y cachés. Las mutaciones históricas sin actor verificable
+ * se conservan como REJECTED y nunca se ejecutan bajo otra identidad.
  */
 internal val MIGRATION_14_15 = Migration(14, 15) { connection ->
-    connection.execSQL("DROP TABLE IF EXISTS pending_mutations")
+    connection.execSQL("ALTER TABLE pending_mutations RENAME TO pending_mutations_v14")
     connection.execSQL("""
-        CREATE TABLE IF NOT EXISTS pending_mutations (
+        CREATE TABLE pending_mutations (
             id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
             type TEXT NOT NULL,
             payloadJson TEXT NOT NULL,
@@ -23,12 +23,30 @@ internal val MIGRATION_14_15 = Migration(14, 15) { connection ->
             updatedAtMs INTEGER NOT NULL
         )
     """.trimIndent())
-    connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_pending_mutations_actorUserId_idempotencyKey ON pending_mutations(actorUserId, idempotencyKey)")
-    connection.execSQL("CREATE INDEX IF NOT EXISTS index_pending_mutations_status_createdAtMs ON pending_mutations(status, createdAtMs)")
-    connection.execSQL("CREATE INDEX IF NOT EXISTS index_pending_mutations_actorUserId_status_createdAtMs ON pending_mutations(actorUserId, status, createdAtMs)")
-    connection.execSQL("DROP TABLE IF EXISTS invoice_snapshots")
     connection.execSQL("""
-        CREATE TABLE IF NOT EXISTS invoice_snapshots (
+        INSERT INTO pending_mutations (
+            id, type, payloadJson, idempotencyKey, status, attempts, lastError,
+            actorUserId, createdAtMs, updatedAtMs
+        )
+        SELECT
+            id, type, payloadJson, idempotencyKey,
+            CASE WHEN actorUserId IS NULL OR TRIM(actorUserId) = ''
+                THEN 'REJECTED' ELSE status END,
+            attempts,
+            CASE WHEN actorUserId IS NULL OR TRIM(actorUserId) = ''
+                THEN 'missing_original_actor' ELSE lastError END,
+            COALESCE(NULLIF(TRIM(actorUserId), ''), '__unknown_actor__'),
+            createdAtMs, updatedAtMs
+        FROM pending_mutations_v14
+    """.trimIndent())
+    connection.execSQL("DROP TABLE pending_mutations_v14")
+    connection.execSQL("CREATE UNIQUE INDEX index_pending_mutations_actorUserId_idempotencyKey ON pending_mutations(actorUserId, idempotencyKey)")
+    connection.execSQL("CREATE INDEX index_pending_mutations_status_createdAtMs ON pending_mutations(status, createdAtMs)")
+    connection.execSQL("CREATE INDEX index_pending_mutations_actorUserId_status_createdAtMs ON pending_mutations(actorUserId, status, createdAtMs)")
+
+    connection.execSQL("ALTER TABLE invoice_snapshots RENAME TO invoice_snapshots_v14")
+    connection.execSQL("""
+        CREATE TABLE invoice_snapshots (
             reservationId TEXT NOT NULL,
             accessUserId TEXT NOT NULL,
             snapshotJson TEXT NOT NULL,
@@ -36,15 +54,10 @@ internal val MIGRATION_14_15 = Migration(14, 15) { connection ->
             PRIMARY KEY(reservationId, accessUserId)
         )
     """.trimIndent())
-
-    // Purga de cachés privadas heredadas sin propietario verificable.
-    connection.execSQL("DELETE FROM cached_reservations")
-    connection.execSQL("DELETE FROM cached_reservation_materials")
-    connection.execSQL("DELETE FROM cached_reservation_work_access")
-    connection.execSQL("DELETE FROM cached_customer_charges")
-    connection.execSQL("DELETE FROM cached_financial_operations")
-    connection.execSQL("DELETE FROM labor_estimates")
-    connection.execSQL("DELETE FROM reservation_consumable_estimates")
-    connection.execSQL("DELETE FROM customer_provided_materials")
-    connection.execSQL("DELETE FROM business_estimate_sync_state")
+    connection.execSQL("""
+        INSERT INTO invoice_snapshots (reservationId, accessUserId, snapshotJson, savedAtMs)
+        SELECT reservationId, '__shared__', snapshotJson, savedAtMs
+        FROM invoice_snapshots_v14
+    """.trimIndent())
+    connection.execSQL("DROP TABLE invoice_snapshots_v14")
 }
