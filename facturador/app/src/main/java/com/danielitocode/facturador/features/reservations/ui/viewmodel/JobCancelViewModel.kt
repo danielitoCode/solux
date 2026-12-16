@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobFinancialUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
@@ -20,6 +21,7 @@ class JobCancelViewModel(
     private val cancelFinancial: CancelJobFinancialUseCase,
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val onCancelled: () -> Unit = {}
 ) : ViewModel() {
 
@@ -29,6 +31,7 @@ class JobCancelViewModel(
     private suspend fun isEngineer(): Boolean {
         val user = getSessionUser().getOrNull() ?: return false
         if (!user.isActive || user.role != UserRole.ENGINEER) return false
+        if (!hasJobActionPermission("jobs.cancel")) return false
         return getWorkAccess(reservationId).getOrNull()
             ?.canManageLabor(user.id) == true
     }
