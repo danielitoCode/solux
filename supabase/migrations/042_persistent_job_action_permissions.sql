@@ -44,6 +44,10 @@ create table if not exists public.job_action_permissions (
   )
 );
 
+create unique index if not exists job_action_permissions_one_active_idx
+ on public.job_action_permissions(user_id, action_key)
+ where revoked_at is null;
+
 create index if not exists job_action_permissions_active_user_idx
  on public.job_action_permissions(user_id, action_key, expires_at)
  where revoked_at is null;
@@ -58,7 +62,10 @@ create policy "Authenticated read job action catalog"
 drop policy if exists "Users read own job action grants" on public.job_action_permissions;
 create policy "Users read own job action grants"
  on public.job_action_permissions for select to authenticated
- using (user_id=auth.uid() or public.current_user_role()='admin');
+ using (
+   user_id=auth.uid()
+   or exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true and p.role='admin')
+ );
 
 revoke all on public.job_action_catalog from anon, authenticated;
 grant select on public.job_action_catalog to authenticated;
@@ -266,6 +273,41 @@ from public.profiles p
 where p.is_active=true and p.operational_role is null and p.role in ('support','sales')
  and not exists(select 1 from public.job_action_permissions g where g.user_id=p.id and g.action_key='jobs.read_team' and g.revoked_at is null);
 
+
+-- Cambios de rol o desactivación revocan grants incompatibles; no se reactivan
+-- automáticamente si el usuario vuelve a recibir el rol anterior.
+create or replace function public.revoke_incompatible_job_action_grants()
+returns trigger
+language plpgsql
+security definer
+set search_path=public
+as $
+begin
+ if (old.role is distinct from new.role)
+    or (old.operational_role is distinct from new.operational_role)
+    or (old.is_active=true and new.is_active=false) then
+   update public.job_action_permissions g
+   set revoked_at=now(),
+       revoked_by=auth.uid(),
+       revocation_reason='Revoked automatically after profile role/status change'
+   where g.user_id=new.id
+     and g.revoked_at is null
+     and (
+       new.is_active=false
+       or not public.job_action_role_allowed(new.id,g.action_key)
+     );
+ end if;
+ return new;
+end;
+$;
+
+drop trigger if exists revoke_incompatible_job_action_grants on public.profiles;
+create trigger revoke_incompatible_job_action_grants
+after update of role, operational_role, is_active on public.profiles
+for each row execute function public.revoke_incompatible_job_action_grants();
+
+revoke all on function public.revoke_incompatible_job_action_grants() from public,anon,authenticated;
+
 -- Lectura global y consumos reales exigen grant persistente además de contexto.
 create or replace function public.can_access_reservation_work(p_reservation_id uuid)
 returns boolean
@@ -302,6 +344,8 @@ declare
 begin
  if tg_table_name='reservations' then
    if tg_op='INSERT' then
+     -- Las reservas públicas entran por RPC SECURITY DEFINER y no son creación operativa.
+     if auth.uid() is null then return new; end if;
      if not public.has_job_action_permission('jobs.create',null) then raise exception 'job_action_forbidden: jobs.create'; end if;
      return new;
    end if;
