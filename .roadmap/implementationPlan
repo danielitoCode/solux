@@ -84,42 +84,42 @@ Android is the primary operational application. Back office remains administrati
 
 ### Repository and architecture
 
-- [ ] Refresh `ui-updates` HEAD and record baseline commit.
-- [ ] Map Android modules, repositories, use cases, DAOs, entities, workers, and navigation for the full job lifecycle.
-- [ ] Map Supabase tables, RPCs, RLS policies, triggers, and generated API models used by Android.
-- [ ] Identify web implementations that share calculations or mutate the same records.
-- [ ] Record current build/test commands and available CI workflows.
+- [x] Refresh `ui-updates` HEAD and record baseline commit: `dc92665ba5ce7b39e8c032fc6be685aa2dee32af`.
+- [x] Map Android modules, repositories, use cases, DAOs, entities, workers, and navigation for the full job lifecycle. Evidence: `.roadmap/androidTechnicalAudit.md`.
+- [x] Map Supabase tables, RPCs, RLS policies, triggers, and generated API models used by Android. Evidence: `.roadmap/androidTechnicalAudit.md`, `.policies/backendPermissionMapping.md`.
+- [x] Identify web implementations that share records/RPCs with Android. Cross-platform formula parity remains unverified.
+- [x] Record current build/test commands and available CI workflows. Android CI was not run for audited HEAD.
 
 ### Session, permissions, and cache
 
-- [ ] Trace sign-in, sign-out, session restore, offline lease restore, account switching, and token refresh.
+- [x] Trace sign-in, sign-out, session restore, offline lease restore, account switching, and token refresh.
 - [ ] Trace all calls to `UserScopedCacheCleaner` and identify every cache it deletes.
 - [ ] Trace `AuthRepositoryImpl.hasFeature()` and all role shortcuts; specifically verify Admin bypass behavior.
-- [ ] Trace permission grant loading, expiry, invalidation, and offline behavior.
-- [ ] Identify user-specific state versus shared team data.
+- [x] Trace permission grant loading, expiry, invalidation, and offline behavior. Android currently loads only `user_permissions`, not `job_action_permissions`.
+- [x] Identify user-specific state versus shared team data; current cache ownership/purge behavior conflicts with approved shared-team model.
 
 ### Offline queue and sync
 
-- [ ] Trace mutation creation through `MutationExecutor`, `MutationQueue`, `PendingMutationDao`, and `SyncWorker`.
-- [ ] Verify actor ID is mandatory and immutable for every queued mutation.
-- [ ] Verify idempotency keys, ordering, retry states, conflict handling, and rejected-operation UX.
-- [ ] Inspect `enqueuePendingLocalChanges()` for cross-account attribution or mutation capture.
-- [ ] Verify worker behavior when current session actor differs from queued mutation actor.
-- [ ] Inspect interrupted mutation recovery and RUNNING lease behavior.
-- [ ] Audit Room migrations, especially migration 14→15 and destructive cache/queue changes.
+- [x] Trace mutation creation through `MutationExecutor`, `MutationQueue`, `PendingMutationDao`, and `SyncWorker`.
+- [x] Verify actor ID is mandatory and immutable in `PendingMutationEntity` and DAO writes; executor still has a TOCTOU gap because it does not receive expected actor.
+- [x] Verify idempotency keys, ordering, retry states, conflict handling, and rejected-operation UX; terminal rejection/conflict detail is not exposed in banner.
+- [x] Inspect `enqueuePendingLocalChanges()`; local estimate state lacks original actor and snapshots use actor active at enqueue time.
+- [x] Verify worker behavior when current session actor differs from queued mutation actor; pre-execution checks exist, but executor has a race window.
+- [x] Inspect interrupted mutation recovery and RUNNING recovery; no time-bounded lease exists, recovery resets actor's RUNNING rows when worker starts.
+- [x] Audit Room migrations, especially migration 14→15 and destructive cache/queue changes; deployment history remains unknown.
 
 ### Business calculations and documents
 
 - [ ] Locate labor calculation implementation and every caller.
-- [ ] Locate material estimate formulas, catalog selection, support-material calculation, and roof-specific rules.
-- [ ] Trace estimate, actual consumption, closure, charge, and payment persistence separately.
+- [x] Locate material estimate formulas, catalog selection, support-material calculation, and roof-specific rules; formula tests exist.
+- [x] Trace estimate, actual consumption, closure, charge, and payment persistence separately.
 - [ ] Trace partial report and final invoice generation, local storage, sharing, and pending-sync labeling.
 
 **Exit criteria**
-- [ ] Dependency map and data ownership map documented.
-- [ ] Every identified critical path has source-file references.
-- [ ] Risks and required changes are ranked by data-loss, authorization, financial, and UX impact.
-- [ ] Baseline build/test status is recorded without claiming unexecuted checks.
+- [x] Dependency map and data ownership map documented in `.roadmap/androidTechnicalAudit.md`.
+- [x] Every identified critical path has source-file references in `.roadmap/androidTechnicalAudit.md`.
+- [x] Risks and required changes are ranked by data-loss, authorization, financial, and UX impact in `.roadmap/androidTechnicalAudit.md`.
+- [x] Baseline build/test status is recorded without claiming unexecuted checks; no Android Gradle run for this audit.
 
 **Evidence:** audit notes with paths and symbols; migration inventory; backend policy inventory; baseline test output.
 
@@ -309,16 +309,18 @@ Android is the primary operational application. Back office remains administrati
 
 These are audit observations, not completed fixes. Revalidate against current branch before implementation.
 
-- [ ] `FacturadorDatabase` currently uses one Room database (`facturador.db`), consistent with shared local team data.
-- [ ] `UserScopedCacheCleaner.ensureOwner()` currently clears business caches when account owner changes; incompatible with shared team data.
-- [ ] `AuthRepositoryImpl.signIn/signOut` currently block when pending mutations exist; review against actor-preserving queue behavior.
-- [ ] `AuthRepositoryImpl.hasFeature()` contains an Admin shortcut returning true; conflicts with no automatic operational grants.
-- [ ] `PendingMutationDao` scopes queue operations by `actorUserId`; preserve this security property.
-- [ ] `SyncWorker` revalidates current session and processes mutations for that actor; audit all enqueue paths for cross-actor capture.
-- [ ] Room migration 14→15 drops/recreates pending mutations and deletes business caches; verify deployment history and data-loss implications before any follow-up migration.
-- [ ] Existing policy text restricts unassigned-job reads, conflicting with the stated shared-data product model; Phase 0 must resolve this before access-control changes.
+- [x] `FacturadorDatabase` currently uses one Room database (`facturador.db`); cache remains partitioned/purged by user, so shared-data requirement is not met.
+- [x] `UserScopedCacheCleaner.ensureOwner()` clears business caches when account owner changes; incompatible with shared team data.
+- [x] `AuthRepositoryImpl.signIn/signOut` block when pending mutations exist; review against actor-preserving queue behavior.
+- [x] `AuthRepositoryImpl.hasFeature()` contains an Admin shortcut returning true; conflicts with no automatic operational grants.
+- [x] `PendingMutationDao` scopes queue operations by `actorUserId`; preserve this security property.
+- [x] `SyncWorker` revalidates current session and processes mutations for that actor; cross-actor race and estimate attribution risks documented.
+- [x] Room migration 14→15 drops/recreates pending mutations and deletes business caches; deployment history remains unverified; data-loss implications documented.
+- [x] Backend policy now grants team-wide reads; Android cache remains scoped by `accessUserId` and is purged on account switch.
 
 ## Progress log
+| 2026-12-16 | Phase 1 / Android audit | Static audit completed for architecture, Android data sources/RPCs, session/lease, queue/sync, Room 14→15, calculations, closeout/charge/payment and PDF. Added ranked findings. No Android build/tests executed; no functional code changed. Remaining checklist items: exhaustive cache-cleaner/role-shortcut callsite trace, all calculator callers, partial-report flow. | `.roadmap/androidTechnicalAudit.md`; HEAD before audit `dc92665ba5ce7b39e8c032fc6be685aa2dee32af` | Audit documented; Phase 1 remains open |
+
 
 | Date | Phase | Change / verification | Commit or evidence | Status |
 |---|---|---|---|---|
