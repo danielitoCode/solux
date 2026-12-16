@@ -58,19 +58,20 @@ private fun AuthGate(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Primer ON_START = arranque (bootstrap ya corre). Siguientes = vuelta de background.
-    var hasPassedFirstStart by remember { mutableStateOf(false) }
+    // El primer ON_RESUME pertenece al arranque; bootstrapSession() ya valida la sesión.
+    // Los siguientes ON_RESUME cubren retorno desde background y desbloqueo.
+    var hasPassedFirstResume by remember { mutableStateOf(false) }
     // Primer splash (marca larga); revalidaciones posteriores más cortas.
     var isColdSplash by remember { mutableStateOf(true) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) {
-                if (!hasPassedFirstStart) {
-                    hasPassedFirstStart = true
-                    // Cold start: bootstrapSession() en el ViewModel ya puso isCheckingSession=true.
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (!hasPassedFirstResume) {
+                    hasPassedFirstResume = true
+                    // Cold start: bootstrapSession() ya valida antes de decidir el destino.
                 } else {
-                    // Desde segundo plano / otra Activity: revalidar con Splash.
+                    // Solo una sesión activa se revalida; Login nunca inicia comprobaciones.
                     viewModel.revalidateSession()
                 }
             }
