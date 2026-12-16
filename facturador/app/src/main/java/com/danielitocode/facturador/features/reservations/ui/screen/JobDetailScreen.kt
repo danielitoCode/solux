@@ -99,6 +99,7 @@ fun JobDetailRoute(
         isSaving = state.isSaving,
         isEngineer = state.isEngineer,
         canEditConsumables = state.canEditConsumables,
+        canWriteStatus = state.canWriteStatus,
         job = state.job,
         notesDraft = state.notesDraft,
         errorMessage = state.errorMessage,
@@ -121,6 +122,7 @@ fun JobDetailScreen(
     isSaving: Boolean,
     isEngineer: Boolean,
     canEditConsumables: Boolean,
+    canWriteStatus: Boolean = false,
     job: Reservation?,
     notesDraft: String,
     errorMessage: String?,
@@ -172,6 +174,7 @@ fun JobDetailScreen(
                         isSaving = isSaving,
                         isEngineer = isEngineer,
                         canEditConsumables = canEditConsumables,
+                        canWriteStatus = canWriteStatus,
                         notesDraft = notesDraft,
                         errorMessage = errorMessage,
                         successMessage = successMessage,
@@ -195,6 +198,7 @@ private fun DetailContent(
     isSaving: Boolean,
     isEngineer: Boolean,
     canEditConsumables: Boolean,
+    canWriteStatus: Boolean,
     notesDraft: String,
     errorMessage: String?,
     successMessage: String?,
@@ -355,7 +359,7 @@ private fun DetailContent(
                     style = MaterialTheme.typography.titleSmall,
                     color = scheme.onSurface,
                 )
-                if (isEngineer) {
+                if (isEngineer && canWriteStatus) {
                     StatusSelector(
                         current = job.status,
                         enabled = !isSaving && !terminal,
@@ -366,7 +370,7 @@ private fun DetailContent(
         }
 
         // Notas
-        if (isEngineer) SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
+        if (isEngineer && canWriteStatus) SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoluxTextField(
                     value = notesDraft,
