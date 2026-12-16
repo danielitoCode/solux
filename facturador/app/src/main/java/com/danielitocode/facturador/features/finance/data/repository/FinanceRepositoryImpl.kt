@@ -151,7 +151,12 @@ class FinanceRepositoryImpl(
         remote.getFinancialSummary(from, to).toDomain()
     }
 
-    private suspend fun requireCacheOwner() {\n        val user = authRepository.getSessionUser().getOrThrow() ?: error("Sesión no disponible")\n        cacheCleaner.assertOwner(user.id)\n    }\n\n    private suspend fun fetchChargesFromRemote(): List<CustomerCharge> {
+    private suspend fun requireCacheOwner() {
+        val user = authRepository.getSessionUser().getOrThrow() ?: error("Sesión no disponible")
+        cacheCleaner.assertOwner(user.id)
+    }
+
+    private suspend fun fetchChargesFromRemote(): List<CustomerCharge> {
         val charges = remote.listCustomerCharges()
         val reservationIds = charges.mapNotNull { it.reservationId }.distinct()
         val briefs = remote.getReservationsBrief(reservationIds).associateBy { it.id }
