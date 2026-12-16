@@ -497,4 +497,223 @@ $$;
 revoke all on function public.can_access_job_attachment(text,boolean) from public,anon;
 grant execute on function public.can_access_job_attachment(text,boolean) to authenticated;
 
+
+-- Los RPC idempotentes también validan grants antes de devolver resultados.
+create or replace function public.admin_create_reservation(
+ p_id uuid,
+ p_customer_name text,
+ p_customer_email text,
+ p_customer_phone text,
+ p_service_category text,
+ p_preferred_date date,
+ p_preferred_time_slot text,
+ p_address text default '',
+ p_notes text default null
+)
+returns public.reservations
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+ v_reservation public.reservations;
+begin
+ if not public.has_job_action_permission('jobs.create',null) then
+   raise exception 'job_action_forbidden: jobs.create';
+ end if;
+ if p_id is null
+   or nullif(btrim(coalesce(p_customer_name,'')),'') is null
+   or nullif(btrim(coalesce(p_customer_email,'')),'') is null
+   or nullif(btrim(coalesce(p_customer_phone,'')),'') is null
+   or nullif(btrim(coalesce(p_service_category,'')),'') is null
+   or p_preferred_date is null
+   or nullif(btrim(coalesce(p_preferred_time_slot,'')),'') is null then
+   raise exception 'invalid_reservation_parameters';
+ end if;
+
+ select * into v_reservation from public.reservations where id=p_id;
+ if found then
+   if v_reservation.customer_name=btrim(p_customer_name)
+     and v_reservation.customer_email=btrim(p_customer_email)
+     and v_reservation.customer_phone=btrim(p_customer_phone)
+     and v_reservation.service_category=btrim(p_service_category)
+     and v_reservation.preferred_date=p_preferred_date
+     and v_reservation.preferred_time_slot=btrim(p_preferred_time_slot)
+     and v_reservation.address=coalesce(p_address,'')
+     and v_reservation.notes is not distinct from nullif(btrim(coalesce(p_notes,'')),'') then
+     return v_reservation;
+   end if;
+   raise exception 'reservation_id_conflict';
+ end if;
+
+ insert into public.reservations(
+   id,customer_name,customer_email,customer_phone,service_category,
+   preferred_date,preferred_time_slot,address,notes,status
+ ) values (
+   p_id,btrim(p_customer_name),btrim(p_customer_email),btrim(p_customer_phone),
+   btrim(p_service_category),p_preferred_date,btrim(p_preferred_time_slot),
+   coalesce(p_address,''),nullif(btrim(coalesce(p_notes,'')),''),'pending'
+ ) returning * into v_reservation;
+ return v_reservation;
+end;
+$;
+
+create or replace function public.admin_assign_reservation_engineer(
+ p_reservation_id uuid,
+ p_engineer_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+ v_previous uuid;
+ v_status public.reservation_status;
+begin
+ if not public.has_job_action_permission('jobs.assign_engineer',null) then
+   raise exception 'job_action_forbidden: jobs.assign_engineer';
+ end if;
+ if public.current_user_role() is distinct from 'admin'::public.user_role then
+   raise exception 'forbidden';
+ end if;
+ if p_reservation_id is null then
+   raise exception 'invalid_reservation_assignment_parameters';
+ end if;
+
+ select assigned_to,status into v_previous,v_status
+ from public.reservations where id=p_reservation_id for update;
+ if not found then raise exception 'reservation_not_found'; end if;
+ if v_status in ('completed','cancelled') then
+   raise exception 'terminal_reservation_assignment_immutable';
+ end if;
+ if p_engineer_id is not null and not exists(
+   select 1 from public.profiles
+   where id=p_engineer_id and is_active=true and operational_role='engineer'
+ ) then raise exception 'invalid_engineer'; end if;
+ if v_previous is not distinct from p_engineer_id then return; end if;
+
+ update public.reservations set assigned_to=p_engineer_id,updated_at=now()
+ where id=p_reservation_id;
+
+ with removed as (
+   update public.reservation_operators
+   set removed_at=now(),removed_by=auth.uid()
+   where reservation_id=p_reservation_id and removed_at is null
+   returning operator_id
+ )
+ insert into public.reservation_assignment_events(reservation_id,actor_id,event_type,target_user_id)
+ select p_reservation_id,auth.uid(),'operator_removed',removed.operator_id from removed;
+
+ if v_previous is not null then
+   insert into public.reservation_assignment_events(reservation_id,actor_id,event_type,target_user_id)
+   values(p_reservation_id,auth.uid(),'engineer_removed',v_previous);
+ end if;
+ if p_engineer_id is not null then
+   insert into public.reservation_assignment_events(reservation_id,actor_id,event_type,target_user_id)
+   values(p_reservation_id,auth.uid(),'engineer_assigned',p_engineer_id);
+ end if;
+end;
+$;
+
+create or replace function public.engineer_set_reservation_operator(
+ p_reservation_id uuid,
+ p_operator_id uuid,
+ p_assigned boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+ v_status public.reservation_status;
+ v_assignment_id uuid;
+begin
+ if p_reservation_id is null or p_operator_id is null or p_assigned is null then
+   raise exception 'invalid_operator_assignment_parameters';
+ end if;
+ if not public.has_job_action_permission('jobs.assign_operators',p_reservation_id) then
+   raise exception 'job_action_forbidden: jobs.assign_operators';
+ end if;
+
+ select status into v_status from public.reservations
+ where id=p_reservation_id and assigned_to=auth.uid() for update;
+ if not found or not public.is_reservation_engineer(p_reservation_id) then
+   raise exception 'forbidden';
+ end if;
+ if v_status in ('completed','cancelled') then
+   raise exception 'terminal_reservation_assignment_immutable';
+ end if;
+ if p_assigned and not exists(
+   select 1 from public.profiles
+   where id=p_operator_id and is_active=true and operational_role='operator'
+ ) then raise exception 'invalid_operator'; end if;
+
+ if p_assigned then
+   insert into public.reservation_operators(reservation_id,operator_id,assigned_by)
+   values(p_reservation_id,p_operator_id,auth.uid())
+   on conflict(reservation_id,operator_id) where removed_at is null do nothing
+   returning id into v_assignment_id;
+   if v_assignment_id is not null then
+     insert into public.reservation_assignment_events(reservation_id,actor_id,event_type,target_user_id)
+     values(p_reservation_id,auth.uid(),'operator_assigned',p_operator_id);
+   end if;
+ else
+   update public.reservation_operators
+   set removed_at=now(),removed_by=auth.uid()
+   where reservation_id=p_reservation_id and operator_id=p_operator_id and removed_at is null
+   returning id into v_assignment_id;
+   if v_assignment_id is not null then
+     insert into public.reservation_assignment_events(reservation_id,actor_id,event_type,target_user_id)
+     values(p_reservation_id,auth.uid(),'operator_removed',p_operator_id);
+   end if;
+ end if;
+end;
+$;
+
+create or replace function public.admin_update_reservation_status(
+ p_reservation_id uuid,
+ p_status public.reservation_status
+)
+returns public.reservations
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+ v_reservation public.reservations;
+ v_action text;
+begin
+ if p_reservation_id is null or p_status is null then
+   raise exception 'invalid_reservation_status_parameters';
+ end if;
+ v_action := case p_status::text
+   when 'completed' then 'jobs.close'
+   when 'cancelled' then 'jobs.cancel'
+   else 'jobs.status.write'
+ end;
+ if not public.has_job_action_permission(v_action,p_reservation_id) then
+   raise exception 'job_action_forbidden: %',v_action;
+ end if;
+ if not public.can_manage_reservation_work(p_reservation_id) then
+   raise exception 'forbidden';
+ end if;
+
+ update public.reservations set status=p_status,updated_at=now()
+ where id=p_reservation_id returning * into v_reservation;
+ if not found then raise exception 'reservation_not_found'; end if;
+ return v_reservation;
+end;
+$;
+
+revoke all on function public.admin_create_reservation(uuid,text,text,text,text,date,text,text,text) from public,anon;
+grant execute on function public.admin_create_reservation(uuid,text,text,text,text,date,text,text,text) to authenticated;
+revoke all on function public.admin_assign_reservation_engineer(uuid,uuid) from public,anon;
+grant execute on function public.admin_assign_reservation_engineer(uuid,uuid) to authenticated;
+revoke all on function public.engineer_set_reservation_operator(uuid,uuid,boolean) from public,anon;
+grant execute on function public.engineer_set_reservation_operator(uuid,uuid,boolean) to authenticated;
+revoke all on function public.admin_update_reservation_status(uuid,public.reservation_status) from public,anon;
+grant execute on function public.admin_update_reservation_status(uuid,public.reservation_status) to authenticated;
+
 commit;
