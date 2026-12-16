@@ -24,6 +24,15 @@ interface FinanceCacheDao {
     @Query("DELETE FROM cached_customer_charges")
     suspend fun clearCharges()
 
+    @Query("DELETE FROM cached_financial_operations")
+    suspend fun clearAllOperations()
+
+    @Transaction
+    suspend fun clearAll() {
+        clearCharges()
+        clearAllOperations()
+    }
+
     @Transaction
     suspend fun replaceCharges(entities: List<CachedCustomerChargeEntity>) {
         clearCharges()
