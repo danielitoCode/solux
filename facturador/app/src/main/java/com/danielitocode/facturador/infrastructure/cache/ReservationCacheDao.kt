@@ -61,6 +61,12 @@ interface ReservationCacheDao {
     @Query("DELETE FROM cached_reservation_work_access WHERE accessUserId = :userId")
     suspend fun clearWorkAccessForUser(userId: String)
 
+    @Query("DELETE FROM cached_reservations")
+    suspend fun clearAllReservations()
+
+    @Query("DELETE FROM cached_reservation_work_access")
+    suspend fun clearAllWorkAccess()
+
     @Transaction
     suspend fun replaceAll(entities: List<CachedReservationEntity>, userId: String) {
         clearRemoteForUser(userId)
@@ -86,6 +92,9 @@ interface MaterialsCacheDao {
         clearProducts()
         if (entities.isNotEmpty()) upsertProducts(entities)
     }
+
+    @Query("DELETE FROM cached_reservation_materials")
+    suspend fun clearAllReservationMaterials()
 
     @Query(
         """
