@@ -6,6 +6,7 @@ import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
 import com.danielitocode.facturador.features.reservations.domain.entities.combinedEstimateTotal
 import com.danielitocode.facturador.features.reservations.domain.entities.ForecastMaterial
@@ -72,7 +73,8 @@ class ConsumableEstimateEditorViewModel(
     private val removeCustomerMaterial: RemoveCustomerProvidedMaterialUseCase,
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
-    private val getReservation: GetReservationByIdUseCase
+    private val getReservation: GetReservationByIdUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ConsumableEstimateEditorState())
     val uiState: StateFlow<ConsumableEstimateEditorState> = _uiState.asStateFlow()
@@ -99,10 +101,10 @@ class ConsumableEstimateEditorViewModel(
             activeUserId = user?.id
             _uiState.update {
                 it.copy(
-                    canRead = canRead,
-                    canEdit = canEdit,
-                    canEditPrices = canEditPrices,
-                    canGenerateForecast = canEditPrices,
+                    canRead = canRead && hasJobActionPermission("jobs.read_team"),
+                    canEdit = canEdit && hasJobActionPermission("jobs.budget.write"),
+                    canEditPrices = canEditPrices && hasJobActionPermission("jobs.budget.write"),
+                    canGenerateForecast = canEditPrices && hasJobActionPermission("jobs.forecast.write"),
                     errorMessage = when {
                         !canRead -> "Trabajo no asignado o permisos insuficientes."
                         !canEdit && reservation?.status == ReservationStatus.IN_PROGRESS ->
@@ -315,7 +317,7 @@ class ConsumableEstimateEditorViewModel(
         }
         viewModelScope.launch {
             val currentReservation = getReservation(reservationId).getOrNull()
-            if (!hasCurrentAccess() || !_uiState.value.canGenerateForecast ||
+            if (!hasCurrentAccess() || !hasJobActionPermission("jobs.forecast.write") || !_uiState.value.canGenerateForecast ||
                 currentReservation?.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)
             ) {
                 _uiState.update { it.copy(isSaving = false, errorMessage = "La previsión inicial solo puede modificarse en trabajos pending o confirmed por el Ingeniero responsable.") }
@@ -460,6 +462,7 @@ class ConsumableEstimateEditorViewModel(
     private suspend fun hasCurrentAccess(): Boolean {
         val user = getSessionUser().getOrNull() ?: return false
         if (!user.isActive || user.role != UserRole.ENGINEER) return false
+        if (!hasJobActionPermission("jobs.budget.write")) return false
         val access = getWorkAccess(reservationId).getOrNull() ?: return false
         val reservation = getReservation(reservationId).getOrNull() ?: return false
         if (reservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)) return false
