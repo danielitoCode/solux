@@ -61,7 +61,7 @@ val reservationsModule = module {
     single { get<FacturadorDatabase>().materialsCacheDao() }
     single { get<FacturadorDatabase>().businessEstimateDao() }
     single { get<FacturadorDatabase>().invoiceSnapshotDao() }
-    single<BusinessEstimateRepository> { BusinessEstimateRepositoryImpl(dao = get(), mutationQueue = get(), remote = get(), deviceIdentity = get()) }
+    single<BusinessEstimateRepository> { BusinessEstimateRepositoryImpl(dao = get(), mutationQueue = get(), remote = get(), deviceIdentity = get(), authRepository = get(), cacheCleaner = get()) }
 
     single<ReservationRepository> {
         ReservationRepositoryImpl(
