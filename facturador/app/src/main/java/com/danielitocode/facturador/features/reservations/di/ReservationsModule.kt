@@ -68,7 +68,8 @@ val reservationsModule = module {
             remote = get(),
             cache = get(),
             networkMonitor = get(),
-            mutationQueue = get()
+            mutationQueue = get(),
+            cacheCleaner = get()
         )
     }
     single<ReservationWorkRepository> {
@@ -78,7 +79,8 @@ val reservationsModule = module {
             materialsCache = get(),
             networkMonitor = get(),
             businessEstimateRepository = get(),
-            invoiceSnapshotDao = get()
+            invoiceSnapshotDao = get(),
+            cacheCleaner = get()
         )
     }
 
