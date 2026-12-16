@@ -173,9 +173,10 @@ class ReservationWorkRepositoryImpl(
                     invoiceSnapshotDao.upsert(
                         InvoiceSnapshotEntity(
                             reservationId = reservationId,
+                            accessUserId = userId,
                             snapshotJson = preview.toInvoiceSnapshotJson(
                                 closeoutDto.reservationSnapshot?.toDomain()
-                                    ?: invoiceSnapshotDao.get(reservationId)?.toReservation()
+                                    ?: invoiceSnapshotDao.get(reservationId, userId)?.toReservation()
                             )
                         )
                     )
@@ -183,7 +184,7 @@ class ReservationWorkRepositoryImpl(
                 preview
             } catch (error: Exception) {
                 if (error.isAuthorizationFailure()) throw error
-                invoiceSnapshotDao.get(reservationId)?.toCloseoutPreview()
+                invoiceSnapshotDao.get(reservationId, userId)?.toCloseoutPreview()
                     ?: run {
                         val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
                         val customerMaterials = businessEstimateRepository.getByReservation(reservationId)
@@ -197,7 +198,7 @@ class ReservationWorkRepositoryImpl(
                     }
             }
         } else {
-            invoiceSnapshotDao.get(reservationId)?.toCloseoutPreview()
+            invoiceSnapshotDao.get(reservationId, userId)?.toCloseoutPreview()
                 ?: run {
                     val materials = materialsCache.listMaterials(reservationId, userId).map { it.toDomain() }
                     val customerMaterials = businessEstimateRepository.getByReservation(reservationId)
