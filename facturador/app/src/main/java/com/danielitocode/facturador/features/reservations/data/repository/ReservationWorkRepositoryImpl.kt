@@ -14,6 +14,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationWorkRepository
 import com.danielitocode.facturador.features.reservations.domain.repository.BusinessEstimateRepository
 import com.danielitocode.facturador.infrastructure.cache.MaterialsCacheDao
+import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotDao
 import com.danielitocode.facturador.infrastructure.cache.InvoiceSnapshotEntity
 import com.danielitocode.facturador.infrastructure.cache.toInvoiceSnapshotJson
@@ -34,7 +35,8 @@ class ReservationWorkRepositoryImpl(
     private val materialsCache: MaterialsCacheDao,
     private val networkMonitor: NetworkMonitor,
     private val businessEstimateRepository: BusinessEstimateRepository,
-    private val invoiceSnapshotDao: InvoiceSnapshotDao
+    private val invoiceSnapshotDao: InvoiceSnapshotDao,
+    private val cacheCleaner: UserScopedCacheCleaner
 ) : ReservationWorkRepository {
 
     override suspend fun getMaterialsProducts(): Result<List<ConsumableProduct>> = runCatching {
@@ -56,7 +58,7 @@ class ReservationWorkRepositoryImpl(
     override suspend fun getReservationMaterials(
         reservationId: String
     ): Result<List<ReservationMaterialLine>> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         if (networkMonitor.isOnline()) {
             try {
                 val list = remote.getReservationMaterials(reservationId).map { it.toDomain() }
@@ -134,13 +136,13 @@ class ReservationWorkRepositoryImpl(
     }
 
     override suspend fun removeMaterial(id: String): Result<Unit> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         remote.removeMaterial(id)
         materialsCache.deleteMaterial(id, userId)
     }
 
     override suspend fun getCloseoutData(reservationId: String): Result<CloseoutPreview> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         if (networkMonitor.isOnline()) {
             try {
                 val closeoutDto = remote.getJobCloseout(reservationId)
