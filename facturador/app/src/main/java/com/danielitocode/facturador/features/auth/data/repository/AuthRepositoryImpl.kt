@@ -13,6 +13,8 @@ import com.danielitocode.facturador.infrastructure.security.OfflineLeaseClient
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.sync.PendingMutationDao
+import com.danielitocode.facturador.infrastructure.sync.ActorSessionLock
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +72,7 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun signIn(email: String, password: String): Result<User> = runCatching {
+        ActorSessionLock.mutex.withLock {
         val currentActor = remote.currentUserId()
         if (currentActor != null && pendingMutationDao.countRunning(currentActor) > 0) {
             error("running_mutation_must_finish_before_account_switch")
@@ -94,9 +97,11 @@ class AuthRepositoryImpl(
             offlineLeaseClient.issue(accessToken, user)
         }
         user
+        }
     }
 
     override suspend fun signOut(): Result<Unit> = runCatching {
+        ActorSessionLock.mutex.withLock {
         val currentActor = remote.currentUserId()
         if (currentActor != null && pendingMutationDao.countRunning(currentActor) > 0) {
             error("running_mutation_must_finish_before_logout")
@@ -112,6 +117,7 @@ class AuthRepositoryImpl(
         } catch (error: Throwable) {
             if (!remoteSignedOut) suppressOfflineRestore = false
             throw error
+        }
         }
     }
 
