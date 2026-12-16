@@ -276,7 +276,7 @@ class ReservationRepositoryImpl(
         id: String,
         status: ReservationStatus
     ): Result<SyncWrite<Reservation>> {
-        val userId = remote.currentUserId() ?: return Result.failure(IllegalStateException("Sesión no disponible"))
+        val userId = runCatching { currentUserId() }.getOrElse { return Result.failure(it) }
         val key = "status_${id}_${status.toDb()}_${UUID.randomUUID()}"
         val payload = buildJsonObject {
             put("reservationId", id)
@@ -336,6 +336,11 @@ class ReservationRepositoryImpl(
         val updated = remote.updateFields(id, fields).toDomain()
         cache.upsert(updated.toCacheEntity().copy(accessUserId = userId))
         updated
+    }
+    private suspend fun currentUserId(): String {
+        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        cacheCleaner.ensureOwner(userId)
+        return userId
     }
 }
 
