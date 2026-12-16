@@ -123,6 +123,7 @@ class MutationQueue(
             }
             dao.updateProgress(
                 id = item.id,
+                actorUserId = currentActor,
                 status = MutationStatus.RUNNING.name,
                 attempts = item.attempts + 1,
                 lastError = null
