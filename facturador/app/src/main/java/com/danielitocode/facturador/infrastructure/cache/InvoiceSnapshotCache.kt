@@ -53,26 +53,27 @@ interface InvoiceDocumentIndexDao {
     suspend fun clearAll()
 }
 
-@Entity(tableName = "invoice_snapshots")
+@Entity(tableName = "invoice_snapshots", primaryKeys = ["reservationId", "accessUserId"])
 data class InvoiceSnapshotEntity(
-    @PrimaryKey val reservationId: String,
+    val reservationId: String,
+    val accessUserId: String,
     val snapshotJson: String,
     val savedAtMs: Long = System.currentTimeMillis()
 )
 
 @Dao
 interface InvoiceSnapshotDao {
-    @Query("SELECT * FROM invoice_snapshots WHERE reservationId = :reservationId LIMIT 1")
-    suspend fun get(reservationId: String): InvoiceSnapshotEntity?
+    @Query("SELECT * FROM invoice_snapshots WHERE reservationId = :reservationId AND accessUserId = :userId LIMIT 1")
+    suspend fun get(reservationId: String, userId: String): InvoiceSnapshotEntity?
 
-    @Query("SELECT * FROM invoice_snapshots ORDER BY savedAtMs DESC")
-    suspend fun listAll(): List<InvoiceSnapshotEntity>
+    @Query("SELECT * FROM invoice_snapshots WHERE accessUserId = :userId ORDER BY savedAtMs DESC")
+    suspend fun listAll(userId: String): List<InvoiceSnapshotEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(snapshot: InvoiceSnapshotEntity)
 
-    @Query("DELETE FROM invoice_snapshots WHERE reservationId = :reservationId")
-    suspend fun delete(reservationId: String)
+    @Query("DELETE FROM invoice_snapshots WHERE reservationId = :reservationId AND accessUserId = :userId")
+    suspend fun delete(reservationId: String, userId: String)
 
     @Query("DELETE FROM invoice_snapshots")
     suspend fun clearAll()
