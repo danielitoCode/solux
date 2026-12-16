@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
@@ -24,6 +25,7 @@ class JobCloseoutViewModel(
     private val closeJob: CloseJobUseCase,
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val onClosed: () -> Unit = {}
 ) : ViewModel() {
 
@@ -37,6 +39,7 @@ class JobCloseoutViewModel(
     private suspend fun isEngineer(): Boolean {
         val user = getSessionUser().getOrNull() ?: return false
         if (!user.isActive || user.role != UserRole.ENGINEER) return false
+        if (!hasJobActionPermission("jobs.close")) return false
         return getWorkAccess(reservationId).getOrNull()
             ?.canManageLabor(user.id) == true
     }
