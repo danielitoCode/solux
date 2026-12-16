@@ -16,15 +16,17 @@ Ambas plataformas deben compartir las mismas reglas de negocio, cálculos, lími
 
 Android utiliza exactamente tres roles operativos: **Administrador**, **Ingeniero** y **Operador**.
 
-- **Administrador:** crea trabajos, asigna y reasigna al Ingeniero responsable, administra usuarios y supervisa todos los trabajos. No obtiene permiso operativo automático para modificar presupuestos, consumos, estados ni cierres.
-- **Ingeniero:** responsable único de cada trabajo asignado. Modifica mano de obra, precios y presupuesto no consumible; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de su trabajo.
-- **Operador:** solo accede a trabajos donde fue asignado por el Ingeniero responsable. Puede añadir, retirar y modificar consumibles y cantidades. No modifica precios, mano de obra, estados ni cierre.
+- **Administrador (`admin` operativo):** consulta todos los trabajos y sus datos operativos; crea trabajos, administra usuarios, asigna y reasigna al Ingeniero responsable y supervisa el equipo. No obtiene permiso automático para modificar mano de obra, precios, presupuestos, consumos, estados ni cierres.
+- **Ingeniero (`ingeniero`):** consulta todos los trabajos y sus datos operativos. Es responsable único de los trabajos que tiene asignados. En esos trabajos modifica mano de obra, precios y presupuesto no consumible; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de sus trabajos.
+- **Operador (`operador`):** consulta todos los trabajos y sus datos operativos. En trabajos donde está asignado por el Ingeniero responsable puede añadir, retirar y modificar consumibles y cantidades. No modifica precios, mano de obra, previsión inicial, estados ni cierre.
 - Cada trabajo tiene como máximo un Ingeniero responsable y puede tener varios operadores asignados.
 - Solo el Administrador puede asignar o reasignar al Ingeniero. Solo el Ingeniero responsable puede asignar o retirar operadores.
-- Otros Ingenieros y Operadores no pueden consultar ni modificar trabajos no asignados.
+- **Visibilidad compartida:** todos los usuarios operativos autenticados del mismo equipo pueden consultar todos los trabajos, estén o no asignados, incluidos datos de cliente, adjuntos, importes, previsiones, consumos e historial de trabajos activos, completados o cancelados. La asignación limita las acciones de escritura, no la lectura.
+- La visibilidad compartida no incluye credenciales, tokens, sesiones ni datos privados de autenticación de otros usuarios.
+- Las restricciones de escritura se aplican por acción y contexto: el Ingeniero solo opera trabajos bajo su responsabilidad; el Operador solo registra consumibles en trabajos donde está asignado; el Administrador mantiene funciones administrativas sin permisos operativos implícitos.
 - Las asignaciones, reasignaciones, altas y bajas deben conservar actor, destinatario, fecha e historial.
 - Los permisos se validan en backend mediante RPC y RLS, además de la interfaz. Ocultar controles no constituye control de acceso suficiente.
-- Los roles globales admin, support y sales del back office se conservan por compatibilidad. El rol operativo Android se almacena por separado. admin se deriva del rol global; support y sales no reciben permisos operativos por defecto.
+- Los roles globales `admin`, `support` y `sales` del back office se conservan separados del rol operativo Android. El rol global `admin` permite administración y consulta global, pero no concede por sí mismo permisos de modificación operativa. `support` y `sales` mantienen lectura administrativa global y no reciben permisos operativos por defecto. La identidad global no sustituye los grants operativos.
 - Las operaciones pendientes sin conexión conservan identidad, trabajo, operación y versión. El servidor revalida asignación y permisos al sincronizar. Si cambiaron, rechaza la operación sin reintentos infinitos.
 
 ## 3. Estados y cierre del trabajo
