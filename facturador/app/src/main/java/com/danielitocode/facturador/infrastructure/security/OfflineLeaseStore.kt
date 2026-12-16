@@ -11,6 +11,7 @@ import com.danielitocode.facturador.features.auth.data.dto.PermissionDto
 import com.danielitocode.facturador.features.auth.data.mapper.toDomainOrNull
 import com.danielitocode.facturador.features.auth.domain.entities.User
 import com.danielitocode.facturador.features.auth.domain.entities.UserPermissionGrant
+import com.danielitocode.facturador.features.auth.domain.entities.JobActionGrant
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.json.JSONObject
@@ -30,7 +31,8 @@ data class OfflineLeaseStatus(
     val role: String,
     val expiresAtEpochSeconds: Long,
     val offlineScopes: Set<String>,
-    val permissions: List<UserPermissionGrant>
+    val permissions: List<UserPermissionGrant>,
+    val jobActionGrants: List<JobActionGrant>
 )
 
 /** Persiste lease cifrado y verifica firma Ed25519, identidad y reloj monotónico. */
@@ -135,12 +137,25 @@ class OfflineLeaseStore(context: Context) {
                     ).toDomainOrNull()?.let { add(it) }
                 }
             }
+            val actionGrants = buildList {
+                val actions = payload.optJSONArray("job_action_permissions")
+                if (actions != null) for (index in 0 until actions.length()) {
+                    val grant = actions.getJSONObject(index)
+                    val actionKey = grant.optString("action_key")
+                    val expiry = grant.optString("expires_at").takeIf { it.isNotBlank() && it != "null" }
+                    val active = expiry == null || runCatching {
+                        java.time.Instant.parse(expiry).epochSecond > serverNow
+                    }.getOrDefault(false)
+                    if (actionKey.startsWith("jobs.") && active) add(JobActionGrant(actionKey, expiry))
+                }
+            }
             OfflineLeaseStatus(
                 userId = userId,
                 role = role,
                 expiresAtEpochSeconds = expiresAt,
                 offlineScopes = scopes,
-                permissions = permissions
+                permissions = permissions,
+                jobActionGrants = actionGrants
             )
         } catch (_: Exception) {
             null
