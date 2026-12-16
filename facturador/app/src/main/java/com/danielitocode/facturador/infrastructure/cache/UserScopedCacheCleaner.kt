@@ -26,8 +26,10 @@ class UserScopedCacheCleaner(
         mutex.withLock {
             val currentOwner = preferences.getString(KEY_OWNER, null)
             if (currentOwner == userId) return
-            check(database.pendingMutationDao().countAll() == 0) {
-                "pending_mutations_must_be_resolved_before_account_switch"
+            if (currentOwner != null) {
+                check(database.pendingMutationDao().countRunning(currentOwner) == 0) {
+                    "running_mutation_must_finish_before_account_switch"
+                }
             }
             clearSensitiveCaches()
             check(preferences.edit().putString(KEY_OWNER, userId).commit()) {
@@ -47,8 +49,11 @@ class UserScopedCacheCleaner(
 
     suspend fun clear() {
         mutex.withLock {
-            check(database.pendingMutationDao().countAll() == 0) {
-                "pending_mutations_must_be_resolved_before_cache_clear"
+            val currentOwner = preferences.getString(KEY_OWNER, null)
+            if (currentOwner != null) {
+                check(database.pendingMutationDao().countRunning(currentOwner) == 0) {
+                    "running_mutation_must_finish_before_cache_clear"
+                }
             }
             clearSensitiveCaches()
             check(preferences.edit().remove(KEY_OWNER).commit()) {
