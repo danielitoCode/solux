@@ -9,6 +9,7 @@ import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseClient
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
+import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import com.danielitocode.facturador.infrastructure.sync.MutationExecutor
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
@@ -31,6 +32,7 @@ val appModule = module {
     single { OfflineLeaseStore(context = androidContext()) }
     single { OfflineLeaseClient(context = androidContext(), store = get()) }
     single { FacturadorDatabase.create(androidContext()) }
+    single { UserScopedCacheCleaner(context = androidContext(), database = get()) }
     single { get<FacturadorDatabase>().pendingMutationDao() }
 
     // Datasources vienen de reservationsModule / financeModule (no duplicar)
