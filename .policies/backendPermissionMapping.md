@@ -149,3 +149,29 @@ La existencia de un grant no omite comprobaciones contextuales. No se debe dar `
 ### Consecuencia para migración correctiva
 
 La migración de permisos de trabajos debe incluir policies de lectura compartida para todas las tablas hijas, pero no debe modificar automáticamente Storage público, finanzas, RPC públicas ni funciones de notificación. Resolver primero el bucket privado de adjuntos y el fail-open de WhatsApp como correcciones de seguridad separadas. No se consultó Supabase remoto, no se aplicó SQL y no se ejecutaron tests.
+
+
+## 8. Correcciones aplicadas en `ui-updates`
+
+**Commits:** Edge Function `970ca1d184a09805ee2576e7cb5a5b0b86c74714`; migración `041_operational_permissions_and_private_attachments.sql` `45c311851e89118e6b914cafa60f40e3c10e457e`.
+
+### `notify-whatsapp`
+- Secreto `NOTIFY_WEBHOOK_SECRET` obligatorio; ausencia o discrepancia rechaza la petición.
+- Solo acepta INSERT de `reservations`, `support_tickets`, `contact_messages` y `catalog_items`; eliminado payload manual `custom`.
+- Eliminado CORS abierto y respuestas con detalles internos del proveedor.
+- Mensajes reducidos a campos operativos mínimos; campos limitados y timeout de 10 s.
+- Despliegue sigue requiriendo `--no-verify-jwt` porque autenticación usa secreto de webhook. Configurar el mismo secreto en Edge Function y `notification_settings.whatsapp_notify_secret`. Sin ambos valores, notificaciones fallan cerradas.
+
+### Storage y RLS de trabajos — migración 041
+- `company-assets` conserva lectura pública; INSERT/UPDATE/DELETE limitados a perfil Admin activo.
+- Nuevo bucket privado `job-attachments`, límite 20 MiB, MIME allowlist JPEG/PNG/WebP/PDF.
+- Contrato de path: `jobs/<reservation-uuid>/<file-uuid>.<ext>`.
+- SELECT de adjuntos para cualquier miembro activo con lectura de equipo; INSERT/UPDATE/DELETE para Ingeniero responsable u Operador asignado. Descargas deben usar sesión autenticada o signed URL de corta duración; nunca URL pública.
+- `can_access_reservation_work` cambia a lectura team-wide para miembros activos.
+- `can_edit_reservation_consumables` y policies de `reservation_materials` limitan consumo real a Operador asignado y trabajo `in_progress`.
+
+### Límites pendientes
+- Migración 041 no crea todavía catálogo/grants persistentes por cada clave `jobs.*`; las capacidades actuales siguen implementadas mediante rol + asignación + estado. Admin no recibe mutación operativa por esta migración.
+- No se modificó cliente Android/web para subir/descargar usando el nuevo path/bucket.
+- No se desplegó Edge Function ni se aplicó migración a Supabase remoto.
+- No se ejecutaron tests SQL, RLS, Storage ni integración. Revisar especialmente compatibilidad de policies heredadas y flujo de subida antes de producción.
