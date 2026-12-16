@@ -120,6 +120,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                             snapshotDao.upsert(
                                 InvoiceSnapshotEntity(
                                     reservationId = closeout.reservationId,
+                                    accessUserId = user.id,
                                     snapshotJson = preview.toInvoiceSnapshotJson(reservation)
                                 )
                             )
@@ -139,7 +140,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                         indexDao.upsert(row)
                     }
                 }
-                val snapshots = snapshotDao.listAll().associateBy { it.reservationId }
+                val snapshots = snapshotDao.listAll(user.id).associateBy { it.reservationId }
                 indexDao.listForUser(user.id).mapNotNull { metadata ->
                     val reservationCache = reservations[metadata.reservationId]
                     val cachedSnapshot = snapshots[metadata.reservationId]
@@ -170,7 +171,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                         serviceCategory = reservation?.serviceCategory ?: "Servicio",
                         closedAt = metadata.closedAt,
                         total = metadata.totalCharge,
-                        pdf = generator.existingFile(context.filesDir, metadata.reservationId),
+                        pdf = generator.existingFile(context.filesDir, metadata.reservationId, user.id),
                         reservation = reservation,
                         preview = preview
                     )
@@ -209,7 +210,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                         else {
                             val reservation = entry.reservation ?: error("Datos del trabajo no disponibles en este dispositivo.")
                             val preview = entry.preview ?: error("Snapshot de factura no disponible en este dispositivo.")
-                            generator.generate(context.filesDir, reservation, preview)
+                            generator.generate(context.filesDir, reservation, preview, user.id)
                         }
                     }
                     sharePdf(context, pdf)
