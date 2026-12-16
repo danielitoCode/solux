@@ -117,3 +117,35 @@ La existencia de un grant no omite comprobaciones contextuales. No se debe dar `
 - No se inspeccionó exhaustivamente cada bucket Storage, vista, función SQL ni todos los consumidores web/Android.
 - No se aplicó migración ni se cambió autorización ejecutable.
 - No se ejecutaron tests SQL/RLS ni pruebas de integración.
+
+
+## 7. Auditoría complementaria: Storage, vistas, RPC y Edge Functions
+
+**HEAD revisado:** `5fbba81d64458114ea34249a51b884b995980be5`  
+**Archivos:** migraciones SQL 001–040 presentes en el árbol; Edge Functions `admin-create-user`, `offline-lease`, `notify-whatsapp`. Revisión estática del repositorio; no se inspeccionó catálogo remoto de Supabase.
+
+### Hallazgos críticos
+
+1. **Storage `company-assets` — escritura demasiado amplia.** Migración 005 crea bucket público y policies que permiten INSERT/UPDATE/DELETE a cualquier rol `authenticated`, sin comprobar `profiles.is_active` ni rol Admin. La lectura pública parece intencional para logos/activos públicos. Restringir escritura y borrado a Admin activo; revisar ownership, rutas y política de reemplazo. No ampliar este bucket a adjuntos privados de trabajos.
+2. **Storage de adjuntos operativos — sin implementación declarada.** No se encontraron buckets ni policies para adjuntos de trabajos en migraciones 001–040. La matriz aprobada exige lectura de equipo; todavía no hay diseño de bucket privado, paths por trabajo ni RPC/policy para descarga/subida. No asumir que los adjuntos ya están cubiertos.
+3. **`notify-whatsapp` — autorización fail-open.** Si `NOTIFY_WEBHOOK_SECRET` no está configurado, `isAuthorized()` devuelve `true`. La función acepta payload manual `custom` y puede enviar mensajes arbitrarios; CORS es `*`. Hacer secreto obligatorio para webhooks, fallar cerrado si falta, separar payload manual con JWT/rol Admin y limitar tipos/campos. Revisar exposición de PII a CallMeBot y minimización de payload.
+4. **RPC pública de tracking.** `get_reservation_by_tracking`, `get_ticket_by_tracking`, `get_ticket_messages_by_tracking` son SECURITY DEFINER y EXECUTE para anon. Migración 038 redacta columnas privadas de reserva/ticket y materiales, pero no reemplaza `get_ticket_messages_by_tracking`. Esta última filtra `is_internal = false`, pero devuelve composite completo `ticket_messages`; revisar columnas actuales/futuras, limitar proyección explícita y añadir rate limiting. El tracking code se reforzó a 128 bits en migración 038.
+5. **`public_catalog` — vista pública con bypass potencial de RLS.** Única vista SQL encontrada. `security_barrier=true` no equivale a `security_invoker=true`; una vista estándar puede evaluar como owner y saltar RLS de tabla base. La proyección actual solo expone columnas públicas explícitas y filtra productos activos disponibles, por lo que no se observó fuga directa de costes internos. Preferir `security_invoker=true` si versión PostgreSQL lo soporta y probar anon/authenticated.
+6. **`offline-lease` — scopes desalineados.** Los claims usan `jobs.read.assigned`, aunque política aprobada exige lectura global de equipo. Ingeniero recibe `labor.update.assigned`; Operador recibe `materials.update.assigned`. Revisar claims, versionado y validación server-side al sincronizar. La duración máxima es 7 días; cambios/revocaciones de permisos no invalidan por sí solos un lease ya emitido.
+7. **RPC `accrue_job_labor`.** Permite Admin y Sales sin rol operativo para insertar costes `job_labor` ligados a trabajo. La matriz aprobada define back office sin mutaciones operativas por defecto. Aclarar si nómina/coste de empleado es acción financiera administrativa separada; si no, restringir y auditar.
+8. **RPC financieras separadas del ciclo operativo.** `receive_catalog_purchase`, `record_catalog_sale`, `record_customer_payment`, `record_operating_expense`, `pay_employee` y `get_financial_summary` aplican checks propios de rol. No deben heredarse ni cambiarse automáticamente al corregir `jobs.*`; definir permisos de módulos financieros/inventario por separado. `record_customer_payment` permite Admin/Sales; es mutación financiera, no cambio de estado operativo.
+9. **Creación pública.** `create_reservation`, `create_support_ticket`, `create_contact_message` y `create_ticket_message_by_tracking` son SECURITY DEFINER con EXECUTE anon/authenticated. Son superficies públicas deliberadas; añadir validación de payload, límites antiabuso y rate limiting. No convertirlas en permisos internos de trabajos.
+10. **Aprovisionamiento.** `admin-create-user` valida JWT y perfil Admin activo antes de usar service role. Acepta `operationalRole` para perfiles support/sales, coherente con separar rol global y operativo; validar explícitamente combinaciones permitidas y grants. `handle_new_user` en 038 elimina asignación de rol desde metadata no confiable.
+11. **Notificaciones DB.** `notify_whatsapp_webhook()` usa SECURITY DEFINER y secreto guardado en `notification_settings`; la policy de migración 033 restringe configuración a Admin. La función captura errores y no bloquea INSERT. Mantener URL/secret fuera del repositorio y validar dominio de destino para evitar SSRF por configuración comprometida.
+
+### Inventario SQL observado
+
+- Vistas: `public.public_catalog`.
+- RPC de trabajos: `admin_create_reservation`, `admin_assign_reservation_engineer`, `engineer_set_reservation_operator`, `admin_update_reservation_status`, `add_reservation_material`, `close_reservation_job`, `cancel_reservation_job`, `admin_get_business_estimate`, `admin_save_business_estimate`, `admin_save_business_estimate_v2`, `get_reservation_work_assignments`, `list_operational_users`.
+- RPC financieras/inventario: `receive_catalog_purchase`, `record_catalog_sale`, `record_operating_expense`, `accrue_job_labor`, `pay_employee`, `record_customer_payment`, `get_financial_summary`.
+- RPC públicas: tracking de reservas/tickets/mensajes, creación de reserva/ticket/contacto y respuesta por tracking.
+- No se encontraron otras vistas/materialized views ni bucket de adjuntos de trabajos en migraciones inspeccionadas.
+
+### Consecuencia para migración correctiva
+
+La migración de permisos de trabajos debe incluir policies de lectura compartida para todas las tablas hijas, pero no debe modificar automáticamente Storage público, finanzas, RPC públicas ni funciones de notificación. Resolver primero el bucket privado de adjuntos y el fail-open de WhatsApp como correcciones de seguridad separadas. No se consultó Supabase remoto, no se aplicó SQL y no se ejecutaron tests.
