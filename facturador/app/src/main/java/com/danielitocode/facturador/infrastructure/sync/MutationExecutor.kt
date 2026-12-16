@@ -7,6 +7,7 @@ import com.danielitocode.facturador.features.reservations.data.datasource.remote
 import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEntity
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
+import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
@@ -31,12 +32,15 @@ class MutationExecutor(
     private val reservationCache: ReservationCacheDao,
     private val businessEstimateRemote: BusinessEstimateRemoteDataSource,
     private val businessEstimateDao: BusinessEstimateDao,
+    private val cacheCleaner: UserScopedCacheCleaner,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
 
     suspend fun currentUserId(): String? = reservationRemote.currentUserId()
 
     suspend fun execute(type: String, payloadJson: String): Result<Unit> = runCatching {
+        val actorUserId = currentUserId() ?: error("Sesión no disponible")
+        cacheCleaner.ensureOwner(actorUserId)
         val root = json.parseToJsonElement(payloadJson).jsonObject
         when (type) {
             MutationTypes.CREATE_RESERVATION -> {
