@@ -47,3 +47,10 @@ data class UserPermissionGrant(
         FeatureAccess.WRITE -> canWrite
     }
 }
+
+
+/** Grant persistente para una acción jobs.*. */
+data class JobActionGrant(
+    val actionKey: String,
+    val expiresAt: String? = null
+)
