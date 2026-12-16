@@ -22,15 +22,15 @@ class MutationQueue(
 ) {
 
     fun observePendingCount(): Flow<Int> = flow {
-        val actor = executor.currentUserId()
+        val actor = currentActorUserId()
         if (actor == null) emit(0) else emitAll(dao.observePendingCount(actor))
     }
     fun observeRejectedCount(): Flow<Int> = flow {
-        val actor = executor.currentUserId()
+        val actor = currentActorUserId()
         if (actor == null) emit(0) else emitAll(dao.observeRejectedCount(actor))
     }
     suspend fun listRejected(limit: Int = 50): List<PendingMutationEntity> {
-        val actor = executor.currentUserId() ?: return emptyList()
+        val actor = currentActorUserId() ?: return emptyList()
         return dao.listRejected(actor, limit)
     }
 
@@ -167,6 +167,11 @@ class MutationQueue(
         return done
     }
 
+
+    private suspend fun currentActorUserId(): String? =
+        executor.currentUserId() ?: offlineLeaseStore.storedUserId()?.takeIf {
+            offlineLeaseStore.validate(it) != null
+        }
 
     private suspend fun actorUserIdForEnqueue(type: String): String {
         val online = networkMonitor.isOnline()
