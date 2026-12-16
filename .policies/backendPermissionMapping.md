@@ -171,7 +171,53 @@ La migración de permisos de trabajos debe incluir policies de lectura compartid
 - `can_edit_reservation_consumables` y policies de `reservation_materials` limitan consumo real a Operador asignado y trabajo `in_progress`.
 
 ### Límites pendientes
-- Migración 041 no crea todavía catálogo/grants persistentes por cada clave `jobs.*`; las capacidades actuales siguen implementadas mediante rol + asignación + estado. Admin no recibe mutación operativa por esta migración.
+- Migración 042 añade catálogo y grants persistentes jobs.*, enforcement SQL por triggers y RPC administrativa para conceder/revocar. Sigue pendiente validar ejecución en Supabase remoto y adaptar UI para administrar grants.
 - No se modificó cliente Android/web para subir/descargar usando el nuevo path/bucket.
 - No se desplegó Edge Function ni se aplicó migración a Supabase remoto.
 - No se ejecutaron tests SQL, RLS, Storage ni integración. Revisar especialmente compatibilidad de policies heredadas y flujo de subida antes de producción.
+
+
+## 9. Grants persistentes por acción — migración 042
+
+**Archivo:** supabase/migrations/042_persistent_job_action_permissions.sql  
+**Edge Function:** supabase/functions/admin-create-user/index.ts
+
+### Modelo de datos
+
+- job_action_catalog: catálogo de acciones y roles globales/operativos autorizados.
+- job_action_permissions: grants por usuario y acción; actor que concede, fecha, motivo, expiración, actor/fecha/motivo de revocación.
+- Índice único parcial impide más de un grant activo por usuario/acción.
+- RLS permite leer grants propios y a Admin activo consultar todos. DML directo denegado.
+- admin_grant_job_action(user_id, action_key, expires_at, reason): solo Admin activo; valida compatibilidad de rol y registra nuevo grant.
+- admin_revoke_job_action(grant_id, reason): solo Admin activo; revoca sin borrar historial.
+- has_job_action_permission(action_key, reservation_id): valida perfil activo, grant vigente, rol permitido y, cuando aplica, asignación al trabajo y estado.
+
+### Matriz inicial provisionada
+
+| Perfil | Grants iniciales |
+|---|---|
+| Admin | jobs.read_team, jobs.create, jobs.assign_engineer |
+| Engineer | jobs.read_team, jobs.assign_operators, jobs.labor.write, jobs.budget.write, jobs.forecast.write, jobs.status.write, jobs.close, jobs.cancel, jobs.attachments.write |
+| Operator | jobs.read_team, jobs.consumption.write, jobs.attachments.write |
+| Support/Sales sin rol operativo | jobs.read_team |
+
+Los grants iniciales se insertan para perfiles activos existentes. admin-create-user asigna la matriz por defecto al crear usuarios nuevos; acepta jobPermissions para grants explícitos/limitados. Perfil inactivo no puede ejercer permisos; al desactivar o cambiar rol se revocan grants incompatibles y no se restauran automáticamente.
+
+### Enforcement SQL
+
+- Trigger central valida INSERT de reservations (jobs.create), cambio de responsable (jobs.assign_engineer) y cambios de estado (jobs.status.write, jobs.close o jobs.cancel).
+- reservation_operators y reservation_assignment_events: jobs.assign_operators o jobs.assign_engineer según actor/evento.
+- reservation_materials: jobs.consumption.write, además de Operador asignado y estado in_progress.
+- labor_estimates: jobs.labor.write y jobs.budget.write.
+- reservation_consumable_estimates, customer_provided_materials y business_estimate_sync_state: jobs.forecast.write y jobs.budget.write.
+- job_closeouts y job_cancellations: jobs.close y jobs.cancel.
+- Storage job-attachments: escritura exige jobs.attachments.write y asignación; lectura exige jobs.read_team.
+- Se conserva entrada pública de reservas por RPC anon: INSERT con auth.uid() IS NULL no se trata como creación operativa autenticada. admin_create_reservation autenticado sí requiere grant.
+
+### Límites y validación pendiente
+
+- jobs.admin_correction no está en catálogo; denegado por defecto.
+- Administración de grants está restringida a perfil Admin activo, separada de grants operativos.
+- has_feature() y shortcut Admin de Android no sustituyen ni conceden grants jobs.*; UI todavía debe consumir la nueva API para mostrar controles coherentes.
+- No se aplicó migración a Supabase remoto ni se desplegó Edge Function.
+- No se ejecutaron tests SQL/RLS/Storage ni tests de Edge Function. Validar: roles y grants expirados/revocados; reasignación de Ingeniero; cambios de rol/desactivación; mutaciones vía RPC SECURITY DEFINER; entrada pública; sincronización offline con revocación; subida/descarga de adjuntos.
