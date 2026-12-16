@@ -3,6 +3,7 @@ package com.danielitocode.facturador.features.reservations.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.calculation.LaborPricingCalculator
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
 import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
@@ -38,7 +39,8 @@ class LaborEstimateEditorViewModel(
     private val reservationId: String,
     private val observeEstimate: ObserveBusinessEstimateUseCase,
     private val saveLaborEstimate: SaveLaborEstimateUseCase,
-    private val getSessionUser: GetSessionUserUseCase
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LaborEstimateEditorState())
     val uiState: StateFlow<LaborEstimateEditorState> = _uiState.asStateFlow()
@@ -47,7 +49,7 @@ class LaborEstimateEditorViewModel(
     init {
         viewModelScope.launch {
             val user = getSessionUser().getOrNull()
-            _uiState.update { it.copy(canEdit = user?.isActive == true) }
+            _uiState.update { it.copy(canEdit = user?.isActive == true && hasJobActionPermission("jobs.labor.write")) }
             observeEstimate(reservationId).collectLatest { estimate ->
                 savedEstimate = estimate.labor
                 val labor = estimate.labor
@@ -119,8 +121,8 @@ class LaborEstimateEditorViewModel(
         }
         viewModelScope.launch {
             val user = getSessionUser().getOrNull()
-            if (user == null || !user.isActive) {
-                _uiState.update { it.copy(errorMessage = "Sesión no válida.") }
+            if (user == null || !user.isActive || !hasJobActionPermission("jobs.labor.write")) {
+                _uiState.update { it.copy(errorMessage = "Sesión no válida o permiso jobs.labor.write ausente.") }
                 return@launch
             }
             val previous = savedEstimate
