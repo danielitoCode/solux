@@ -67,12 +67,14 @@ class InvoicePdfInstrumentedTest {
         // Simula restauración del snapshot persistido antes de generar PDF sin red.
         val offlinePreview = InvoiceSnapshotEntity(
             reservationId = reservation.id,
+            accessUserId = "user-e2e",
             snapshotJson = preview.toInvoiceSnapshotJson()
         ).toCloseoutPreview()
         val file = InvoicePdfGenerator().generate(
             context.filesDir,
             reservation,
             offlinePreview,
+            "user-e2e",
             InvoiceBranding(companyName = "SOLUX E2E", tagline = "SERVICIOS TÉCNICOS")
         )
         assertTrue(file.isFile)
