@@ -38,9 +38,16 @@ class MutationExecutor(
 
     suspend fun currentUserId(): String? = reservationRemote.currentUserId()
 
-    suspend fun execute(type: String, payloadJson: String): Result<Unit> = runCatching {
+    suspend fun execute(
+        type: String,
+        payloadJson: String,
+        expectedActorUserId: String
+    ): Result<Unit> = runCatching {
+        require(expectedActorUserId.isNotBlank()) { "expected_actor_required" }
         val actorUserId = currentUserId() ?: error("Sesión no disponible")
+        check(actorUserId == expectedActorUserId) { "actor_session_changed" }
         cacheCleaner.ensureOwner(actorUserId)
+        check(currentUserId() == expectedActorUserId) { "actor_session_changed" }
         val root = json.parseToJsonElement(payloadJson).jsonObject
         when (type) {
             MutationTypes.CREATE_RESERVATION -> {
