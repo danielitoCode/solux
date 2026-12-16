@@ -99,6 +99,7 @@ fun JobDetailRoute(
         isSaving = state.isSaving,
         isEngineer = state.isEngineer,
         canEditConsumables = state.canEditConsumables,
+        canEditBudget = state.canEditBudget,
         canWriteStatus = state.canWriteStatus,
         job = state.job,
         notesDraft = state.notesDraft,
@@ -122,6 +123,7 @@ fun JobDetailScreen(
     isSaving: Boolean,
     isEngineer: Boolean,
     canEditConsumables: Boolean,
+    canEditBudget: Boolean = false,
     canWriteStatus: Boolean = false,
     job: Reservation?,
     notesDraft: String,
@@ -174,6 +176,7 @@ fun JobDetailScreen(
                         isSaving = isSaving,
                         isEngineer = isEngineer,
                         canEditConsumables = canEditConsumables,
+                        canEditBudget = canEditBudget,
                         canWriteStatus = canWriteStatus,
                         notesDraft = notesDraft,
                         errorMessage = errorMessage,
@@ -198,6 +201,7 @@ private fun DetailContent(
     isSaving: Boolean,
     isEngineer: Boolean,
     canEditConsumables: Boolean,
+    canEditBudget: Boolean,
     canWriteStatus: Boolean,
     notesDraft: String,
     errorMessage: String?,
@@ -345,7 +349,7 @@ private fun DetailContent(
         }
 
         // Presupuesto de consumibles: Ingeniero responsable u operador asignado.
-        if (canEditConsumables && !terminal) {
+        if (canEditBudget && !terminal) {
             SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
                 ConsumableEstimateEditorPanel(reservationId = job.id)
             }
