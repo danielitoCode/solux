@@ -112,9 +112,10 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun getSessionUser(): Result<User?> = runCatching {
+        val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
         mutex.withLock {
             val now = System.currentTimeMillis()
-            if (cachedUser != null && now - cacheAtMs < sessionTtlMs &&
+            if (cachedUser != null && cachedUser?.id == authenticatedUserId && now - cacheAtMs < sessionTtlMs &&
                 !cachedFromOfflineLease
             ) {
                 return@runCatching cachedUser
@@ -125,9 +126,10 @@ class AuthRepositoryImpl(
 
     override suspend fun refreshSession(force: Boolean): Result<User?> = runCatching {
         if (!force) {
+            val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
             mutex.withLock {
                 val now = System.currentTimeMillis()
-                if (cachedUser != null && now - cacheAtMs < sessionTtlMs &&
+                if (cachedUser != null && cachedUser?.id == authenticatedUserId && now - cacheAtMs < sessionTtlMs &&
                     (!cachedFromOfflineLease || offlineLeaseStore.validate(cachedUser!!.id) != null)
                 ) {
                     return@runCatching cachedUser
@@ -252,7 +254,7 @@ class AuthRepositoryImpl(
                 if (offlineUser == null) mutex.withLock { invalidateCache() }
                 offlineUser
             } else {
-                getSessionUser().getOrNull()
+                loadSessionFromRemote(forcePermissions = true)
             }
         }
     }
