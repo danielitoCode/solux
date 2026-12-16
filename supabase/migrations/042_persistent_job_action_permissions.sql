@@ -371,7 +371,7 @@ begin
  elsif tg_table_name='labor_estimates' then
    v_reservation_id := case when tg_op='DELETE' then old.reservation_id else new.reservation_id end;
    v_action := 'jobs.labor.write';
- elsif tg_table_name in ('reservation_consumable_estimates','customer_provided_materials') then
+ elsif tg_table_name in ('reservation_consumable_estimates','customer_provided_materials','business_estimate_sync_state') then
    v_reservation_id := case when tg_op='DELETE' then old.reservation_id else new.reservation_id end;
    v_action := 'jobs.forecast.write';
  elsif tg_table_name='reservation_operators' then
@@ -439,6 +439,11 @@ for each row execute function public.enforce_job_action_grants();
 drop trigger if exists job_action_grants_customer_materials on public.customer_provided_materials;
 create trigger job_action_grants_customer_materials
 before insert or update or delete on public.customer_provided_materials
+for each row execute function public.enforce_job_action_grants();
+
+drop trigger if exists job_action_grants_estimate_sync_state on public.business_estimate_sync_state;
+create trigger job_action_grants_estimate_sync_state
+before insert or update or delete on public.business_estimate_sync_state
 for each row execute function public.enforce_job_action_grants();
 
 drop trigger if exists job_action_grants_reservation_operators on public.reservation_operators;
