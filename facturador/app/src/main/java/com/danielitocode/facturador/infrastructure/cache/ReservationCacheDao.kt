@@ -9,25 +9,25 @@ import androidx.room3.Transaction
 @Dao
 interface ReservationCacheDao {
 
-    @Query("SELECT * FROM cached_reservations WHERE accessUserId = :userId ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM cached_reservations ORDER BY updatedAt DESC")
     suspend fun listAll(userId: String): List<CachedReservationEntity>
 
     @Query(
         """
         SELECT * FROM cached_reservations
-        WHERE accessUserId = :userId AND status NOT IN ('completed', 'cancelled')
+        WHERE status NOT IN ('completed', 'cancelled')
         ORDER BY updatedAt DESC
         """
     )
     suspend fun listIncoming(userId: String): List<CachedReservationEntity>
 
-    @Query("SELECT * FROM cached_reservations WHERE id = :id AND accessUserId = :userId LIMIT 1")
+    @Query("SELECT * FROM cached_reservations WHERE id = :id LIMIT 1")
     suspend fun getById(id: String, userId: String): CachedReservationEntity?
 
-    @Query("SELECT * FROM cached_reservations WHERE trackingCode = :code AND accessUserId = :userId LIMIT 1")
+    @Query("SELECT * FROM cached_reservations WHERE trackingCode = :code LIMIT 1")
     suspend fun getByTrackingCode(code: String, userId: String): CachedReservationEntity?
 
-    @Query("SELECT * FROM cached_reservations WHERE trackingCode LIKE 'LOCAL-%' AND accessUserId = :userId")
+    @Query("SELECT * FROM cached_reservations WHERE trackingCode LIKE 'LOCAL-%'")
     suspend fun listLocalDrafts(userId: String): List<CachedReservationEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -36,17 +36,17 @@ interface ReservationCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<CachedReservationEntity>)
 
-    @Query("DELETE FROM cached_reservations WHERE accessUserId = :userId AND trackingCode NOT LIKE 'LOCAL-%'")
+    @Query("DELETE FROM cached_reservations WHERE trackingCode NOT LIKE 'LOCAL-%'")
     suspend fun clearRemoteForUser(userId: String)
 
-    @Query("DELETE FROM cached_reservations WHERE id = :id AND accessUserId = :userId")
+    @Query("DELETE FROM cached_reservations WHERE id = :id")
     suspend fun deleteForUser(id: String, userId: String)
 
-    @Query("DELETE FROM cached_reservations WHERE trackingCode = :code AND accessUserId = :userId")
+    @Query("DELETE FROM cached_reservations WHERE trackingCode = :code")
     suspend fun deleteByTrackingCodeForUser(code: String, userId: String)
 
     @Query(
-        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId AND accessUserId = :userId LIMIT 1"
+        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId LIMIT 1"
     )
     suspend fun getWorkAccess(reservationId: String, userId: String): CachedReservationWorkAccessEntity?
 
@@ -54,11 +54,11 @@ interface ReservationCacheDao {
     suspend fun upsertWorkAccess(entity: CachedReservationWorkAccessEntity)
 
     @Query(
-        "DELETE FROM cached_reservation_work_access WHERE reservationId = :reservationId AND accessUserId = :userId"
+        "DELETE FROM cached_reservation_work_access WHERE reservationId = :reservationId"
     )
     suspend fun deleteWorkAccess(reservationId: String, userId: String)
 
-    @Query("DELETE FROM cached_reservation_work_access WHERE accessUserId = :userId")
+    @Query("DELETE FROM cached_reservation_work_access WHERE 1 = 1")
     suspend fun clearWorkAccessForUser(userId: String)
 
     @Query("DELETE FROM cached_reservations")
