@@ -1,5 +1,7 @@
 package com.danielitocode.facturador.features.reservations.data.repository
 
+import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
+import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.data.mapper.toRoomEntity
 import com.danielitocode.facturador.features.reservations.data.mapper.toBusinessEstimateSnapshot
@@ -27,11 +29,14 @@ class BusinessEstimateRepositoryImpl(
     private val dao: BusinessEstimateDao,
     private val mutationQueue: MutationQueue,
     private val remote: BusinessEstimateRemoteDataSource,
-    private val deviceIdentity: SyncDeviceIdentity
+    private val deviceIdentity: SyncDeviceIdentity,
+    private val authRepository: AuthRepository,
+    private val cacheCleaner: UserScopedCacheCleaner
 ) : BusinessEstimateRepository {
 
     override suspend fun getByReservation(reservationId: String): BusinessEstimate {
         require(reservationId.isNotBlank()) { "reservationId es obligatorio." }
+        requireCacheOwner()
         return BusinessEstimate(
             labor = dao.getLaborEstimates(reservationId).firstOrNull()?.toDomain(),
             consumables = dao.getConsumableEstimates(reservationId).map { it.toDomain() },
@@ -42,6 +47,7 @@ class BusinessEstimateRepositoryImpl(
 
     override suspend fun refreshFromRemote(reservationId: String): BusinessEstimateSyncStatus {
         require(reservationId.isNotBlank()) { "reservationId es obligatorio." }
+        requireCacheOwner()
         val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
         val state = dao.getSyncState(reservationId)
             ?: BusinessEstimateSyncStateEntity(reservationId = reservationId)
@@ -65,12 +71,14 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun enqueuePendingLocalChanges() {
+        requireCacheOwner()
         dao.getUnsyncedEstimateStates().forEach { state ->
             enqueueSnapshot(state.reservationId)
         }
     }
 
     override suspend fun getSyncStatus(reservationId: String): BusinessEstimateSyncStatus {
+        requireCacheOwner()
         val state = dao.getSyncState(reservationId)
             ?: BusinessEstimateSyncStateEntity(reservationId = reservationId)
         return BusinessEstimateSyncStatus(
@@ -82,6 +90,7 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun resolveConflictUseRemote(reservationId: String) {
+        requireCacheOwner()
         val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
         dao.replaceFromRemote(
             reservationId = reservationId,
@@ -93,6 +102,7 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun resolveConflictKeepLocal(reservationId: String) {
+        requireCacheOwner()
         val snapshot = remote.fetch(reservationId).toBusinessEstimateSnapshot()
         val currentState = dao.getSyncState(reservationId)
         dao.upsertSyncState(
@@ -126,11 +136,13 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun saveLabor(estimate: LaborEstimate) {
+        requireCacheOwner()
         dao.replaceLaborEstimateAndMarkLocal(estimate.reservationId, estimate.toRoomEntity())
         enqueueSnapshot(estimate.reservationId)
     }
 
     override suspend fun saveConsumable(estimate: ConsumableEstimate) {
+        requireCacheOwner()
         dao.upsertConsumableAndMarkLocal(estimate.toRoomEntity())
         enqueueSnapshot(estimate.reservationId)
     }
@@ -140,6 +152,7 @@ class BusinessEstimateRepositoryImpl(
         replacement: List<ConsumableEstimate>,
         obsoleteIds: List<String>
     ) {
+        requireCacheOwner()
         require(reservationId.isNotBlank()) { "reservationId es obligatorio." }
         require(replacement.all { it.reservationId == reservationId }) {
             "Hay líneas previstas de otro trabajo."
@@ -165,6 +178,7 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun removeConsumable(reservationId: String, estimateId: String) {
+        requireCacheOwner()
         dao.getConsumableEstimate(estimateId)?.let {
             require(it.reservationId == reservationId) { "El consumible no pertenece al trabajo." }
             dao.removeConsumableAndMarkLocal(reservationId, estimateId)
@@ -173,6 +187,7 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun saveCustomerProvidedMaterial(material: CustomerProvidedMaterial) {
+        requireCacheOwner()
         material.consumableEstimateId?.let { estimateId ->
             val estimate = dao.getConsumableEstimate(estimateId)
             require(estimate != null && estimate.reservationId == material.reservationId) {
@@ -184,6 +199,7 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun removeCustomerProvidedMaterial(reservationId: String, materialId: String) {
+        requireCacheOwner()
         dao.getCustomerProvidedMaterial(materialId)?.let {
             require(it.reservationId == reservationId) { "El material no pertenece al trabajo." }
             dao.removeCustomerMaterialAndMarkLocal(reservationId, materialId)
@@ -192,6 +208,7 @@ class BusinessEstimateRepositoryImpl(
     }
 
     override suspend fun saveAll(reservationId: String, estimate: BusinessEstimate) {
+        requireCacheOwner()
         require(reservationId.isNotBlank()) { "reservationId es obligatorio." }
         require(estimate.labor == null || estimate.labor.reservationId == reservationId) {
             "La mano de obra pertenece a otro trabajo."
@@ -216,7 +233,7 @@ class BusinessEstimateRepositoryImpl(
         enqueueSnapshot(reservationId)
     }
 
-    private suspend fun enqueueSnapshot(reservationId: String) {
+    private suspend fun requireCacheOwner() {\n        val user = authRepository.getSessionUser().getOrThrow() ?: error("Sesión no disponible")\n        cacheCleaner.assertOwner(user.id)\n    }\n\n    private suspend fun enqueueSnapshot(reservationId: String) {
         val syncState = dao.getSyncState(reservationId)
             ?: error("No existe estado local de sincronización.")
         if (syncState.hasConflict) return
