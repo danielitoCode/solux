@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.auth.domain.entities.FeatureAccess
 import com.danielitocode.facturador.features.auth.domain.entities.FeatureKey
 import com.danielitocode.facturador.features.auth.domain.entities.User
 import com.danielitocode.facturador.features.auth.domain.entities.UserPermissionGrant
+import com.danielitocode.facturador.features.auth.domain.entities.JobActionGrant
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -31,6 +32,12 @@ interface AuthRepository {
     /** Grants de permisos del usuario (user_permissions). */
     suspend fun getUserPermissions(userId: String): Result<List<UserPermissionGrant>>
 
+    /** Grants persistentes por acción jobs.*. */
+    suspend fun getJobActionPermissions(userId: String): Result<List<JobActionGrant>>
+
+    /** Comprueba grant jobs.* vigente en la sesión actual. */
+    fun hasJobActionPermission(actionKey: String): Boolean
+
     /**
      * Observa cambios de auth (login/logout/token refresh).
      * Emite User? — null cuando no hay sesión.
@@ -45,7 +52,7 @@ interface AuthRepository {
 
     /**
      * Comprueba si el usuario en sesión tiene acceso a la feature.
-     * Implementación típica: admin = full; resto según grants en memoria.
+     * Se basa exclusivamente en grants explícitos en memoria.
      */
     fun hasFeature(feature: FeatureKey, access: FeatureAccess = FeatureAccess.READ): Boolean
 }
