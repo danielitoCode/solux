@@ -25,7 +25,7 @@ class JobCancelViewModel(
     private val onCancelled: () -> Unit = {}
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CancelUiState(status = initialStatus))
+    private val _uiState = MutableStateFlow(CancelUiState(status = initialStatus, hasCancelPermission = hasJobActionPermission("jobs.cancel")))
     val uiState: StateFlow<CancelUiState> = _uiState.asStateFlow()
 
     private suspend fun isEngineer(): Boolean {
