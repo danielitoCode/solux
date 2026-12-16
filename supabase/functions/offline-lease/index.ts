@@ -157,12 +157,15 @@ Deno.serve(async (req) => {
       .eq("user_id", authData.user.id).is("revoked_at", null);
     if (grantsError) return json(503, { error: "permissions_lookup_failed" });
     const activeGrants = (grants ?? []).filter((grant: any) => !grant.expires_at || Date.parse(grant.expires_at) > Date.now());
+    const { data: jobGrants, error: jobGrantsError } = await admin.from("job_action_permissions")
+      .select("action_key, expires_at")
+      .eq("user_id", authData.user.id).is("revoked_at", null);
+    if (jobGrantsError) return json(503, { error: "job_permissions_lookup_failed" });
+    const activeJobGrants = (jobGrants ?? []).filter((grant: any) =>
+      !grant.expires_at || Date.parse(grant.expires_at) > Date.now()
+    );
     const role = profile.role === "admin" ? "admin" : profile.operational_role === "engineer" ? "ingeniero" : "operador";
-    const scopes = role === "ingeniero"
-      ? ["jobs.read.assigned", "materials.update.assigned", "labor.update.assigned", "jobs.close.assigned"]
-      : role === "operador"
-        ? ["jobs.read.assigned", "materials.update.assigned"]
-        : [];
+    const scopes = activeJobGrants.map((grant: any) => grant.action_key);
 
     const claims = {
       iss: Deno.env.get("LEASE_ISSUER") ?? url,
@@ -180,6 +183,7 @@ Deno.serve(async (req) => {
       offline_access: true,
       offline_scopes: scopes,
       permissions: activeGrants,
+      job_action_permissions: activeJobGrants,
     };
     const token = await signLease(claims);
     return json(200, { lease: token, server_time: now, expires_at: claims.exp, key_thumbprint: installation!.key_thumbprint });
