@@ -85,7 +85,7 @@ android {
 
     defaultConfig {
         applicationId = "com.danielitocode.facturador"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName

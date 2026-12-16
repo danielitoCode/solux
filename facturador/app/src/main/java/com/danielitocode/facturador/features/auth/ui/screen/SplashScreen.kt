@@ -34,6 +34,7 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.danielitocode.facturador.R
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Gate visual de sesión: Lottie + marca mientras se valida.
@@ -66,7 +67,7 @@ fun SplashScreen(
     var minElapsed by remember(minDisplayMs) { mutableStateOf(false) }
     LaunchedEffect(minDisplayMs) {
         minElapsed = false
-        delay(minDisplayMs)
+        delay(minDisplayMs.milliseconds)
         minElapsed = true
     }
     LaunchedEffect(isCheckingSession, minElapsed) {

@@ -1,54 +1,32 @@
 # =============================================================================
-# Facturador — R8 / ProGuard (release)
-# Crash al abrir suele ser: Room *_Impl, WorkManager Worker, serializers, Koin.
+# Facturador — R8 / ProGuard (release) — v2
+# FASE 1: corrige reglas invalidas/inutiles, añade las que faltaban y NO quita
+# los keeps amplios. FASE 2 (opcional) al final del archivo.
 # =============================================================================
 
 -keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions
--keepattributes RuntimeVisibleAnnotations,AnnotationDefault,*Annotation*
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
--keepattributes MetaData
-
-# No eliminar código “no usado” de forma agresiva en libs con reflexión
--dontwarn javax.annotation.**
--dontwarn org.codehaus.mojo.animal_sniffer.**
--dontwarn org.slf4j.**
--dontwarn kotlinx.atomicfu.**
 
 # -----------------------------------------------------------------------------
-# App (todo el package: DI modules, VMs, entidades, DTOs)
+# App (se mantiene entera en fase 1; estrechar en fase 2)
 # -----------------------------------------------------------------------------
 -keep class com.danielitocode.facturador.** { *; }
 -keep interface com.danielitocode.facturador.** { *; }
--keepclassmembers class com.danielitocode.facturador.** { *; }
 -keepnames class com.danielitocode.facturador.**
 
 # -----------------------------------------------------------------------------
 # Kotlin / coroutines
 # -----------------------------------------------------------------------------
 -keep class kotlin.Metadata { *; }
--keepclassmembers class kotlin.Metadata { public <methods>; }
--dontwarn kotlinx.coroutines.**
 -keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
--keepclassmembernames class kotlinx.** { volatile <fields>; }
 
 # -----------------------------------------------------------------------------
-# Kotlinx Serialization
+# Kotlinx Serialization (bloque oficial)
 # -----------------------------------------------------------------------------
--keepattributes *Annotation*, InnerClasses
--dontnote kotlinx.serialization.AnnotationsKt
-
--keep,includedescriptorclasses class com.danielitocode.facturador.**$$serializer { *; }
--keepclassmembers class com.danielitocode.facturador.** {
-    *** Companion;
-}
--keepclasseswithmembers class com.danielitocode.facturador.** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
-
--keep class kotlinx.serialization.** { *; }
--keepclassmembers class kotlinx.serialization.** { *; }
--keep class kotlinx.serialization.json.** { *; }
+-dontnote kotlinx.serialization.**
+-dontwarn kotlinx.serialization.internal.ClassValueReferences
 
 -if @kotlinx.serialization.Serializable class **
 -keepclassmembers class <1> {
@@ -57,93 +35,63 @@
 -if @kotlinx.serialization.Serializable class ** {
     static **$* *;
 }
--keepclassmembers class <2>$\w*Serializer {
-    *** INSTANCE;
+-keepclassmembers class <2>$<3> {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-if @kotlinx.serialization.Serializable class ** {
+    public static ** INSTANCE;
+}
+-keepclassmembers class <1> {
+    public static <1> INSTANCE;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers public class **$$serializer {
+    private ** descriptor;
+}
 
 # -----------------------------------------------------------------------------
-# Koin (+ KoinComponent en SyncWorker)
-# -----------------------------------------------------------------------------
--keep class org.koin.** { *; }
--keep interface org.koin.** { *; }
--keep class * implements org.koin.core.component.KoinComponent { *; }
--dontwarn org.koin.**
-
-# -----------------------------------------------------------------------------
-# Room 3 — Impl generadas por KSP (Class.forName al abrir DB)
+# Room 3 (Impl generadas por KSP + constructor de la base de datos)
 # -----------------------------------------------------------------------------
 -keep class * extends androidx.room3.RoomDatabase { *; }
+-keep class * implements androidx.room3.RoomDatabaseConstructor { *; }
 -keep @androidx.room3.Entity class * { *; }
 -keep @androidx.room3.Dao class * { *; }
--keep class * extends androidx.room3.SharedSQLiteStatement { *; }
 -keep class **.*_Impl { *; }
 -keep class **.*_Impl$* { *; }
--dontwarn androidx.room3.paging.**
 
 # -----------------------------------------------------------------------------
-# WorkManager — instancia SyncWorker por nombre de clase
+# WorkManager — SyncWorker se instancia por nombre de clase
 # -----------------------------------------------------------------------------
--keep class * extends androidx.work.Worker {
-    public <init>(android.content.Context,androidx.work.WorkerParameters);
-}
--keep class * extends androidx.work.CoroutineWorker {
-    public <init>(android.content.Context,androidx.work.WorkerParameters);
-}
--keep class * extends androidx.work.ListenableWorker {
-    public <init>(android.content.Context,androidx.work.WorkerParameters);
-}
 -keep class com.danielitocode.facturador.infrastructure.sync.SyncWorker {
     public <init>(android.content.Context,androidx.work.WorkerParameters);
-    *;
 }
 
 # -----------------------------------------------------------------------------
-# Supabase-kt + Ktor (+ ServiceLoader de engines)
+# Ktor + Supabase (el motor HTTP se descubre con ServiceLoader)
 # -----------------------------------------------------------------------------
--keep class io.github.jan.supabase.** { *; }
+-keep class * implements io.ktor.client.HttpClientEngineContainer { *; }
+-keepclassmembers class io.ktor.** { volatile <fields>; }
 -keep class io.ktor.** { *; }
--keep class io.ktor.client.engine.okhttp.** { *; }
--keep class io.ktor.client.engine.android.** { *; }
--dontwarn io.ktor.**
--dontwarn io.github.jan.supabase.**
+-keep class io.github.jan.supabase.** { *; }
 
--keepnames class kotlinx.serialization.internal.** { *; }
--keepclassmembers class * {
-    @kotlinx.serialization.SerialName <fields>;
-}
-
-# ServiceLoader / META-INF services
--keep class * implements java.util.ServiceLoader
--keepnames class * implements java.util.Iterator
+# dontwarn PUNTUALES. No usar io.ktor.** ni io.github.jan.supabase.**: ocultan
+# clases que faltan de verdad. Añade aqui solo lo que pida missing_rules.txt.
+-dontwarn java.lang.management.**
+-dontwarn org.slf4j.impl.StaticLoggerBinder
 
 # -----------------------------------------------------------------------------
-# Coil 3 / Lottie / OkHttp
+# Resto de librerias (de momento se mantienen igual que antes)
 # -----------------------------------------------------------------------------
+-keep class org.koin.** { *; }
+-keep class * implements org.koin.core.component.KoinComponent { *; }
 -keep class coil3.** { *; }
--dontwarn coil3.**
 -keep class com.airbnb.lottie.** { *; }
--dontwarn com.airbnb.lottie.**
 -keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
--dontwarn okhttp3.**
 -dontwarn okio.**
 
-# Recursos Lottie (raw)
--keepclassmembers class **.R$raw { public static <fields>; }
--keepclassmembers class **.R$drawable { public static <fields>; }
-
-# -----------------------------------------------------------------------------
-# Compose / lifecycle
-# -----------------------------------------------------------------------------
--dontwarn androidx.compose.**
--keep class androidx.compose.runtime.** { *; }
 -keep class * extends androidx.lifecycle.ViewModel { *; }
 -keep class * extends androidx.lifecycle.AndroidViewModel { *; }
 
-# -----------------------------------------------------------------------------
-# Parcelable / enums
-# -----------------------------------------------------------------------------
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;
 }
@@ -151,6 +99,16 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
-
-# BuildConfig
 -keep class com.danielitocode.facturador.BuildConfig { *; }
+
+# =============================================================================
+# FASE 2 (opcional, solo con la release ya estable; probar UNA a la vez)
+# Candidatas a quitar porque las librerias ya traen sus reglas:
+#   - -keep class okhttp3.**          (OkHttp)
+#   - -keep class coil3.**            (Coil 3)
+#   - -keep class com.airbnb.lottie.** (Lottie)
+#   - -keep class org.koin.**         (Koin)
+#   - ViewModel / AndroidViewModel
+# Y estrechar el keep de com.danielitocode.facturador.** a:
+#   @Serializable, entidades/DAOs Room, SyncWorker, BuildConfig.
+# =============================================================================
