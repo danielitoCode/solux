@@ -325,6 +325,8 @@ class AuthRepositoryImpl(
         val user = cachedUser ?: return false
         if (!user.isActive) return false
         if (cachedFromOfflineLease && offlineLeaseStore.validate(user.id) == null) return false
+        // ADMIN conserva acceso global a módulos; los demás roles requieren grants explícitos.
+        if (user.role == UserRole.ADMIN) return true
         val grant = cachedPermissions.find { it.featureKey == feature } ?: return false
         if (grant.expiresAt != null) {
             try {
