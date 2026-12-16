@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.reservations.di
 
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
@@ -117,13 +118,14 @@ val reservationsModule = module {
     factory { CloseJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
     factory { CancelJobFinancialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
 
-    viewModel { JobsListViewModel(getIncomingJobs = get()) }
+    viewModel { JobsListViewModel(getIncomingJobs = get(), hasJobActionPermission = get()) }
     viewModel { (reservationId: String) ->
         LaborEstimateEditorViewModel(
             reservationId = reservationId,
             observeEstimate = get(),
             saveLaborEstimate = get(),
-            getSessionUser = get()
+            getSessionUser = get(),
+            hasJobActionPermission = get()
         )
     }
     viewModel { (reservationId: String) ->
@@ -138,7 +140,8 @@ val reservationsModule = module {
             removeCustomerMaterial = get(),
             getSessionUser = get(),
             getWorkAccess = get(),
-            getReservation = get()
+            getReservation = get(),
+            hasJobActionPermission = get()
         )
     }
     viewModel { (reservationId: String) ->
@@ -150,7 +153,8 @@ val reservationsModule = module {
             assignEngineer = get(),
             setOperator = get(),
             getSessionUser = get(),
-            getWorkAccess = get()
+            getWorkAccess = get(),
+            hasJobActionPermission = get()
         )
     }
     viewModel { (jobId: String) ->
@@ -161,7 +165,8 @@ val reservationsModule = module {
             updateCriteria = get(),
             cancelJob = get(),
             getSessionUser = get(),
-            getWorkAccess = get()
+            getWorkAccess = get(),
+            hasJobActionPermission = get()
         )
     }
     viewModel { (reservationId: String) ->
@@ -171,7 +176,8 @@ val reservationsModule = module {
             addMaterial = get(),
             removeMaterial = get(),
             getSessionUser = get(),
-            getWorkAccess = get()
+            getWorkAccess = get(),
+            hasJobActionPermission = get()
         )
     }
     viewModel { (reservationId: String, status: ReservationStatus, onClosed: () -> Unit) ->
@@ -183,6 +189,7 @@ val reservationsModule = module {
             closeJob = get(),
             getSessionUser = get(),
             getWorkAccess = get(),
+            hasJobActionPermission = get(),
             onClosed = onClosed
         )
     }
@@ -193,6 +200,7 @@ val reservationsModule = module {
             cancelFinancial = get(),
             getSessionUser = get(),
             getWorkAccess = get(),
+            hasJobActionPermission = get(),
             onCancelled = onCancelled
         )
     }
