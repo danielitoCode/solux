@@ -93,7 +93,7 @@ class MutationQueue(
         if (!networkMonitor.isOnline()) return 0
         val currentActor = executor.currentUserId() ?: return 0
         if (expectedActorUserId != null && currentActor != expectedActorUserId) return 0
-        val batch = dao.listReady(max)
+        val batch = dao.listReady(actorUserId = currentActor, limit = max)
         var done = 0
         for (item in batch) {
             val actorBeforeMutation = executor.currentUserId() ?: return done
