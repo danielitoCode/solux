@@ -23,7 +23,9 @@ val financeModule = module {
             remote = get(),
             mutationQueue = get(),
             cache = get(),
-            networkMonitor = get()
+            networkMonitor = get(),
+            authRepository = get(),
+            cacheCleaner = get()
         )
     }
 
