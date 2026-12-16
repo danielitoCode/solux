@@ -133,14 +133,9 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun LoginRoute(
-    viewModel: AuthViewModel = koinViewModel(),
-    onAuthenticated: () -> Unit = {}
+    viewModel: AuthViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    if (state.isAuthenticated) {
-        onAuthenticated()
-    }
 
     LoginScreen(
         state = state,
