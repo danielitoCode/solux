@@ -43,7 +43,8 @@ val appModule = module {
             financeRemote = get(),
             reservationCache = get(),
             businessEstimateRemote = get(),
-            businessEstimateDao = get()
+            businessEstimateDao = get(),
+            cacheCleaner = get()
         )
     }
     single { SyncScheduler(context = androidContext()) }
