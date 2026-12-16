@@ -43,7 +43,6 @@ val authModule = module {
             signIn = get(),
             signOut = get(),
             getSessionUser = get(),
-            observeAuthState = get(),
             refreshSession = get()
         )
     }
