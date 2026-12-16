@@ -15,12 +15,13 @@ interface PendingMutationDao {
     @Query(
         """
         SELECT * FROM pending_mutations
-        WHERE status IN ('PENDING', 'FAILED')
+        WHERE actorUserId = :actorUserId
+          AND status IN ('PENDING', 'FAILED')
         ORDER BY createdAtMs ASC, id ASC
         LIMIT :limit
         """
     )
-    suspend fun listReady(limit: Int = 50): List<PendingMutationEntity>
+    suspend fun listReady(actorUserId: String, limit: Int = 50): List<PendingMutationEntity>
 
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE status IN ('PENDING', 'FAILED')")
     fun observePendingCount(): Flow<Int>
