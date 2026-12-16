@@ -127,12 +127,12 @@ Android is the primary operational application. Back office remains administrati
 
 **Objective:** Centralize session/token validation in the Splash gate. Login must never restore or refresh an existing session.
 
-- [ ] Cold start shows Splash while bootstrap validates token, profile, permissions, and eligible offline lease.
-- [ ] Valid session enters `AppNavShell`; missing/invalid session enters Login only after validation resolves.
-- [ ] Returning from background or device unlock revalidates an active session on `ON_RESUME`, with Splash covering the app during validation.
-- [ ] Login performs credential sign-in only; it does not call session restore/refresh or trigger navigation during composition.
-- [ ] Successful credential sign-in enters the shell without a second Splash validation.
-- [ ] Avoid duplicate validation on initial lifecycle resume and while another validation/login is running.
+- [x] Cold start shows Splash while bootstrap validates token, profile, permissions, and eligible offline lease. Source: `AuthViewModel.bootstrapSession()`.
+- [x] Valid session enters `AppNavShell`; missing/invalid session enters Login only after validation resolves. Source: `MainActivity.AuthGate`.
+- [x] Returning from background or device unlock revalidates an active session on `ON_RESUME`, with Splash covering the app during validation. Source: `MainActivity.AuthGate` + `AuthViewModel.revalidateSession()`.
+- [x] Login performs credential sign-in only; it does not call session restore/refresh or trigger navigation during composition. Removed auth-state restoration collector and compositional navigation callback.
+- [x] Successful credential sign-in enters the shell without a second Splash validation. Source: `AuthViewModel.submitLogin()`.
+- [x] Avoid duplicate validation on initial lifecycle resume and while another validation/login is running. First `ON_RESUME` is skipped; active validation/login guards remain.
 - [ ] Add/execute tests for valid, expired/revoked, offline-lease, login, and lifecycle-resume paths.
 
 **Exit criteria:** no Login frame while validation is pending; Login never initiates session validation; all navigation decisions originate from the session gate.
@@ -338,6 +338,8 @@ These are audit observations, not completed fixes. Revalidate against current br
 - [x] Backend policy now grants team-wide reads; Android cache remains scoped by `accessUserId` and is purged on account switch.
 
 ## Progress log
+| 2026-12-16 | Pre-Phase 2 / Session Gate — Splash validation | Moved foreground revalidation to `ON_RESUME`; limited revalidation to authenticated sessions; removed automatic auth-state observer restoration from ViewModel; removed LoginRoute navigation side effect. Source checks verified. Android tests/CI not executed. | `db05797303c54f81698bc90c0fc4a90aa4c46fa5`, `8ac307bdb0e6aeae3d83a74327e85787bb0dc2b6`, `14c037dcda84957e1b6e0763424e632074baa5b7`, `0d7da12a266e083866c52e83e44e5e240201538f` | Implementation committed; tests pending |
+
 | 2026-12-16 | Phase 1 / Android audit | Static audit completed for architecture, Android data sources/RPCs, session/lease, queue/sync, Room 14→15, calculations, closeout/charge/payment and PDF. Added ranked findings. No Android build/tests executed; no functional code changed. Remaining checklist items: exhaustive cache-cleaner/role-shortcut callsite trace, all calculator callers, partial-report flow. | `.roadmap/androidTechnicalAudit.md`; HEAD before audit `dc92665ba5ce7b39e8c032fc6be685aa2dee32af` | Audit documented; Phase 1 remains open |
 
 
