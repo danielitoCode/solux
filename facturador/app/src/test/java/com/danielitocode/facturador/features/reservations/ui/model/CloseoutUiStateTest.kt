@@ -21,7 +21,8 @@ class CloseoutUiStateTest {
         val state = CloseoutUiState(
             isLoading = false,
             preview = preview,
-            status = ReservationStatus.IN_PROGRESS
+            status = ReservationStatus.IN_PROGRESS,
+            hasClosePermission = true
         )
 
         assertTrue(state.canClose)
