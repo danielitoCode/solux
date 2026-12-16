@@ -64,6 +64,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var entries by remember { mutableStateOf(emptyList<InvoiceHistoryEntry>()) }
+    var sessionUserId by remember { mutableStateOf<String?>(null) }
     val generator = remember { InvoicePdfGenerator() }
     val scope = rememberCoroutineScope()
 
@@ -73,6 +74,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
         try {
             val user = getSessionUser().getOrThrow()
                 ?: error("Sesión no disponible")
+            sessionUserId = user.id
             entries = withContext(Dispatchers.IO) {
                 val reservations = database.reservationCacheDao().listAll(user.id)
                     .associateBy { it.id }
@@ -210,7 +212,7 @@ fun InvoiceHistoryRoute(onBack: () -> Unit) {
                         else {
                             val reservation = entry.reservation ?: error("Datos del trabajo no disponibles en este dispositivo.")
                             val preview = entry.preview ?: error("Snapshot de factura no disponible en este dispositivo.")
-                            generator.generate(context.filesDir, reservation, preview, user.id)
+                            generator.generate(context.filesDir, reservation, preview, sessionUserId ?: error("Sesión no disponible"))
                         }
                     }
                     sharePdf(context, pdf)
