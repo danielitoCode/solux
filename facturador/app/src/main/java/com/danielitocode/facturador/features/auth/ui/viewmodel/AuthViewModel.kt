@@ -3,7 +3,6 @@ package com.danielitocode.facturador.features.auth.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
-import com.danielitocode.facturador.features.auth.domain.usecases.ObserveAuthStateUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.RefreshSessionUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.SignInUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.SignOutUseCase
@@ -18,20 +17,14 @@ class AuthViewModel(
     private val signIn: SignInUseCase,
     private val signOut: SignOutUseCase,
     private val getSessionUser: GetSessionUserUseCase,
-    private val observeAuthState: ObserveAuthStateUseCase,
     private val refreshSession: RefreshSessionUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
-    /** Hasta que termine el primer bootstrap no dejamos que el flow cierre el gate. */
-    @Volatile
-    private var sessionBootstrapCompleted: Boolean = false
-
     init {
         bootstrapSession()
-        collectAuthState()
     }
 
     fun onEmailChange(value: String) {
@@ -145,7 +138,6 @@ class AuthViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingSession = true) }
             val result = getSessionUser()
-            sessionBootstrapCompleted = true
             result
                 .onSuccess { user ->
                     _uiState.update {
@@ -163,26 +155,6 @@ class AuthViewModel(
                         )
                     }
                 }
-        }
-    }
-
-    private fun collectAuthState() {
-        viewModelScope.launch {
-            observeAuthState().collect { user ->
-                // No cerrar el gate de splash: solo bootstrap / revalidate controlan isCheckingSession.
-                if (!sessionBootstrapCompleted || _uiState.value.isCheckingSession) {
-                    if (user != null) {
-                        _uiState.update { it.copy(user = user) }
-                    }
-                    return@collect
-                }
-                _uiState.update {
-                    it.copy(
-                        user = user,
-                        isLoading = false
-                    )
-                }
-            }
         }
     }
 
