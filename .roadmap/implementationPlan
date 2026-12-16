@@ -93,8 +93,8 @@ Android is the primary operational application. Back office remains administrati
 ### Session, permissions, and cache
 
 - [x] Trace sign-in, sign-out, session restore, offline lease restore, account switching, and token refresh.
-- [ ] Trace all calls to `UserScopedCacheCleaner` and identify every cache it deletes.
-- [ ] Trace `AuthRepositoryImpl.hasFeature()` and all role shortcuts; specifically verify Admin bypass behavior.
+- [x] Trace all calls to `UserScopedCacheCleaner` and identify every cache it deletes. Inventory: `AppModule`, `AuthRepositoryImpl`, `ReservationWorkRepositoryImpl`, `BusinessEstimateRepositoryImpl`; current methods only maintain owner metadata and do not delete Room/files.
+- [x] Trace `AuthRepositoryImpl.hasFeature()` and all role shortcuts; specifically verify Admin bypass behavior. `hasFeature()` retains module-level Admin bypass; `hasJobActionPermission()` requires explicit action grant. See `.roadmap/androidTechnicalAudit.md` §11.
 - [x] Trace permission grant loading, expiry, invalidation, and offline behavior. Android currently loads only `user_permissions`, not `job_action_permissions`.
 - [x] Identify user-specific state versus shared team data; current cache ownership/purge behavior conflicts with approved shared-team model.
 
@@ -110,10 +110,10 @@ Android is the primary operational application. Back office remains administrati
 
 ### Business calculations and documents
 
-- [ ] Locate labor calculation implementation and every caller.
+- [x] Locate labor calculation implementation and every caller. `LaborPricingCalculator` has one production caller: `LaborEstimateEditorViewModel`; forecast calculator caller also inventoried.
 - [x] Locate material estimate formulas, catalog selection, support-material calculation, and roof-specific rules; formula tests exist.
 - [x] Trace estimate, actual consumption, closure, charge, and payment persistence separately.
-- [ ] Trace partial report and final invoice generation, local storage, sharing, and pending-sync labeling.
+- [x] Trace partial report and final invoice generation, local storage, sharing, and pending-sync labeling. No partial report flow or pending PDF label exists; final PDF flow and gap documented in audit §11.
 
 **Exit criteria**
 - [x] Dependency map and data ownership map documented in `.roadmap/androidTechnicalAudit.md`.
@@ -126,7 +126,7 @@ Android is the primary operational application. Back office remains administrati
 ## Phase 2 — Identity, authorization, and shared local data
 
 - [ ] Implement the approved permission matrix in the domain layer.
-- [x] Remove implicit Admin access to operational features; use explicit grants. Admin bypass removed; explicit jobs.* grants loaded into session.
+- [ ] Keep module visibility separate from operational action grants. `hasFeature()` retains module-level Admin bypass; `hasJobActionPermission()` requires explicit `jobs.*` grants. Product/policy alignment and role-matrix tests remain pending.
 - [ ] Keep global back-office role and operational role distinct.
 - [x] Separate session/user-specific cache cleanup from shared business-data retention. Cache cleaner no longer deletes Room rows or local invoice files.
 - [x] Remove account-owner switching behavior that deletes shared team records. Cache ownership is metadata only; operational cache queries are team-wide.
@@ -338,3 +338,6 @@ These are audit observations, not completed fixes. Revalidate against current br
 | 2026-12-16 | Phase 0 / Authorization | Added migration 042: action catalog, per-user grants with expiry/revocation/audit, role compatibility, assignment/state-aware helper, trigger enforcement for reservations, assignments, estimates, consumption, close/cancel, and private attachments. Backfilled approved defaults for active users. Updated admin-create-user to provision defaults or explicit jobPermissions through admin RPC. Updated business policy and backend mapping. No remote migration, deploy, SQL tests, Android UI integration, or offline-lease update performed. | Migration `042_persistent_job_action_permissions.sql`; Edge Function `admin-create-user/index.ts`; commits `033a43c41a9997f628f9a960a3261f3e995d069f`, `20da252b6be89b2e39ae1a960cd417599c4992f7`, `2c04ffc8394ae2576774d7d5be60e43de37ead83`, `fadf53821b3b3137dde1876b7ad005a29b10d7be`, `2d1773b151ecaf47b6db404dcc129888bafb4cee`, `996bd7fea39abaed98f16bedf314a03e39d5b30a`, `36553f22df7db77a6b5bab0482a176833a525764`, `7c9ccebe19e15bef1e4d297da9a706a9460aa6e6`, `dd944a9f983eca2d9bf716e6d5c0fa8f90adcd76`, `cf6053cbe35a5414fa1af472692b0c1b13f1537f`; policy commits `e0c56c3e9a091ec315376b0ffef96e776b64973f`, `850a1ec6d679eed02d7258112102a9a28ff470af`, `e41ff73477e38088fa04f745cdf90ff5739dc375` | Branch implementation; validation pending |
 
 | 2026-12-16 | Phase 1 / Android grants | Integrated `HasJobActionPermissionUseCase` into reservation ViewModels and DI. Gated `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, and `jobs.cancel`. Split forecast/budget panel from real-consumption panel; close/cancel controls now reflect grants. Android CI queued; no build/test result yet. Attachments grant has no corresponding Android control in current flow. | HEAD `483f31da9d8abc0f503526c1cfdb28d1af52843d`; CI Android run `49893984774` | Code integrated; Android validation pending |
+
+
+| 2026-12-16 | Phase 1 / Technical audit and baseline | Completed remaining static traces: all `UserScopedCacheCleaner` consumers and behavior; module-level Admin bypass versus explicit `jobs.*` action grants; all production callers of labor/forecast calculators; partial-report absence and final PDF storage/sharing/sync behavior; Room migration chain 3→15 and missing schema/migration tests. Android CI on HEAD `876a4bc`: Unit tests + assemble debug SUCCESS; workflow CI run 1910 SUCCESS; Android CI run 531 SUCCESS. No local Gradle, instrumented/E2E, Room upgrade, or remote Supabase tests executed. | `.roadmap/androidTechnicalAudit.md` §11; HEAD `876a4bccc75dbad56940278e78cb0c67ad3d9cb5`; Android CI run `49903121900`; CI run `49903121764` | Phase 1 audit complete; runtime/backend validation remains in Phase 2/8 |
