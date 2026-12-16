@@ -15,7 +15,6 @@ import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.sync.PendingMutationDao
 import com.danielitocode.facturador.infrastructure.sync.ActorSessionLock
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
