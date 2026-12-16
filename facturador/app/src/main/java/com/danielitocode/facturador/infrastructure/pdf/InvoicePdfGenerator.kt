@@ -18,13 +18,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class InvoicePdfGenerator {
-    fun existingFile(filesDir: File, reservationId: String): File =
-        File(File(filesDir, "invoices"), "Factura_SOLUX_${safeName(reservationId)}.pdf")
+    fun existingFile(filesDir: File, reservationId: String, userId: String): File =
+        File(File(File(filesDir, "invoices"), safeName(userId)), "Factura_SOLUX_${safeName(reservationId)}.pdf")
 
     fun generate(
         filesDir: File,
         reservation: Reservation,
         preview: CloseoutPreview,
+        userId: String,
         branding: InvoiceBranding = InvoiceBranding()
     ): File {
         val closeout = requireNotNull(preview.closeout) { "El trabajo todavía no tiene cierre confirmado." }
@@ -32,7 +33,7 @@ class InvoicePdfGenerator {
             "No existe snapshot confirmado de consumo. No se puede emitir factura."
         }
 
-        val output = existingFile(filesDir, reservation.id)
+        val output = existingFile(filesDir, reservation.id, userId)
         output.parentFile?.mkdirs()
         val document = PdfDocument()
         try {
