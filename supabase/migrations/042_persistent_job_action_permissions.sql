@@ -280,7 +280,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path=public
-as $
+as $$
 begin
  if (old.role is distinct from new.role)
     or (old.operational_role is distinct from new.operational_role)
@@ -298,7 +298,7 @@ begin
  end if;
  return new;
 end;
-$;
+$$;
 
 drop trigger if exists revoke_incompatible_job_action_grants on public.profiles;
 create trigger revoke_incompatible_job_action_grants
@@ -514,7 +514,7 @@ returns public.reservations
 language plpgsql
 security definer
 set search_path=public
-as $
+as $$
 declare
  v_reservation public.reservations;
 begin
@@ -556,7 +556,7 @@ begin
  ) returning * into v_reservation;
  return v_reservation;
 end;
-$;
+$$;
 
 create or replace function public.admin_assign_reservation_engineer(
  p_reservation_id uuid,
@@ -566,7 +566,7 @@ returns void
 language plpgsql
 security definer
 set search_path=public
-as $
+as $$
 declare
  v_previous uuid;
  v_status public.reservation_status;
@@ -614,7 +614,7 @@ begin
    values(p_reservation_id,auth.uid(),'engineer_assigned',p_engineer_id);
  end if;
 end;
-$;
+$$;
 
 create or replace function public.engineer_set_reservation_operator(
  p_reservation_id uuid,
@@ -625,7 +625,7 @@ returns void
 language plpgsql
 security definer
 set search_path=public
-as $
+as $$
 declare
  v_status public.reservation_status;
  v_assignment_id uuid;
@@ -670,7 +670,7 @@ begin
    end if;
  end if;
 end;
-$;
+$$;
 
 create or replace function public.admin_update_reservation_status(
  p_reservation_id uuid,
@@ -680,7 +680,7 @@ returns public.reservations
 language plpgsql
 security definer
 set search_path=public
-as $
+as $$
 declare
  v_reservation public.reservations;
  v_action text;
@@ -705,7 +705,7 @@ begin
  if not found then raise exception 'reservation_not_found'; end if;
  return v_reservation;
 end;
-$;
+$$;
 
 revoke all on function public.admin_create_reservation(uuid,text,text,text,text,date,text,text,text) from public,anon;
 grant execute on function public.admin_create_reservation(uuid,text,text,text,text,date,text,text,text) to authenticated;
