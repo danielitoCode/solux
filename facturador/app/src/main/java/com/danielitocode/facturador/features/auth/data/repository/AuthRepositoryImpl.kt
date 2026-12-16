@@ -100,13 +100,15 @@ class AuthRepositoryImpl(
             error("pending_mutations_must_sync_before_logout")
         }
         suppressOfflineRestore = true
+        var remoteSignedOut = false
         try {
             remote.signOut()
-            cacheCleaner.clear()
+            remoteSignedOut = true
             offlineLeaseStore.clear()
+            cacheCleaner.clear()
             mutex.withLock { invalidateCache() }
         } catch (error: Throwable) {
-            suppressOfflineRestore = false
+            if (!remoteSignedOut) suppressOfflineRestore = false
             throw error
         }
     }
