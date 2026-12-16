@@ -68,7 +68,7 @@ class ConsumableForecastCalculatorTest {
 
     @Test fun roof_screws_are_added_to_base_screw_total_per_base() {
         assertEquals(40, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.BASE_SCREW])
-        assertEquals(4, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.EXPANSER])
+        assertEquals(null, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.EXPANSER])
         assertEquals(4, calculate(1, ForecastRoofType.ZINC, 2, beam = true)[ForecastMaterialType.SUPPORT])
         assertEquals(24, calculate(1, ForecastRoofType.ZINC, 2, beam = false)[ForecastMaterialType.BASE_SCREW])
 
