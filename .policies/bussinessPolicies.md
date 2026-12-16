@@ -29,6 +29,25 @@ Android utiliza exactamente tres roles operativos: **Administrador**, **Ingenier
 - Los roles globales `admin`, `support` y `sales` del back office se conservan separados del rol operativo Android. El rol global `admin` permite administración y consulta global, pero no concede por sí mismo permisos de modificación operativa. `support` y `sales` mantienen lectura administrativa global y no reciben permisos operativos por defecto. La identidad global no sustituye los grants operativos.
 - Las operaciones pendientes sin conexión conservan identidad, trabajo, operación y versión. El servidor revalida asignación y permisos al sincronizar. Si cambiaron, rechaza la operación sin reintentos infinitos.
 
+### 2.1. Matriz explícita de lectura y acciones
+
+| Acción | Administrador | Ingeniero responsable | Operador asignado |
+|---|---|---|---|
+| Consultar cualquier trabajo y todos sus datos operativos | Sí | Sí | Sí |
+| Crear trabajo | Sí | No | No |
+| Asignar o reasignar Ingeniero | Sí | No | No |
+| Asignar o retirar Operadores | No | Sí, en sus trabajos | No |
+| Modificar mano de obra, precios y presupuesto no consumible | No | Sí, en sus trabajos | No |
+| Crear o modificar previsión inicial | No | Sí, en sus trabajos | No |
+| Registrar, modificar o retirar consumibles reales | No | No | Sí, en trabajos asignados |
+| Cambiar estado o cerrar trabajo | No | Sí, en sus trabajos | No |
+| Corrección administrativa de datos operativos | No por defecto | No fuera de su ámbito | No |
+
+Los permisos de lectura son de equipo y no dependen de asignación. Los permisos de escritura requieren rol, acción y contexto válidos. No existen permisos operativos implícitos por ser Administrador. Cualquier futura excepción de corrección administrativa requiere grant explícito, actor, motivo e historial; esta política no concede ese grant a ningún rol por defecto.
+
+Claves funcionales de permiso: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.admin_correction`. Son identificadores funcionales documentales; su correspondencia con grants, RPC y políticas RLS del backend queda pendiente de auditoría y validación antes de implementar.
+
+
 ## 3. Estados y cierre del trabajo
 
 Estados de trabajo existentes:
