@@ -74,7 +74,6 @@ class AuthRepositoryImpl(
             error("pending_mutations_must_sync_before_login")
         }
         mutex.withLock { invalidateCache() }
-        cacheCleaner.clear()
         remote.signIn(email, password)
         suppressOfflineRestore = false
         val userId = remote.currentUserId()
@@ -83,9 +82,9 @@ class AuthRepositoryImpl(
         if (previousLeaseUserId != null && previousLeaseUserId != userId) {
             offlineLeaseStore.clear()
         }
+        cacheCleaner.ensureOwner(userId)
         val profile = remote.getProfile(userId)
             ?: error("Perfil staff no encontrado o inactivo")
-        cacheCleaner.ensureOwner(userId)
         val user = profile.toDomain()
         val permissions = loadPermissions(userId)
         mutex.withLock { writeCache(user, permissions) }
