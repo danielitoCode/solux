@@ -13,6 +13,25 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface BusinessEstimateDao {
+    @Transaction
+    suspend fun clearAll() {
+        clearLaborEstimates()
+        clearConsumableEstimates()
+        clearCustomerProvidedMaterials()
+        clearSyncStates()
+    }
+
+    @Query("DELETE FROM labor_estimates")
+    suspend fun clearLaborEstimates()
+
+    @Query("DELETE FROM reservation_consumable_estimates")
+    suspend fun clearConsumableEstimates()
+
+    @Query("DELETE FROM customer_provided_materials")
+    suspend fun clearCustomerProvidedMaterials()
+
+    @Query("DELETE FROM business_estimate_sync_state")
+    suspend fun clearSyncStates()
     @Query("SELECT * FROM labor_estimates WHERE reservationId = :reservationId ORDER BY id DESC")
     suspend fun getLaborEstimates(reservationId: String): List<LaborEstimateEntity>
 
