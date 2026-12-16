@@ -101,8 +101,8 @@ class AuthRepositoryImpl(
         }
         suppressOfflineRestore = true
         try {
-            cacheCleaner.clear()
             remote.signOut()
+            cacheCleaner.clear()
             offlineLeaseStore.clear()
             mutex.withLock { invalidateCache() }
         } catch (error: Throwable) {
