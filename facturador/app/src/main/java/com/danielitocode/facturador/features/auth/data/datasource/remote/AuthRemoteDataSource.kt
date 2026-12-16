@@ -31,11 +31,15 @@ class AuthRemoteDataSource(
 
     suspend fun currentUserId(): String? {
         if (!clientProvider.isConfigured) return null
+        // Auth carga sesión persistida de forma asíncrona al crear SupabaseClient.
+        // No interpretar currentUserOrNull() == null como logout antes de terminar esa carga.
+        client.auth.awaitInitialization()
         return client.auth.currentUserOrNull()?.id
     }
 
     suspend fun currentAccessToken(): String? {
         if (!clientProvider.isConfigured) return null
+        client.auth.awaitInitialization()
         return client.auth.currentSessionOrNull()?.accessToken
     }
 
