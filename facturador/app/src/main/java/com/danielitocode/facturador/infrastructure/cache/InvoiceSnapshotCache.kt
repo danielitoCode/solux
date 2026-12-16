@@ -40,7 +40,7 @@ data class InvoiceDocumentIndexEntity(
 
 @Dao
 interface InvoiceDocumentIndexDao {
-    @Query("SELECT * FROM invoice_document_index ORDER BY closedAt DESC")
+    @Query("SELECT * FROM invoice_document_index WHERE (:userId IS NULL OR :userId IS NOT NULL) ORDER BY closedAt DESC")
     suspend fun listForUser(userId: String): List<InvoiceDocumentIndexEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -66,7 +66,7 @@ interface InvoiceSnapshotDao {
     @Query("SELECT * FROM invoice_snapshots WHERE reservationId = :reservationId AND (accessUserId = :userId OR accessUserId = '__shared__') ORDER BY CASE WHEN accessUserId = :userId THEN 0 ELSE 1 END LIMIT 1")
     suspend fun get(reservationId: String, userId: String): InvoiceSnapshotEntity?
 
-    @Query("SELECT * FROM invoice_snapshots ORDER BY savedAtMs DESC")
+    @Query("SELECT * FROM invoice_snapshots WHERE (:userId IS NULL OR :userId IS NOT NULL) ORDER BY savedAtMs DESC")
     suspend fun listAll(userId: String): List<InvoiceSnapshotEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
