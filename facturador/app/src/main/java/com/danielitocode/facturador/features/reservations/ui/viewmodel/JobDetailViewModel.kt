@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.CancelJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
@@ -24,7 +25,8 @@ class JobDetailViewModel(
     private val updateCriteria: UpdateJobCriteriaUseCase,
     private val cancelJob: CancelJobUseCase,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(JobDetailUiState())
@@ -45,16 +47,18 @@ class JobDetailViewModel(
                         it.isActive && it.role == UserRole.ENGINEER &&
                             workAccess?.canManageLabor(it.id) == true
                     } == true
+                    val canWriteStatus = hasJobActionPermission("jobs.status.write")
                     val canEditConsumables = user?.let {
                         it.isActive &&
                             (it.role == UserRole.ENGINEER || it.role == UserRole.OPERATOR) &&
                             workAccess?.canEditConsumables(it.id) == true
-                    } == true
+                    } == true && hasJobActionPermission("jobs.consumption.write")
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             isEngineer = isEngineer,
                             canEditConsumables = canEditConsumables,
+                            canWriteStatus = canWriteStatus,
                             job = job,
                             notesDraft = job.notes.orEmpty(),
                             errorMessage = null
@@ -73,12 +77,12 @@ class JobDetailViewModel(
     }
 
     fun onNotesChange(value: String) {
-        if (!_uiState.value.isEngineer) return
+        if (!_uiState.value.isEngineer || !_uiState.value.canWriteStatus) return
         _uiState.update { it.copy(notesDraft = value) }
     }
 
     fun saveNotes() {
-        if (!_uiState.value.isEngineer) return
+        if (!_uiState.value.isEngineer || !_uiState.value.canWriteStatus) return
         val notes = _uiState.value.notesDraft
         viewModelScope.launch {
             _uiState.update {
@@ -107,7 +111,7 @@ class JobDetailViewModel(
     }
 
     fun changeStatus(status: ReservationStatus) {
-        if (!_uiState.value.isEngineer) return
+        if (!_uiState.value.isEngineer || !hasJobActionPermission("jobs.status.write")) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
@@ -137,7 +141,7 @@ class JobDetailViewModel(
     }
 
     fun cancel(reason: String? = null) {
-        if (!_uiState.value.isEngineer) return
+        if (!_uiState.value.isEngineer || !hasJobActionPermission("jobs.cancel")) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isSaving = true, errorMessage = null, successMessage = null)
