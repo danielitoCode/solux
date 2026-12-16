@@ -71,10 +71,10 @@ Android is the primary operational application. Back office remains administrati
 - Back-office support/sales: administrative global read only; no operational mutation by default.
 
 **Exit criteria**
-- [ ] Policy has no contradictory read-access rule.
-- [ ] Role/action matrix is explicit and approved.
+- [x] Policy has no contradictory read-access rule.
+- [x] Role/action matrix is explicit and approved in the business policy.
 - [ ] Backend and Android permission identifiers have a documented mapping.
-- [ ] No unresolved business rule is silently assumed.
+- [x] No unresolved business rule is silently assumed; backend mapping is tracked as an explicit blocker.
 
 **Evidence:** policy commit, permission matrix, backend RPC/RLS references, acceptance scenario list.
 
@@ -320,4 +320,4 @@ These are audit observations, not completed fixes. Revalidate against current br
 | Date | Phase | Change / verification | Commit or evidence | Status |
 |---|---|---|---|---|
 | 2026-12-16 | Planning | Initial step-by-step plan documented. No implementation or tests performed. | `2dff6fc743ff32c6caf417825696cc6c7d8bc2d6` | Recorded |
-| 2026-12-16 | Phase 0 | Confirmed shared team read visibility and role/action matrix; updated business policy and acceptance scenarios. Backend RPC/RLS mapping and validation remain pending. | Policy commits `8f4c8fc4b1725797f958d2b59bccbeb55a0f595e`, `1f941e24782e2d10c0f3cbf868780e78c3d95397`; plan update pending | Policy documented; backend pending |
+| 2026-12-16 | Phase 0 | Confirmed shared team read visibility and role/action matrix; updated business policy and acceptance scenarios. Backend RPC/RLS mapping and validation remain pending. | Policy commits `8f4c8fc4b1725797f958d2b59bccbeb55a0f595e`, `1f941e24782e2d10c0f3cbf868780e78c3d95397`; plan commit `46078d61fdb4e649f8554aa274610e0ddce16886` | Policy documented; backend pending |
