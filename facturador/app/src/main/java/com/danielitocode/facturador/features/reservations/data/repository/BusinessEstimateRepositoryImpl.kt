@@ -131,6 +131,7 @@ class BusinessEstimateRepositoryImpl(
                 customerProvidedMaterials = customerMaterials.map { it.toDomain() }
             )
         }.onStart {
+            requireCacheOwner()
             runCatching { refreshFromRemote(reservationId) }
         }
     }
