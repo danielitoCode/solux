@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.reservations.ui.model.CloseoutUiState
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobCloseoutViewModel
 import com.danielitocode.facturador.infrastructure.pdf.InvoicePdfGenerator
@@ -64,9 +65,11 @@ fun JobCloseoutPanel(
     var generatingInvoice by remember { mutableStateOf(false) }
     var invoiceError by remember { mutableStateOf<String?>(null) }
     val generator = remember { InvoicePdfGenerator() }
+    val getSessionUser: GetSessionUserUseCase = koinInject()
+    var invoiceUserId by remember { mutableStateOf<String?>(null) }
     val brandingProvider = remember(context) { InvoiceBrandingProvider(context) }
-    val savedInvoice = remember(reservationId, state.closeout?.id, state.status) {
-        generator.existingFile(context.filesDir, reservationId)
+    val savedInvoice = remember(reservationId, state.closeout?.id, state.status, invoiceUserId) {
+        invoiceUserId?.let { generator.existingFile(context.filesDir, reservationId, it) }
     }
 
     LaunchedEffect(status) {
@@ -86,6 +89,8 @@ fun JobCloseoutPanel(
             scope.launch {
                 generatingInvoice = true
                 try {
+                    val userId = getSessionUser().getOrThrow()?.id ?: error("Sesión no disponible")
+                    invoiceUserId = userId
                     val file = withContext(Dispatchers.IO) {
                         if (state.canGenerateInvoice) {
                             val branding = brandingProvider.load()
@@ -93,10 +98,11 @@ fun JobCloseoutPanel(
                                 context.filesDir,
                                 requireNotNull(state.reservation),
                                 requireNotNull(state.preview),
+                                userId,
                                 branding
                             )
                         } else {
-                            savedInvoice.takeIf(File::exists)
+                            savedInvoice?.takeIf(File::exists)
                                 ?: error("Factura no disponible sin conexión. Genérela cuando el cierre esté sincronizado.")
                         }
                     }
@@ -121,7 +127,7 @@ fun JobCloseoutPanel(
         },
         generatingInvoice = generatingInvoice,
         invoiceError = invoiceError,
-        hasSavedInvoice = savedInvoice.exists(),
+        hasSavedInvoice = savedInvoice?.exists() == true,
         modifier = modifier
     )
 }
