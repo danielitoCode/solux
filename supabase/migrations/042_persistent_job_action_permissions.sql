@@ -338,7 +338,8 @@ begin
       and not public.has_job_action_permission('jobs.assign_engineer',null) then
      raise exception 'job_action_forbidden: jobs.assign_operators';
    end if;
-   return case when tg_op='DELETE' then old else new end;
+   if tg_op='DELETE' then return old; end if;
+   return new;
  elsif tg_table_name='reservation_assignment_events' then
    v_reservation_id := new.reservation_id;
    if new.event_type in ('engineer_assigned','engineer_removed') then
@@ -367,7 +368,8 @@ begin
    raise exception 'job_action_forbidden: jobs.budget.write';
  end if;
 
- return case when tg_op='DELETE' then old else new end;
+ if tg_op='DELETE' then return old; end if;
+ return new;
 end;
 $$;
 
