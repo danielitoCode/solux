@@ -406,7 +406,7 @@ begin
  if not public.has_job_action_permission(v_action,v_reservation_id) then
    raise exception 'job_action_forbidden: %',v_action;
  end if;
- if tg_table_name in ('labor_estimates','reservation_consumable_estimates','customer_provided_materials')
+ if tg_table_name in ('labor_estimates','reservation_consumable_estimates','customer_provided_materials','business_estimate_sync_state')
     and not public.has_job_action_permission('jobs.budget.write',v_reservation_id) then
    raise exception 'job_action_forbidden: jobs.budget.write';
  end if;
