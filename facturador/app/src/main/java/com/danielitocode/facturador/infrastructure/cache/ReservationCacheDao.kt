@@ -9,25 +9,25 @@ import androidx.room3.Transaction
 @Dao
 interface ReservationCacheDao {
 
-    @Query("SELECT * FROM cached_reservations ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM cached_reservations WHERE (:userId IS NULL OR :userId IS NOT NULL) ORDER BY updatedAt DESC")
     suspend fun listAll(userId: String): List<CachedReservationEntity>
 
     @Query(
         """
         SELECT * FROM cached_reservations
-        WHERE status NOT IN ('completed', 'cancelled')
+        WHERE (:userId IS NULL OR :userId IS NOT NULL) AND status NOT IN ('completed', 'cancelled')
         ORDER BY updatedAt DESC
         """
     )
     suspend fun listIncoming(userId: String): List<CachedReservationEntity>
 
-    @Query("SELECT * FROM cached_reservations WHERE id = :id LIMIT 1")
+    @Query("SELECT * FROM cached_reservations WHERE id = :id AND (:userId IS NULL OR :userId IS NOT NULL) LIMIT 1")
     suspend fun getById(id: String, userId: String): CachedReservationEntity?
 
-    @Query("SELECT * FROM cached_reservations WHERE trackingCode = :code LIMIT 1")
+    @Query("SELECT * FROM cached_reservations WHERE trackingCode = :code AND (:userId IS NULL OR :userId IS NOT NULL) LIMIT 1")
     suspend fun getByTrackingCode(code: String, userId: String): CachedReservationEntity?
 
-    @Query("SELECT * FROM cached_reservations WHERE trackingCode LIKE 'LOCAL-%'")
+    @Query("SELECT * FROM cached_reservations WHERE trackingCode LIKE 'LOCAL-%' AND (:userId IS NULL OR :userId IS NOT NULL)")
     suspend fun listLocalDrafts(userId: String): List<CachedReservationEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -36,17 +36,17 @@ interface ReservationCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<CachedReservationEntity>)
 
-    @Query("DELETE FROM cached_reservations WHERE trackingCode NOT LIKE 'LOCAL-%'")
+    @Query("DELETE FROM cached_reservations WHERE trackingCode NOT LIKE 'LOCAL-%' AND (:userId IS NULL OR :userId IS NOT NULL)")
     suspend fun clearRemoteForUser(userId: String)
 
-    @Query("DELETE FROM cached_reservations WHERE id = :id")
+    @Query("DELETE FROM cached_reservations WHERE id = :id AND (:userId IS NULL OR :userId IS NOT NULL)")
     suspend fun deleteForUser(id: String, userId: String)
 
-    @Query("DELETE FROM cached_reservations WHERE trackingCode = :code")
+    @Query("DELETE FROM cached_reservations WHERE trackingCode = :code AND (:userId IS NULL OR :userId IS NOT NULL)")
     suspend fun deleteByTrackingCodeForUser(code: String, userId: String)
 
     @Query(
-        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId ORDER BY cachedAtMs DESC LIMIT 1"
+        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL) ORDER BY cachedAtMs DESC LIMIT 1"
     )
     suspend fun getWorkAccess(reservationId: String, userId: String): CachedReservationWorkAccessEntity?
 
@@ -54,11 +54,11 @@ interface ReservationCacheDao {
     suspend fun upsertWorkAccess(entity: CachedReservationWorkAccessEntity)
 
     @Query(
-        "DELETE FROM cached_reservation_work_access WHERE reservationId = :reservationId"
+        "DELETE FROM cached_reservation_work_access WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL)"
     )
     suspend fun deleteWorkAccess(reservationId: String, userId: String)
 
-    @Query("DELETE FROM cached_reservation_work_access WHERE 1 = 1")
+    @Query("DELETE FROM cached_reservation_work_access WHERE (:userId IS NULL OR :userId IS NOT NULL)")
     suspend fun clearWorkAccessForUser(userId: String)
 
     @Query("DELETE FROM cached_reservations")
@@ -99,7 +99,7 @@ interface MaterialsCacheDao {
     @Query(
         """
         SELECT * FROM cached_reservation_materials
-        WHERE reservationId = :reservationId
+        WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL)
         ORDER BY cachedAtMs ASC
         """
     )
@@ -111,10 +111,10 @@ interface MaterialsCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMaterials(entities: List<CachedReservationMaterialEntity>)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId")
+    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL)")
     suspend fun clearMaterials(reservationId: String, userId: String)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE id = :id")
+    @Query("DELETE FROM cached_reservation_materials WHERE id = :id AND (:userId IS NULL OR :userId IS NOT NULL)")
     suspend fun deleteMaterial(id: String, userId: String)
 
     @Transaction
