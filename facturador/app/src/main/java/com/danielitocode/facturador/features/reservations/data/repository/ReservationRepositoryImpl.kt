@@ -9,6 +9,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.Reserv
 import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
+import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.cache.CachedReservationWorkAccessEntity
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationWorkAccess
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
@@ -25,7 +26,8 @@ class ReservationRepositoryImpl(
     private val remote: ReservationRemoteDataSource,
     private val cache: ReservationCacheDao,
     private val networkMonitor: NetworkMonitor,
-    private val mutationQueue: MutationQueue
+    private val mutationQueue: MutationQueue,
+    private val cacheCleaner: UserScopedCacheCleaner
 ) : ReservationRepository {
 
 
@@ -56,7 +58,7 @@ class ReservationRepositoryImpl(
     }
 
     override suspend fun getWorkAccess(reservationId: String): Result<ReservationWorkAccess> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         if (!networkMonitor.isOnline()) {
             return@runCatching cache.getWorkAccess(reservationId, userId)?.let { cached ->
                 ReservationWorkAccess(
@@ -120,7 +122,7 @@ class ReservationRepositoryImpl(
     override suspend fun assignEngineer(reservationId: String, engineerId: String?): Result<Unit> =
         runCatching {
             remote.assignEngineer(reservationId, engineerId)
-            remote.currentUserId()?.let { cache.deleteWorkAccess(reservationId, it) }
+            cache.deleteWorkAccess(reservationId, currentUserId())
         }
 
     override suspend fun setOperator(
@@ -129,11 +131,11 @@ class ReservationRepositoryImpl(
         assigned: Boolean
     ): Result<Unit> = runCatching {
         remote.setOperator(reservationId, operatorId, assigned)
-        remote.currentUserId()?.let { cache.deleteWorkAccess(reservationId, it) }
+        cache.deleteWorkAccess(reservationId, currentUserId())
     }
 
     override suspend fun getIncoming(): Result<List<Reservation>> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         if (networkMonitor.isOnline()) {
             try {
                 val remoteList = remote.listAll().map { it.toDomain() }
@@ -158,7 +160,7 @@ class ReservationRepositoryImpl(
     }
 
     override suspend fun getById(id: String): Result<Reservation> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         if (networkMonitor.isOnline()) {
             try {
                 val dto = remote.getById(id)
@@ -186,7 +188,7 @@ class ReservationRepositoryImpl(
     }
 
     override suspend fun getByTrackingCode(code: String): Result<Reservation> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         if (networkMonitor.isOnline()) {
             try {
                 val dto = remote.getByTrackingCode(code)
@@ -222,7 +224,7 @@ class ReservationRepositoryImpl(
         require(input.preferredDate.isNotBlank()) { "Fecha obligatoria" }
         require(input.preferredTimeSlot.isNotBlank()) { "Horario obligatorio" }
 
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         val now = OffsetDateTime.now().toString()
         val local = Reservation(
             id = input.id,
@@ -305,7 +307,7 @@ class ReservationRepositoryImpl(
         serviceCategory: String?,
         assignedTo: String?
     ): Result<Reservation> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         require(assignedTo == null) { "La asignación de Ingeniero requiere RPC de asignación" }
         val fields = buildMap<String, Any?> {
             if (notes != null) put("notes", notes)
@@ -326,7 +328,7 @@ class ReservationRepositoryImpl(
     }
 
     override suspend fun cancel(id: String, reason: String?): Result<Reservation> = runCatching {
-        val userId = remote.currentUserId() ?: error("Sesión no disponible")
+        val userId = currentUserId()
         val fields = buildMap<String, Any?> {
             put("status", ReservationStatus.CANCELLED.toDb())
             if (reason != null) put("notes", reason)
