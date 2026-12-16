@@ -11,6 +11,7 @@ import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseClient
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
+import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.sync.PendingMutationDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,8 @@ class AuthRepositoryImpl(
     private val remote: AuthRemoteDataSource = AuthRemoteDataSource(),
     private val offlineLeaseClient: OfflineLeaseClient,
     private val offlineLeaseStore: OfflineLeaseStore,
-    private val pendingMutationDao: PendingMutationDao
+    private val pendingMutationDao: PendingMutationDao,
+    private val cacheCleaner: UserScopedCacheCleaner
 ) : AuthRepository {
 
     private val mutex = Mutex()
@@ -72,6 +74,7 @@ class AuthRepositoryImpl(
             error("pending_mutations_must_sync_before_login")
         }
         mutex.withLock { invalidateCache() }
+        cacheCleaner.clear()
         remote.signIn(email, password)
         suppressOfflineRestore = false
         val userId = remote.currentUserId()
@@ -82,6 +85,7 @@ class AuthRepositoryImpl(
         }
         val profile = remote.getProfile(userId)
             ?: error("Perfil staff no encontrado o inactivo")
+        cacheCleaner.ensureOwner(userId)
         val user = profile.toDomain()
         val permissions = loadPermissions(userId)
         mutex.withLock { writeCache(user, permissions) }
@@ -98,6 +102,7 @@ class AuthRepositoryImpl(
         }
         suppressOfflineRestore = true
         try {
+            cacheCleaner.clear()
             remote.signOut()
             offlineLeaseStore.clear()
             mutex.withLock { invalidateCache() }
@@ -168,6 +173,7 @@ class AuthRepositoryImpl(
             }
         }
         val userId = authenticatedUserId
+        cacheCleaner.ensureOwner(userId)
 
         val profile = try {
             remote.getProfile(userId)
@@ -177,6 +183,7 @@ class AuthRepositoryImpl(
         if (profile == null) {
             // Respuesta remota válida sin perfil activo: revocación/inactivación confirmada.
             offlineLeaseStore.clear()
+            cacheCleaner.clear()
             mutex.withLock { writeCache(null) }
             return null
         }
@@ -208,6 +215,7 @@ class AuthRepositoryImpl(
             mutex.withLock { writeCache(null) }
             return null
         }
+        cacheCleaner.ensureOwner(userId)
         val user = offlineLeaseStore.restoreUser(userId)
         if (user == null || !user.isActive || user.id != userId) {
             mutex.withLock { writeCache(null) }
