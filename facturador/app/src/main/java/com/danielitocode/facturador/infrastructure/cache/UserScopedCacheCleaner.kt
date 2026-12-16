@@ -36,6 +36,15 @@ class UserScopedCacheCleaner(
         }
     }
 
+    suspend fun assertOwner(userId: String) {
+        require(userId.isNotBlank()) { "userId es obligatorio." }
+        mutex.withLock {
+            check(preferences.getString(KEY_OWNER, null) == userId) {
+                "local_cache_owner_mismatch"
+            }
+        }
+    }
+
     suspend fun clear() {
         mutex.withLock {
             check(database.pendingMutationDao().countAll() == 0) {
