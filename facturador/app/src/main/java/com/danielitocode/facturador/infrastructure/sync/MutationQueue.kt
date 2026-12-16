@@ -5,6 +5,7 @@ import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -81,7 +82,9 @@ class MutationQueue(
         val payloadJson = payload.toString()
 
         if (networkMonitor.isOnline()) {
-            val executed = executor.execute(type, payloadJson)
+            val executed = ActorSessionLock.mutex.withLock {
+                executor.execute(type, payloadJson, actorUserId)
+            }
             if (executed.isSuccess) {
                 return@runCatching QueueResult.Executed
             }
@@ -141,7 +144,9 @@ class MutationQueue(
                 if (actorAtExecution == null) return done
                 continue
             }
-            val result = executor.execute(item.type, item.payloadJson)
+            val result = ActorSessionLock.mutex.withLock {
+                executor.execute(item.type, item.payloadJson, item.actorUserId)
+            }
             if (result.isSuccess) {
                 dao.delete(item.id, currentActor)
                 done++
