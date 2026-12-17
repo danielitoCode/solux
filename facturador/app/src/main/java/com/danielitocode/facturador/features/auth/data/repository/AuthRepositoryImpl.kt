@@ -129,6 +129,14 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun getSessionUser(): Result<User?> = runCatching {
+        // Arranque local-first: restaurar lease antes de consultar Supabase.
+        // La UI puede entrar al Shell sin esperar inicialización ni conectividad remota.
+        if (!suppressOfflineRestore) {
+            val offlineUserId = offlineLeaseStore.storedUserId()
+            val localUser = offlineUserId?.let { restoreOfflineSession(it) }
+            if (localUser != null) return@runCatching localUser
+        }
+
         val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
         mutex.withLock {
             val now = System.currentTimeMillis()
