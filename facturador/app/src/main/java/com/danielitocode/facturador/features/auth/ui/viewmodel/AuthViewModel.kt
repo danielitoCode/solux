@@ -1,5 +1,7 @@
 package com.danielitocode.facturador.features.auth.ui.viewmodel
 
+import android.util.Log
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
@@ -20,6 +22,7 @@ class AuthViewModel(
     private val refreshSession: RefreshSessionUseCase
 ) : ViewModel() {
 
+    private val sessionLeaseTag = "SESSION_LEASE"
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
@@ -44,9 +47,11 @@ class AuthViewModel(
         if (!current.canSubmit) return
 
         viewModelScope.launch {
+            Log.i(sessionLeaseTag, "submitLogin:start")
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             signIn(current.email, current.password)
                 .onSuccess { user ->
+                    Log.i(sessionLeaseTag, "submitLogin:success userId=${user.id}")
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -58,6 +63,7 @@ class AuthViewModel(
                     }
                 }
                 .onFailure { error ->
+                    Log.e(sessionLeaseTag, "submitLogin:failed type=${error.javaClass.simpleName} message=${error.message}", error)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -101,8 +107,15 @@ class AuthViewModel(
     fun revalidateSession() {
         val current = _uiState.value
         // Login no restaura ni renueva sesiones: esa responsabilidad pertenece al Splash inicial.
-        if (current.user == null || !current.isAuthenticated) return
-        if (current.isLoading || current.isCheckingSession) return
+        if (current.user == null || !current.isAuthenticated) {
+            Log.d(sessionLeaseTag, "revalidateSession:skipped unauthenticated")
+            return
+        }
+        if (current.isLoading || current.isCheckingSession) {
+            Log.d(sessionLeaseTag, "revalidateSession:skipped busy loading=${current.isLoading} checking=${current.isCheckingSession}")
+            return
+        }
+        Log.i(sessionLeaseTag, "revalidateSession:start userId=${current.user.id}")
 
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingSession = true, errorMessage = null) }
@@ -110,6 +123,7 @@ class AuthViewModel(
             // Refresh valida/renueva token y vuelve a cargar perfil y permisos.
             // Si falla por red, getSessionUser permite restaurar un lease offline válido.
             val refreshed = refreshSession(force = true)
+            Log.d(sessionLeaseTag, "revalidateSession:refresh success=${refreshed.isSuccess} error=${refreshed.exceptionOrNull()?.message ?: "none"} userId=${refreshed.getOrNull()?.id ?: "none"}")
             if (refreshed.isSuccess) {
                 _uiState.update {
                     it.copy(
@@ -122,11 +136,13 @@ class AuthViewModel(
 
             getSessionUser()
                 .onSuccess { user ->
+                    Log.i(sessionLeaseTag, "revalidateSession:fallback success userId=${user?.id ?: "none"}")
                     _uiState.update {
                         it.copy(isCheckingSession = false, user = user)
                     }
                 }
-                .onFailure {
+                .onFailure { error ->
+                    Log.e(sessionLeaseTag, "revalidateSession:fallback_failed type=${error.javaClass.simpleName} message=${error.message}", error)
                     // Un error transitorio de lectura no equivale a logout.
                     _uiState.update { it.copy(isCheckingSession = false) }
                 }
@@ -135,10 +151,12 @@ class AuthViewModel(
 
     private fun bootstrapSession() {
         viewModelScope.launch {
+            Log.i(sessionLeaseTag, "bootstrapSession:start")
             _uiState.update { it.copy(isCheckingSession = true) }
             val result = getSessionUser()
             result
                 .onSuccess { user ->
+                    Log.i(sessionLeaseTag, "bootstrapSession:success userId=${user?.id ?: "none"}")
                     _uiState.update {
                         it.copy(
                             isCheckingSession = false,
@@ -150,12 +168,14 @@ class AuthViewModel(
                     // sin bloquear arranque ni convertir un fallo de red en logout.
                     if (user != null) {
                         val refreshed = refreshSession(force = true)
+                        Log.d(sessionLeaseTag, "bootstrapSession:background_refresh success=${refreshed.isSuccess} error=${refreshed.exceptionOrNull()?.message ?: "none"}")
                         if (refreshed.isSuccess) {
                             _uiState.update { it.copy(user = refreshed.getOrNull()) }
                         }
                     }
                 }
-                .onFailure {
+                .onFailure { error ->
+                    Log.e(sessionLeaseTag, "bootstrapSession:failed type=${error.javaClass.simpleName} message=${error.message}", error)
                     _uiState.update {
                         it.copy(
                             isCheckingSession = false,
