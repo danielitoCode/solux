@@ -48,6 +48,7 @@ class ResolveBusinessEstimateConflictUseRemoteUseCase(
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
         requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.forecast.write")
+        if (!hasJobActionPermission("jobs.budget.write")) throw IllegalAccessException("Permiso jobs.budget.write requerido.")
         repository.resolveConflictUseRemote(reservationId)
     }
 }
@@ -59,6 +60,7 @@ class ResolveBusinessEstimateConflictKeepLocalUseCase(
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
         requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.forecast.write")
+        if (!hasJobActionPermission("jobs.budget.write")) throw IllegalAccessException("Permiso jobs.budget.write requerido.")
         repository.resolveConflictKeepLocal(reservationId)
     }
 }
@@ -69,7 +71,7 @@ class ObserveBusinessEstimateUseCase(
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     operator fun invoke(reservationId: String): Flow<BusinessEstimate> = flow {
-        requireWorkReadAccess(getSessionUser, getWorkAccess, reservationId)
+        requireWorkReadAccess(getSessionUser, hasJobActionPermission)
         emitAll(repository.observeByReservation(reservationId))
     }
 }
@@ -143,7 +145,7 @@ class RemoveConsumableEstimateUseCase(
 ) {
     suspend operator fun invoke(reservationId: String, estimateId: String): Result<Unit> =
         runCatching {
-            requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, reservationId)
+            requireForecastEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, getReservation, reservationId)
             repository.removeConsumable(reservationId, estimateId)
         }
 }
