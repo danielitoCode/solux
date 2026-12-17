@@ -96,6 +96,7 @@ class SaveLaborEstimateUseCase(
 ) {
     suspend operator fun invoke(estimate: LaborEstimate): Result<Unit> = runCatching {
         requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, estimate.reservationId, "jobs.labor.write")
+        if (!hasJobActionPermission("jobs.budget.write")) throw IllegalAccessException("Permiso jobs.budget.write requerido.")
         repository.saveLabor(estimate)
     }
 }
@@ -154,6 +155,7 @@ class SaveCustomerProvidedMaterialUseCase(
     suspend operator fun invoke(material: CustomerProvidedMaterial): Result<Unit> =
         runCatching {
             val user = requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, material.reservationId, "jobs.forecast.write")
+            if (!hasJobActionPermission("jobs.budget.write")) throw IllegalAccessException("Permiso jobs.budget.write requerido.")
             require(material.recordedBy == user.id) {
                 "El autor del aporte debe coincidir con el usuario activo."
             }
