@@ -11,15 +11,25 @@ import com.danielitocode.facturador.features.reservations.domain.repository.Rese
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 
 class GetIncomingJobsUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
-    suspend operator fun invoke(): Result<List<Reservation>> = repository.getIncoming()
+    suspend operator fun invoke(): Result<List<Reservation>> = runCatching {
+        requireWorkReadAccess(getSessionUser, hasJobActionPermission)
+        repository.getIncoming().getOrThrow()
+    }
 }
 
 class GetReservationByIdUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
-    suspend operator fun invoke(id: String): Result<Reservation> = repository.getById(id)
+    suspend operator fun invoke(id: String): Result<Reservation> = runCatching {
+        requireWorkReadAccess(getSessionUser, hasJobActionPermission)
+        repository.getById(id).getOrThrow()
+    }
 }
 
 class CreateReservationUseCase(
