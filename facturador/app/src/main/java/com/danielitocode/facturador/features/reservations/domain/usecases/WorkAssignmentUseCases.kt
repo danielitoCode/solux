@@ -8,10 +8,20 @@ import com.danielitocode.facturador.features.reservations.domain.entities.WorkAs
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 
 class ListOperationalUsersUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
-    suspend operator fun invoke(role: String): Result<List<OperationalUser>> =
-        repository.listOperationalUsers(role)
+    suspend operator fun invoke(role: String): Result<List<OperationalUser>> = runCatching {
+        val user = requireActiveUser(getSessionUser)
+        val allowed = when (user.role) {
+            UserRole.ADMIN -> hasJobActionPermission("jobs.assign_engineer")
+            UserRole.ENGINEER -> hasJobActionPermission("jobs.assign_operators")
+            else -> false
+        }
+        if (!allowed) throw IllegalAccessException("Permiso de asignación requerido.")
+        repository.listOperationalUsers(role).getOrThrow()
+    }
 }
 
 class GetWorkAssignmentHistoryUseCase(
@@ -54,7 +64,12 @@ class SetWorkOperatorUseCase(
 
 
 class GetReservationWorkAccessUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
-    suspend operator fun invoke(reservationId: String) = repository.getWorkAccess(reservationId)
+    suspend operator fun invoke(reservationId: String) = runCatching {
+        requireWorkReadAccess(getSessionUser, hasJobActionPermission)
+        repository.getWorkAccess(reservationId).getOrThrow()
+    }
 }
