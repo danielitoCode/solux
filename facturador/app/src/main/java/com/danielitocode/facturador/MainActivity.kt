@@ -1,5 +1,7 @@
 package com.danielitocode.facturador
 
+import android.util.Log
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -67,11 +69,13 @@ private fun AuthGate(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                Log.i("SESSION_LEASE", "AuthGate:ON_RESUME first=$hasPassedFirstResume authenticated=${state.isAuthenticated} checking=${state.isCheckingSession}")
                 if (!hasPassedFirstResume) {
                     hasPassedFirstResume = true
                     // Cold start: bootstrapSession() ya valida antes de decidir el destino.
                 } else {
                     // Solo una sesión activa se revalida; Login nunca inicia comprobaciones.
+                    Log.d("SESSION_LEASE", "AuthGate:trigger_revalidation")
                     viewModel.revalidateSession()
                 }
             }
@@ -91,6 +95,7 @@ private fun AuthGate(
         state.isAuthenticated -> AppEntryPhase.Shell
         else -> AppEntryPhase.Login
     }
+    Log.d("SESSION_LEASE", "AuthGate:phase=$phase userId=${state.user?.id ?: "none"} checking=${state.isCheckingSession}")
 
     AnimatedContent(
         targetState = phase,
