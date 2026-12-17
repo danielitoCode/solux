@@ -127,9 +127,8 @@ class AuthViewModel(
                     }
                 }
                 .onFailure {
-                    _uiState.update {
-                        it.copy(isCheckingSession = false, user = null)
-                    }
+                    // Un error transitorio de lectura no equivale a logout.
+                    _uiState.update { it.copy(isCheckingSession = false) }
                 }
         }
     }
@@ -146,12 +145,21 @@ class AuthViewModel(
                             user = user
                         )
                     }
+
+                    // La sesión local abre Shell primero; refresh remoto actualiza perfil/grants
+                    // sin bloquear arranque ni convertir un fallo de red en logout.
+                    if (user != null) {
+                        val refreshed = refreshSession(force = true)
+                        if (refreshed.isSuccess) {
+                            _uiState.update { it.copy(user = refreshed.getOrNull()) }
+                        }
+                    }
                 }
                 .onFailure {
                     _uiState.update {
                         it.copy(
                             isCheckingSession = false,
-                            user = null
+                            user = it.user
                         )
                     }
                 }
