@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.reservations.domain.usecases
 
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterialLine
@@ -25,10 +26,11 @@ class GetJobMaterialsDataUseCase(
 class AddJobMaterialUseCase(
     private val repository: ReservationWorkRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(input: AddMaterialInput): Result<SyncWrite<Unit>> = runCatching {
-        requireConsumableEditor(getSessionUser, getWorkAccess, input.reservationId)
+        requireConsumableEditor(getSessionUser, hasJobActionPermission, getWorkAccess, input.reservationId)
         require(input.quantity > 0.0) { "La cantidad debe ser mayor que 0" }
         require(input.unitCost >= 0.0) { "El costo no puede ser negativo" }
         repository.addMaterial(input).getOrThrow()
@@ -38,10 +40,11 @@ class AddJobMaterialUseCase(
 class RemoveJobMaterialUseCase(
     private val repository: ReservationWorkRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String, materialId: String): Result<Unit> = runCatching {
-        requireConsumableEditor(getSessionUser, getWorkAccess, reservationId)
+        requireConsumableEditor(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId)
         repository.removeMaterial(materialId).getOrThrow()
     }
 }
