@@ -15,10 +15,14 @@ class ListOperationalUsersUseCase(
 }
 
 class GetWorkAssignmentHistoryUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
-    suspend operator fun invoke(reservationId: String): Result<List<WorkAssignmentEvent>> =
-        repository.getWorkAssignmentHistory(reservationId)
+    suspend operator fun invoke(reservationId: String): Result<List<WorkAssignmentEvent>> = runCatching {
+        requireWorkReadAccess(getSessionUser, hasJobActionPermission)
+        repository.getWorkAssignmentHistory(reservationId).getOrThrow()
+    }
 }
 
 class AssignEngineerUseCase(
@@ -27,10 +31,7 @@ class AssignEngineerUseCase(
     private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(reservationId: String, engineerId: String?): Result<Unit> = runCatching {
-        val user = requireActiveUser(getSessionUser)
-        if (user.role != UserRole.ADMIN || !hasJobActionPermission("jobs.assign_engineer")) {
-            throw IllegalAccessException("Permiso jobs.assign_engineer requerido.")
-        }
+        requireAdminAction(getSessionUser, hasJobActionPermission, "jobs.assign_engineer")
         repository.assignEngineer(reservationId, engineerId).getOrThrow()
     }
 }
