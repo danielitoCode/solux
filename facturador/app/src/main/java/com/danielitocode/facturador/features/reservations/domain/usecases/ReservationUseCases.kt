@@ -41,13 +41,14 @@ class CreateReservationUseCase(
 class UpdateReservationStatusUseCase(
     private val repository: ReservationRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(
         id: String,
         status: ReservationStatus
     ): Result<SyncWrite<Reservation>> = runCatching {
-        requireAssignedEngineer(getSessionUser, getWorkAccess, id)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, id, "jobs.status.write")
         repository.updateStatus(id, status).getOrThrow()
     }
 }
@@ -65,7 +66,7 @@ class UpdateJobCriteriaUseCase(
         serviceCategory: String? = null,
         assignedTo: String? = null
     ): Result<Reservation> = runCatching {
-        requireAssignedEngineer(getSessionUser, getWorkAccess, id)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, id, "jobs.budget.write")
         repository.updateCriteria(
             id = id,
             notes = notes,
@@ -90,7 +91,7 @@ class CancelJobUseCase(
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(id: String, reason: String? = null): Result<Reservation> = runCatching {
-        requireAssignedEngineer(getSessionUser, getWorkAccess, id)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, id, "jobs.cancel")
         repository.cancel(id, reason).getOrThrow()
     }
 }
