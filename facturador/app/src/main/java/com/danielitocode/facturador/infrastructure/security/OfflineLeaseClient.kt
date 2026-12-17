@@ -2,6 +2,7 @@ package com.danielitocode.facturador.infrastructure.security
 
 import android.content.Context
 import android.util.Base64
+import android.util.Log
 import com.danielitocode.facturador.BuildConfig
 import com.danielitocode.facturador.features.auth.domain.entities.User
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,8 @@ class OfflineLeaseClient(
     private val installationKey: OfflineInstallationKey = OfflineInstallationKey(),
     private val store: OfflineLeaseStore = OfflineLeaseStore(context)
 ) {
+    companion object { private const val TAG = "SESSION_LEASE" }
+
     suspend fun issue(accessToken: String, user: User): OfflineLeaseStatus =
         request("issue", accessToken, user)
 
@@ -28,6 +31,7 @@ class OfflineLeaseClient(
         accessToken: String,
         user: User
     ): OfflineLeaseStatus = withContext(Dispatchers.IO) {
+        Log.i(TAG, "request:start operation=$operation userId=${user.id}")
         require(accessToken.isNotBlank() && user.id.isNotBlank())
         require(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()) {
             "supabase_not_configured"
@@ -65,14 +69,25 @@ class OfflineLeaseClient(
             val statusCode = connection.responseCode
             val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            Log.d(TAG, "request:http operation=$operation userId=${user.id} status=$statusCode responseLength=${responseText.length}")
             val response = JSONObject(responseText.ifBlank { "{}" })
             if (statusCode !in 200..299) {
-                throw IllegalStateException(response.optString("error", "offline_lease_http_$statusCode"))
+                val errorCode = response.optString("error", "offline_lease_http_$statusCode")
+                Log.e(TAG, "request:rejected operation=$operation userId=${user.id} status=$statusCode error=$errorCode")
+                throw IllegalStateException(errorCode)
             }
             val token = response.getString("lease")
             val serverTime = response.getLong("server_time")
             store.save(user.id, token, serverTime, user)
-            store.validate(user.id) ?: error("offline_lease_verification_failed")
+            val verified = store.validate(user.id) ?: run {
+                Log.e(TAG, "request:local_verification_failed operation=$operation userId=${user.id}")
+                error("offline_lease_verification_failed")
+            }
+            Log.i(TAG, "request:success operation=$operation userId=${user.id} exp=${verified.expiresAtEpochSeconds}")
+            verified
+        } catch (error: Exception) {
+            Log.e(TAG, "request:exception operation=$operation userId=${user.id} type=${error.javaClass.simpleName} message=${error.message}", error)
+            throw error
         } finally {
             connection.disconnect()
         }
