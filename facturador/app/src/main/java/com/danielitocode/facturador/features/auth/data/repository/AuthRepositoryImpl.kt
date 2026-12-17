@@ -1,5 +1,7 @@
 package com.danielitocode.facturador.features.auth.data.repository
 
+import android.util.Log
+
 import com.danielitocode.facturador.features.auth.data.datasource.remote.AuthRemoteDataSource
 import com.danielitocode.facturador.features.auth.data.mapper.toDomain
 import com.danielitocode.facturador.features.auth.data.mapper.toDomainOrNull
@@ -39,6 +41,7 @@ class AuthRepositoryImpl(
     @Volatile private var suppressOfflineRestore: Boolean = false
 
     private val sessionTtlMs = 45_000L
+    private val sessionLeaseTag = "SESSION_LEASE"
 
     private val _permissionRevision = MutableStateFlow(0L)
 
@@ -88,6 +91,7 @@ class AuthRepositoryImpl(
         suppressOfflineRestore = false
         val userId = remote.currentUserId()
             ?: error("No user returned after sign-in")
+        Log.i(sessionLeaseTag, "signIn:authenticated userId=$userId")
         val previousLeaseUserId = offlineLeaseStore.storedUserId()
         if (previousLeaseUserId != null && previousLeaseUserId != userId) {
             offlineLeaseStore.clear()
@@ -102,12 +106,17 @@ class AuthRepositoryImpl(
         runCatching {
             val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
             offlineLeaseClient.issue(accessToken, user)
+        }.onSuccess { lease ->
+            Log.i(sessionLeaseTag, "signIn:lease_issued userId=${user.id} exp=${lease.expiresAtEpochSeconds}")
+        }.onFailure { error ->
+            Log.e(sessionLeaseTag, "signIn:lease_issue_failed userId=${user.id} type=${error.javaClass.simpleName} message=${error.message}", error)
         }
         user
         }
     }
 
     override suspend fun signOut(): Result<Unit> = runCatching {
+        Log.w(sessionLeaseTag, "signOut:start")
         ActorSessionLock.mutex.withLock {
         val currentActor = remote.currentUserId()
         if (currentActor != null && pendingMutationDao.countRunning(currentActor) > 0) {
@@ -129,15 +138,22 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun getSessionUser(): Result<User?> = runCatching {
+        Log.d(sessionLeaseTag, "getSessionUser:start suppressOfflineRestore=$suppressOfflineRestore")
         // Arranque local-first: restaurar lease antes de consultar Supabase.
         // La UI puede entrar al Shell sin esperar inicialización ni conectividad remota.
         if (!suppressOfflineRestore) {
             val offlineUserId = offlineLeaseStore.storedUserId()
+            Log.d(sessionLeaseTag, "getSessionUser:storedLeaseUserId=${offlineUserId ?: "none"}")
             val localUser = offlineUserId?.let { restoreOfflineSession(it) }
-            if (localUser != null) return@runCatching localUser
+            if (localUser != null) {
+                Log.i(sessionLeaseTag, "getSessionUser:restored_offline userId=${localUser.id}")
+                return@runCatching localUser
+            }
         }
 
-        val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
+        val authResult = runCatching { remote.currentUserId() }
+        val authenticatedUserId = authResult.getOrNull()
+        Log.d(sessionLeaseTag, "getSessionUser:remoteUserId=${authenticatedUserId ?: "none"} remoteError=${authResult.exceptionOrNull()?.javaClass?.simpleName ?: "none"}")
         mutex.withLock {
             val now = System.currentTimeMillis()
             if (cachedUser != null && cachedUser?.id == authenticatedUserId && now - cacheAtMs < sessionTtlMs &&
@@ -150,6 +166,7 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun refreshSession(force: Boolean): Result<User?> = runCatching {
+        Log.d(sessionLeaseTag, "refreshSession:start force=$force")
         if (!force) {
             val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
             mutex.withLock {
@@ -165,7 +182,9 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun revalidateSessionForSync(): Result<User?> = runCatching {
+        Log.d(sessionLeaseTag, "revalidateSessionForSync:start")
         val userId = remote.currentUserId() ?: run {
+            Log.w(sessionLeaseTag, "revalidateSessionForSync:no_remote_user; clearing cache")
             mutex.withLock { writeCache(null) }
             return@runCatching null
         }
@@ -192,10 +211,17 @@ class AuthRepositoryImpl(
     }
 
     private suspend fun loadSessionFromRemote(forcePermissions: Boolean): User? {
-        if (suppressOfflineRestore) return null
-        val authenticatedUserId = runCatching { remote.currentUserId() }.getOrNull()
+        Log.d(sessionLeaseTag, "loadSessionFromRemote:start forcePermissions=$forcePermissions suppressOfflineRestore=$suppressOfflineRestore")
+        if (suppressOfflineRestore) {
+            Log.w(sessionLeaseTag, "loadSessionFromRemote:restore_suppressed")
+            return null
+        }
+        val authResult = runCatching { remote.currentUserId() }
+        val authenticatedUserId = authResult.getOrNull()
+        Log.d(sessionLeaseTag, "loadSessionFromRemote:remoteUserId=${authenticatedUserId ?: "none"} remoteError=${authResult.exceptionOrNull()?.javaClass?.simpleName ?: "none"}")
         if (authenticatedUserId == null) {
             val offlineUserId = offlineLeaseStore.storedUserId()
+            Log.w(sessionLeaseTag, "loadSessionFromRemote:no_remote_user storedLeaseUserId=${offlineUserId ?: "none"}")
             return if (offlineUserId != null) restoreOfflineSession(offlineUserId) else {
                 mutex.withLock { writeCache(null) }
                 null
@@ -206,10 +232,12 @@ class AuthRepositoryImpl(
 
         val profile = try {
             remote.getProfile(userId)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(sessionLeaseTag, "loadSessionFromRemote:profile_fetch_failed userId=$userId type=${error.javaClass.simpleName} message=${error.message}", error)
             return restoreOfflineSession(userId)
         }
         if (profile == null) {
+            Log.e(sessionLeaseTag, "loadSessionFromRemote:profile_missing_or_inactive userId=$userId; clearing lease")
             // Respuesta remota válida sin perfil activo: revocación/inactivación confirmada.
             offlineLeaseStore.clear()
             cacheCleaner.clear()
@@ -231,33 +259,43 @@ class AuthRepositoryImpl(
         }
 
         mutex.withLock { writeCache(user, permissions, jobActions = jobActions) }
+        Log.i(sessionLeaseTag, "loadSessionFromRemote:remote_session_valid userId=$userId permissions=${permissions.size} jobActions=${jobActions.size}")
         // Renovación online best-effort; nunca invalida una sesión remota válida.
         runCatching {
             val accessToken = remote.currentAccessToken() ?: error("Supabase access token unavailable")
             try {
                 offlineLeaseClient.renew(accessToken, user)
-            } catch (_: Exception) {
+            } catch (renewError: Exception) {
+                Log.w(sessionLeaseTag, "loadSessionFromRemote:renew_failed userId=$userId message=${renewError.message}; trying issue", renewError)
                 offlineLeaseClient.issue(accessToken, user)
             }
+        }.onSuccess { lease ->
+            Log.i(sessionLeaseTag, "loadSessionFromRemote:lease_refreshed userId=$userId exp=${lease.expiresAtEpochSeconds}")
+        }.onFailure { error ->
+            Log.e(sessionLeaseTag, "loadSessionFromRemote:lease_refresh_failed userId=$userId message=${error.message}", error)
         }
         return user
     }
 
     private suspend fun restoreOfflineSession(userId: String): User? {
+        Log.d(sessionLeaseTag, "restoreOfflineSession:start userId=$userId")
         val lease = offlineLeaseStore.validate(userId)
         if (lease == null) {
+            Log.w(sessionLeaseTag, "restoreOfflineSession:lease_invalid userId=$userId")
             mutex.withLock { writeCache(null) }
             return null
         }
         cacheCleaner.ensureOwner(userId)
         val user = offlineLeaseStore.restoreUser(userId)
         if (user == null || !user.isActive || user.id != userId) {
+            Log.e(sessionLeaseTag, "restoreOfflineSession:snapshot_invalid userId=$userId userFound=${user != null} active=${user?.isActive}")
             mutex.withLock { writeCache(null) }
             return null
         }
         mutex.withLock {
             writeCache(user, lease.permissions, fromOfflineLease = true, jobActions = lease.jobActionGrants)
         }
+        Log.i(sessionLeaseTag, "restoreOfflineSession:success userId=$userId role=${lease.role} exp=${lease.expiresAtEpochSeconds}")
         return user
     }
 
