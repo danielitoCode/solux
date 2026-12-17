@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import com.danielitocode.facturador.BuildConfig
 import com.danielitocode.facturador.features.auth.data.dto.PermissionDto
 import com.danielitocode.facturador.features.auth.data.mapper.toDomainOrNull
@@ -40,6 +41,7 @@ class OfflineLeaseStore(context: Context) {
 
     @Synchronized
     fun save(userId: String, token: String, serverTimeEpochSeconds: Long, user: User) {
+        Log.d(TAG, "save:start userId=$userId")
         require(userId.isNotBlank() && serverTimeEpochSeconds > 0)
         verifySignature(token)
         val publicKeyThumbprint = installationThumbprint()
@@ -77,16 +79,24 @@ class OfflineLeaseStore(context: Context) {
         check(preferences.edit().putString(KEY_ENVELOPE, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()) {
             "offline_lease_persistence_failed"
         }
+        Log.i(TAG, "save:success userId=$userId exp=${claims.getLong("exp")}")
     }
 
     @Synchronized
     fun validate(userId: String): OfflineLeaseStatus? {
-        val encoded = preferences.getString(KEY_ENVELOPE, null) ?: return null
+        Log.d(TAG, "validate:start userId=$userId")
+        val encoded = preferences.getString(KEY_ENVELOPE, null) ?: run {
+            Log.w(TAG, "validate:no_stored_lease userId=$userId")
+            return null
+        }
         return try {
             val envelope = JSONObject(
                 decrypt(Base64.decode(encoded, Base64.NO_WRAP)).toString(Charsets.UTF_8)
             )
-            if (envelope.getString("user_id") != userId) return null
+            if (envelope.getString("user_id") != userId) {
+                Log.w(TAG, "validate:user_mismatch requested=$userId stored=${envelope.optString("user_id")}")
+                return null
+            }
 
             // El reloj de pared permite continuidad tras reinicio. Se conserva un
             // high-water mark cifrado para rechazar retrocesos del reloj del dispositivo.
@@ -95,7 +105,10 @@ class OfflineLeaseStore(context: Context) {
             val currentWallClock = System.currentTimeMillis()
             if (savedWallClock <= 0L || lastSeenWallClock < savedWallClock ||
                 currentWallClock < savedWallClock || currentWallClock < lastSeenWallClock
-            ) return null
+            ) {
+                Log.w(TAG, "validate:clock_rollback_or_anchor_invalid userId=$userId saved=$savedWallClock lastSeen=$lastSeenWallClock current=$currentWallClock")
+                return null
+            }
 
             val token = envelope.getString("token")
             verifySignature(token)
@@ -103,7 +116,10 @@ class OfflineLeaseStore(context: Context) {
             if (payload.getString("sub") != userId ||
                 payload.getString("installation_key_thumbprint") != installationThumbprint() ||
                 !payload.getBoolean("offline_access")
-            ) return null
+            ) {
+                Log.w(TAG, "validate:claims_or_installation_invalid userId=$userId")
+                return null
+            }
 
             val serverNow = envelope.getLong("server_time") +
                 ((currentWallClock - savedWallClock) / 1000L)
@@ -112,14 +128,20 @@ class OfflineLeaseStore(context: Context) {
             val expiresAt = payload.getLong("exp")
             if (serverNow < notBefore || serverNow < issuedAt - CLOCK_SKEW_SECONDS ||
                 serverNow >= expiresAt
-            ) return null
+            ) {
+                Log.w(TAG, "validate:time_invalid userId=$userId serverNow=$serverNow nbf=$notBefore iat=$issuedAt exp=$expiresAt")
+                return null
+            }
 
             envelope.put("last_seen_wall_clock_ms", currentWallClock)
             val updatedEnvelope = encrypt(envelope.toString().toByteArray(Charsets.UTF_8))
             val persisted = preferences.edit()
                 .putString(KEY_ENVELOPE, Base64.encodeToString(updatedEnvelope, Base64.NO_WRAP))
                 .commit()
-            if (!persisted) return null
+            if (!persisted) {
+                Log.e(TAG, "validate:high_water_mark_persist_failed userId=$userId")
+                return null
+            }
 
             val scopesJson = payload.optJSONArray("offline_scopes")
             val scopes = buildSet {
@@ -154,6 +176,7 @@ class OfflineLeaseStore(context: Context) {
                     if (actionKey.startsWith("jobs.") && active) add(JobActionGrant(actionKey, expiry))
                 }
             }
+            Log.i(TAG, "validate:success userId=$userId role=$role exp=$expiresAt scopes=${scopes.size} permissions=${permissions.size} jobActions=${actionGrants.size}")
             OfflineLeaseStatus(
                 userId = userId,
                 role = role,
@@ -162,7 +185,8 @@ class OfflineLeaseStore(context: Context) {
                 permissions = permissions,
                 jobActionGrants = actionGrants
             )
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e(TAG, "validate:exception userId=$userId type=${error.javaClass.simpleName} message=${error.message}", error)
             null
         }
     }
@@ -194,6 +218,7 @@ class OfflineLeaseStore(context: Context) {
 
     @Synchronized
     fun clear() {
+        Log.w(TAG, "clear:lease_and_installation_key")
         preferences.edit().remove(KEY_ENVELOPE).commit()
         OfflineInstallationKey().delete()
     }
@@ -274,6 +299,7 @@ class OfflineLeaseStore(context: Context) {
         Base64.decode(value, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
 
     companion object {
+        private const val TAG = "SESSION_LEASE"
         private const val PREFERENCES = "solux_offline_lease"
         private const val KEY_ENVELOPE = "encrypted_lease"
         private const val ENCRYPTION_KEY_ALIAS = "solux_offline_lease_aes"
