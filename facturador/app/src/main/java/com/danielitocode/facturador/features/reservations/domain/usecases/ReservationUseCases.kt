@@ -77,6 +77,7 @@ class UpdateJobCriteriaUseCase(
         assignedTo: String? = null
     ): Result<Reservation> = runCatching {
         requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, id, "jobs.budget.write")
+        require(assignedTo == null) { "La asignación de Ingeniero debe realizarse mediante AssignEngineerUseCase." }
         repository.updateCriteria(
             id = id,
             notes = notes,
