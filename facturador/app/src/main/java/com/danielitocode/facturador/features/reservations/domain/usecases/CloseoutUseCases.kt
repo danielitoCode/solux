@@ -10,10 +10,14 @@ import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import java.util.UUID
 
 class GetJobCloseoutDataUseCase(
-    private val repository: ReservationWorkRepository
+    private val repository: ReservationWorkRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
-    suspend operator fun invoke(reservationId: String): Result<CloseoutPreview> =
-        repository.getCloseoutData(reservationId)
+    suspend operator fun invoke(reservationId: String): Result<CloseoutPreview> = runCatching {
+        requireWorkReadAccess(getSessionUser, hasJobActionPermission)
+        repository.getCloseoutData(reservationId).getOrThrow()
+    }
 }
 
 class CloseJobUseCase(
