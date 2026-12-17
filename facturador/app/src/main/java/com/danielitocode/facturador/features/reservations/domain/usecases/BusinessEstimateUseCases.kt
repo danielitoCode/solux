@@ -1,8 +1,7 @@
 package com.danielitocode.facturador.features.reservations.domain.usecases
 
-import com.danielitocode.facturador.features.auth.domain.entities.User
-import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
@@ -18,11 +17,12 @@ import kotlinx.coroutines.flow.flow
 class GetBusinessEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<BusinessEstimate> =
         runCatching {
-            requireWorkReadAccess(getSessionUser, getWorkAccess, reservationId)
+            requireWorkReadAccess(getSessionUser, hasJobActionPermission)
             runCatching { repository.refreshFromRemote(reservationId) }
             repository.getByReservation(reservationId)
         }
@@ -46,7 +46,7 @@ class ResolveBusinessEstimateConflictUseRemoteUseCase(
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
-        requireOperationalMember(getSessionUser, getWorkAccess, reservationId)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.forecast.write")
         repository.resolveConflictUseRemote(reservationId)
     }
 }
@@ -57,7 +57,7 @@ class ResolveBusinessEstimateConflictKeepLocalUseCase(
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
-        requireOperationalMember(getSessionUser, getWorkAccess, reservationId)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.forecast.write")
         repository.resolveConflictKeepLocal(reservationId)
     }
 }
@@ -83,7 +83,7 @@ class SaveBusinessEstimateUseCase(
         reservationId: String,
         estimate: BusinessEstimate
     ): Result<Unit> = runCatching {
-        requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, reservationId)
+        requireForecastEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, getReservation, reservationId)
         require(estimate.consumables.all { !it.productId.isNullOrBlank() }) { "Cada material previsto debe vincularse a un producto del catálogo." }
         repository.saveAll(reservationId, estimate)
     }
@@ -95,7 +95,7 @@ class SaveLaborEstimateUseCase(
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(estimate: LaborEstimate): Result<Unit> = runCatching {
-        requireEngineer(getSessionUser, getWorkAccess, estimate.reservationId)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, estimate.reservationId, "jobs.labor.write")
         repository.saveLabor(estimate)
     }
 }
@@ -107,7 +107,7 @@ class SaveConsumableEstimateUseCase(
     private val getReservation: GetReservationByIdUseCase
 ) {
     suspend operator fun invoke(estimate: ConsumableEstimate): Result<Unit> = runCatching {
-        requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, estimate.reservationId)
+        requireForecastEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, getReservation, estimate.reservationId)
         require(!estimate.productId.isNullOrBlank()) { "Cada material previsto debe vincularse a un producto del catálogo." }
         repository.saveConsumable(estimate)
     }
@@ -153,7 +153,7 @@ class SaveCustomerProvidedMaterialUseCase(
 ) {
     suspend operator fun invoke(material: CustomerProvidedMaterial): Result<Unit> =
         runCatching {
-            val user = requireOperationalMember(getSessionUser, getWorkAccess, material.reservationId)
+            val user = requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, material.reservationId, "jobs.forecast.write")
             require(material.recordedBy == user.id) {
                 "El autor del aporte debe coincidir con el usuario activo."
             }
@@ -175,71 +175,23 @@ class RemoveCustomerProvidedMaterialUseCase(
 
 private suspend fun requireForecastEngineer(
     getSessionUser: GetSessionUserUseCase,
+    hasJobActionPermission: HasJobActionPermissionUseCase,
     getWorkAccess: GetReservationWorkAccessUseCase,
     getReservation: GetReservationByIdUseCase,
     reservationId: String
-): User {
-    val user = getSessionUser().getOrThrow()
-        ?: throw IllegalAccessException("Sesión requerida.")
-    if (!user.isActive || user.role != UserRole.ENGINEER) {
-        throw IllegalAccessException("Solo Ingeniero responsable puede modificar la previsión inicial.")
-    }
-    val access = getWorkAccess(reservationId).getOrThrow()
-    if (!access.canManageLabor(user.id)) {
-        throw IllegalAccessException("Solo Ingeniero responsable asignado puede modificar la previsión inicial.")
+) {
+    requireAssignedEngineer(
+        getSessionUser,
+        hasJobActionPermission,
+        getWorkAccess,
+        reservationId,
+        "jobs.forecast.write"
+    )
+    if (!hasJobActionPermission("jobs.budget.write")) {
+        throw IllegalAccessException("Permiso jobs.budget.write requerido.")
     }
     val reservation = getReservation(reservationId).getOrThrow()
     if (reservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)) {
         throw IllegalAccessException("La previsión inicial solo puede modificarse en trabajos pending o confirmed.")
     }
-    return user
-}
-
-private suspend fun requireWorkReadAccess(
-    getSessionUser: GetSessionUserUseCase,
-    getWorkAccess: GetReservationWorkAccessUseCase,
-    reservationId: String
-): User {
-    val user = getSessionUser().getOrThrow()
-        ?: throw IllegalAccessException("Sesión requerida.")
-    if (!user.isActive) throw IllegalAccessException("Usuario inactivo.")
-    val access = getWorkAccess(reservationId).getOrThrow()
-    if (user.role != UserRole.ADMIN && !access.canEditConsumables(user.id)) {
-        throw IllegalAccessException("Trabajo no asignado al usuario activo.")
-    }
-    return user
-}
-
-private suspend fun requireOperationalMember(
-    getSessionUser: GetSessionUserUseCase,
-    getWorkAccess: GetReservationWorkAccessUseCase,
-    reservationId: String
-): User {
-    val user = getSessionUser().getOrThrow()
-        ?: throw IllegalAccessException("Sesión requerida.")
-    if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) {
-        throw IllegalAccessException("Solo Ingeniero responsable u operador asignado pueden modificar consumibles.")
-    }
-    val access = getWorkAccess(reservationId).getOrThrow()
-    if (!access.canEditConsumables(user.id)) {
-        throw IllegalAccessException("Trabajo no asignado al usuario activo.")
-    }
-    return user
-}
-
-private suspend fun requireEngineer(
-    getSessionUser: GetSessionUserUseCase,
-    getWorkAccess: GetReservationWorkAccessUseCase,
-    reservationId: String
-): User {
-    val user = getSessionUser().getOrThrow()
-        ?: throw IllegalAccessException("Sesión requerida.")
-    if (!user.isActive || user.role != UserRole.ENGINEER) {
-        throw IllegalAccessException("Solo Ingeniero responsable puede modificar mano de obra.")
-    }
-    val access = getWorkAccess(reservationId).getOrThrow()
-    if (!access.canManageLabor(user.id)) {
-        throw IllegalAccessException("Solo Ingeniero responsable asignado puede modificar mano de obra.")
-    }
-    return user
 }
