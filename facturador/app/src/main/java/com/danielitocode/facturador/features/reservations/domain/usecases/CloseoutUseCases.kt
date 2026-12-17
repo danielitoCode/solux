@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.reservations.domain.usecases
 
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.CancelJobFinancialInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseJobInput
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
@@ -18,7 +19,8 @@ class GetJobCloseoutDataUseCase(
 class CloseJobUseCase(
     private val repository: ReservationWorkRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(
         reservationId: String,
@@ -27,7 +29,7 @@ class CloseJobUseCase(
         notes: String,
         materialsConfirmed: Boolean
     ): Result<SyncWrite<Unit>> = runCatching {
-        requireAssignedEngineer(getSessionUser, getWorkAccess, reservationId)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.close")
         require(materialsConfirmed) { "Debes confirmar consumo real de materiales antes del cierre." }
         require(laborCharge >= 0.0 && otherCharge >= 0.0) {
             "Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos."
@@ -57,7 +59,7 @@ class CancelJobFinancialUseCase(
         reason: String,
         notes: String
     ): Result<SyncWrite<String>> = runCatching {
-        requireAssignedEngineer(getSessionUser, getWorkAccess, reservationId)
+        requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.cancel")
         val trimmedReason = reason.trim()
         require(trimmedReason.isNotEmpty()) { "Indica el motivo de cancelación" }
         require(customerCharge >= 0.0 && customerCharge.isFinite()) {
