@@ -98,9 +98,9 @@ val reservationsModule = module {
     factory { SaveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
     factory { RemoveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
 
-    factory { GetIncomingJobsUseCase(repository = get()) }
+    factory { GetIncomingJobsUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { CreateReservationUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
-    factory { GetReservationByIdUseCase(repository = get()) }
+    factory { GetReservationByIdUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { UpdateReservationStatusUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
     factory { UpdateJobCriteriaUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
     factory { CancelJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
@@ -110,11 +110,11 @@ val reservationsModule = module {
     factory { AssignEngineerUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { SetWorkOperatorUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
 
-    factory { GetJobMaterialsDataUseCase(repository = get()) }
+    factory { GetJobMaterialsDataUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { AddJobMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
     factory { RemoveJobMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
 
-    factory { GetJobCloseoutDataUseCase(repository = get()) }
+    factory { GetJobCloseoutDataUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { CloseJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
     factory { CancelJobFinancialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
 
