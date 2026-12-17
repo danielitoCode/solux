@@ -137,6 +137,18 @@ Android is the primary operational application. Back office remains administrati
 
 **Exit criteria:** no Login frame while validation is pending; Login never initiates session validation; all navigation decisions originate from the session gate.
 
+**Session Lease — verificación manual en dispositivo (2026-12-17)**
+
+- [x] Con sesión iniciada, abrir aplicación en modo avión y restaurar acceso a vistas internas mediante lease local.
+- [x] Cerrar y volver a abrir aplicación sin conexión; sesión conservada.
+- [x] Reiniciar dispositivo sin conexión; sesión conservada.
+- [x] Apagar y encender dispositivo sin conexión; sesión conservada.
+- [ ] Confirmar renovación automática al recuperar conexión mediante Logcat: `request:success operation=renew`.
+- [ ] Probar expiración del lease de 96 horas y revocación remota aplicada al reconectar.
+- [ ] Ejecutar pruebas automatizadas de sesión válida, expirada/revocada, offline lease, login y lifecycle resume.
+
+**Evidence:** verificación manual reportada por usuario; no se ejecutaron tests automatizados ni se validaron expiración, revocación o sincronización de mutaciones offline.
+
 **Evidence:** source changes, targeted unit/instrumentation tests, Android CI result.
 
 ## Phase 2 — Identity, authorization, and shared local data
@@ -364,3 +376,4 @@ These are audit observations, not completed fixes. Revalidate against current br
 | 2026-12-17 | Pre-Phase 2 / Offline session continuity | Offline lease now survives device reboot using encrypted wall-clock anchor and persisted high-water mark to reject clock rollback; startup restores and validates local lease before Supabase lookup, enters Shell before background remote refresh, and transient revalidation read failures no longer force logout; Edge Function lease lifetime fixed at 96 hours. No Edge Function deployment. Android Gradle/unit/instrumentation/device tests not run. | HEAD before roadmap update 3e776809153dffcc106b9ee027580d0182df2ab5; commits: e921f0fcc96dc31e08e7d1bdb2a310a5465a8f0d, f0e32ada9165b87d4c6138b966657df0f9ab4930, f1fee357d775cd024647a55d2a96b77bd748ab9e, 3e776809153dffcc106b9ee027580d0182df2ab5 | Source committed; runtime validation pending |
 
 | 2026-12-17 | Pre-Phase 2 / Session Lease diagnostics | Added structured Android Logcat diagnostics under tag `SESSION_LEASE` across `OfflineLeaseStore`, `OfflineLeaseClient`, `AuthRepositoryImpl`, `AuthViewModel`, and `MainActivity`. Logs cover lease persistence/validation rejection reasons, HTTP status/error code, issue/renew outcomes, remote auth user lookup, offline restoration, lifecycle revalidation, and UI phase. Tokens, access credentials, proof nonce/signatures, and response bodies are not logged. Android build/tests not run. | Commits `1db3163694bd8f9c1cb8adf285626ba3ff5a102b`, `5e14943910e2d6f0356b713b33c3e129372d2bbf`, `7b2384207185c4b26a75983a2bec254ddba63ceb`, `7baf4febf2512c8e1a2976f5f8560210dfee33c4`, `0e55ecf48193d912a6e6709d45e64725e9f4422c` | Instrumentation committed; runtime validation pending |
+| 2026-12-17 | Pre-Phase 2 / Session Lease — device verification | User manually confirmed offline restoration to internal screens with airplane mode, app close/reopen, device reboot, and full power-off/on. Renewal, 96-hour expiry, remote revocation, offline mutation queue/sync, and automated session tests remain unverified. | Manual device verification reported in conversation; no test/build command executed in this step. | Core offline session persistence verified; remaining validation open |
