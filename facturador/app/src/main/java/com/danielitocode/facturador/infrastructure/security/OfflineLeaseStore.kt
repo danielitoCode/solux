@@ -1,8 +1,6 @@
 package com.danielitocode.facturador.infrastructure.security
 
 import android.content.Context
-import android.os.SystemClock
-import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -64,8 +62,8 @@ class OfflineLeaseStore(context: Context) {
             .put("user_id", userId)
             .put("token", token)
             .put("server_time", serverTimeEpochSeconds)
-            .put("elapsed_realtime", SystemClock.elapsedRealtime())
-            .put("boot_count", bootCount())
+            .put("wall_clock_ms", System.currentTimeMillis())
+            .put("last_seen_wall_clock_ms", System.currentTimeMillis())
             .put("user", JSONObject()
                 .put("id", user.id)
                 .put("email", user.email)
@@ -90,14 +88,14 @@ class OfflineLeaseStore(context: Context) {
             )
             if (envelope.getString("user_id") != userId) return null
 
-            val savedBoot = envelope.getInt("boot_count")
-            val currentBoot = bootCount()
-            val savedElapsed = envelope.getLong("elapsed_realtime")
-            val currentElapsed = SystemClock.elapsedRealtime()
-            // Reinicio o retroceso monotónico: exigir renovación online.
-            if (savedBoot < 0 || currentBoot < 0 || savedBoot != currentBoot || currentElapsed < savedElapsed) {
-                return null
-            }
+            // El reloj de pared permite continuidad tras reinicio. Se conserva un
+            // high-water mark cifrado para rechazar retrocesos del reloj del dispositivo.
+            val savedWallClock = envelope.optLong("wall_clock_ms", 0L)
+            val lastSeenWallClock = envelope.optLong("last_seen_wall_clock_ms", savedWallClock)
+            val currentWallClock = System.currentTimeMillis()
+            if (savedWallClock <= 0L || lastSeenWallClock < savedWallClock ||
+                currentWallClock < savedWallClock || currentWallClock < lastSeenWallClock
+            ) return null
 
             val token = envelope.getString("token")
             verifySignature(token)
@@ -108,13 +106,20 @@ class OfflineLeaseStore(context: Context) {
             ) return null
 
             val serverNow = envelope.getLong("server_time") +
-                ((currentElapsed - savedElapsed) / 1000L)
+                ((currentWallClock - savedWallClock) / 1000L)
             val issuedAt = payload.getLong("iat")
             val notBefore = payload.getLong("nbf")
             val expiresAt = payload.getLong("exp")
             if (serverNow < notBefore || serverNow < issuedAt - CLOCK_SKEW_SECONDS ||
                 serverNow >= expiresAt
             ) return null
+
+            envelope.put("last_seen_wall_clock_ms", currentWallClock)
+            val updatedEnvelope = encrypt(envelope.toString().toByteArray(Charsets.UTF_8))
+            val persisted = preferences.edit()
+                .putString(KEY_ENVELOPE, Base64.encodeToString(updatedEnvelope, Base64.NO_WRAP))
+                .commit()
+            if (!persisted) return null
 
             val scopesJson = payload.optJSONArray("offline_scopes")
             val scopes = buildSet {
@@ -229,9 +234,6 @@ class OfflineLeaseStore(context: Context) {
         MessageDigest.getInstance("SHA-256")
             .digest(OfflineInstallationKey().publicKeySpki())
             .joinToString("") { "%02x".format(it) }
-
-    private fun bootCount(): Int =
-        Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
     private fun encrypt(plainText: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
