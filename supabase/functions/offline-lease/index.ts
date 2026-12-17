@@ -95,10 +95,8 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const operation = body?.operation;
     const now = Math.floor(Date.now() / 1000);
-    const configuredDuration = Number(Deno.env.get("OFFLINE_LEASE_SECONDS") ?? "604800");
-    const duration = Number.isFinite(configuredDuration)
-      ? Math.min(Math.max(configuredDuration, 3600), 604800)
-      : 604800;
+    // Offline work policy: lease duration is fixed to 96 hours.
+    const duration = 96 * 60 * 60;
     let installation: { id: string; key_thumbprint: string; public_key_spki: string } | null = null;
 
     if (operation === "issue") {
