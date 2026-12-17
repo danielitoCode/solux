@@ -105,7 +105,7 @@ val reservationsModule = module {
     factory { UpdateJobCriteriaUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
     factory { CancelJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
     factory { ListOperationalUsersUseCase(repository = get()) }
-    factory { GetWorkAssignmentHistoryUseCase(repository = get()) }
+    factory { GetWorkAssignmentHistoryUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { GetReservationWorkAccessUseCase(repository = get()) }
     factory { AssignEngineerUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { SetWorkOperatorUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
