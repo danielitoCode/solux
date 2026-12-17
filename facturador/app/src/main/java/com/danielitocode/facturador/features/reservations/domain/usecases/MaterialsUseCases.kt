@@ -14,9 +14,12 @@ data class MaterialsData(
 )
 
 class GetJobMaterialsDataUseCase(
-    private val repository: ReservationWorkRepository
+    private val repository: ReservationWorkRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<MaterialsData> = runCatching {
+        requireWorkReadAccess(getSessionUser, hasJobActionPermission)
         val products = repository.getMaterialsProducts().getOrThrow()
         val materials = repository.getReservationMaterials(reservationId).getOrThrow()
         MaterialsData(products = products, materials = materials)
