@@ -85,18 +85,18 @@ val reservationsModule = module {
         )
     }
 
-    factory { GetBusinessEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
-    factory { GetBusinessEstimateSyncStatusUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
-    factory { ResolveBusinessEstimateConflictUseRemoteUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
-    factory { ResolveBusinessEstimateConflictKeepLocalUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
-    factory { ObserveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { GetBusinessEstimateUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
+    factory { GetBusinessEstimateSyncStatusUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
+    factory { ResolveBusinessEstimateConflictUseRemoteUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
+    factory { ResolveBusinessEstimateConflictKeepLocalUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
+    factory { ObserveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
     factory { SaveBusinessEstimateUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get(), getReservation = get()) }
-    factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { SaveLaborEstimateUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
     factory { SaveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get(), getReservation = get()) }
     factory { ReplaceGeneratedForecastUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get(), getReservation = get()) }
     factory { RemoveConsumableEstimateUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get(), getReservation = get()) }
-    factory { SaveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
-    factory { RemoveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get()) }
+    factory { SaveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
+    factory { RemoveCustomerProvidedMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
 
     factory { GetIncomingJobsUseCase(repository = get()) }
     factory { CreateReservationUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
