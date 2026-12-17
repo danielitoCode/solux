@@ -31,11 +31,12 @@ class GetBusinessEstimateUseCase(
 class GetBusinessEstimateSyncStatusUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<BusinessEstimateSyncStatus> =
         runCatching {
-            requireWorkReadAccess(getSessionUser, getWorkAccess, reservationId)
+            requireWorkReadAccess(getSessionUser, hasJobActionPermission)
             repository.getSyncStatus(reservationId)
         }
 }
@@ -125,7 +126,7 @@ class ReplaceGeneratedForecastUseCase(
         replacement: List<ConsumableEstimate>,
         obsoleteIds: List<String>
     ): Result<Unit> = runCatching {
-        requireForecastEngineer(getSessionUser, getWorkAccess, getReservation, reservationId)
+        requireForecastEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, getReservation, reservationId)
         require(replacement.isNotEmpty()) { "Calcula una previsión antes de guardar." }
         require(replacement.all { it.reservationId == reservationId && !it.productId.isNullOrBlank() }) {
             "Cada material previsto debe pertenecer al trabajo y vincularse al catálogo."
@@ -170,7 +171,8 @@ class RemoveCustomerProvidedMaterialUseCase(
 ) {
     suspend operator fun invoke(reservationId: String, materialId: String): Result<Unit> =
         runCatching {
-            requireOperationalMember(getSessionUser, getWorkAccess, reservationId)
+            requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.forecast.write")
+            if (!hasJobActionPermission("jobs.budget.write")) throw IllegalAccessException("Permiso jobs.budget.write requerido.")
             repository.removeCustomerProvidedMaterial(reservationId, materialId)
         }
 }
