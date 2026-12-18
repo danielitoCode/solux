@@ -288,7 +288,7 @@ class MutationQueue(
         actorUserId: String,
         lastError: String?
     ): Long {
-        return dao.insert(
+        val insertedId = dao.insert(
             PendingMutationEntity(
                 type = type,
                 payloadJson = payloadJson,
@@ -298,6 +298,9 @@ class MutationQueue(
                 actorUserId = actorUserId
             )
         )
+        if (insertedId >= 0L) return insertedId
+        return dao.findByKey(idempotencyKey, actorUserId)?.id
+            ?: error("mutation_enqueue_conflict")
     }
 }
 
