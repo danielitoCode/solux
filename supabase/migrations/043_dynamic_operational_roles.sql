@@ -462,6 +462,31 @@ grant execute on function public.engineer_set_reservation_operator(uuid,uuid,boo
 grant execute on function public.list_operational_users(text) to authenticated;
 
 
+-- Impide asignar perfiles nuevos a roles desactivados.
+create or replace function public.guard_profile_operational_role()
+returns trigger
+language plpgsql
+security definer
+set search_path=public
+as $body$
+begin
+  if new.operational_role is not null and not exists (
+    select 1 from public.operational_roles r
+    where r.code=new.operational_role and r.is_active=true
+  ) then
+    raise exception 'inactive_operational_role';
+  end if;
+  return new;
+end;
+$body$;
+
+drop trigger if exists profiles_operational_role_active_guard on public.profiles;
+create trigger profiles_operational_role_active_guard
+before insert or update of operational_role on public.profiles
+for each row execute function public.guard_profile_operational_role();
+
+revoke all on function public.guard_profile_operational_role() from public,anon,authenticated;
+
 -- API administrativa para crear roles operativos y mantener su matriz.
 -- Los roles de sistema conservan intacta la matriz inicial de 042.
 create or replace function public.admin_save_operational_role(
