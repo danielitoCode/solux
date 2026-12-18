@@ -5,6 +5,7 @@ import android.util.Log
 import com.danielitocode.facturador.features.auth.data.datasource.remote.AuthRemoteDataSource
 import com.danielitocode.facturador.features.auth.data.mapper.toDomain
 import com.danielitocode.facturador.features.auth.data.mapper.toDomainOrNull
+import com.danielitocode.facturador.features.auth.data.mapper.toDomainOrNull as toActiveJobGrantOrNull
 import com.danielitocode.facturador.features.auth.domain.entities.FeatureAccess
 import com.danielitocode.facturador.features.auth.domain.entities.FeatureKey
 import com.danielitocode.facturador.features.auth.domain.entities.User
@@ -334,16 +335,7 @@ class AuthRepositoryImpl(
     }
 
     private suspend fun loadJobActionPermissions(userId: String): List<JobActionGrant> =
-        remote.getJobActionPermissions(userId)
-            .filter { it.revokedAt == null }
-            .mapNotNull { dto ->
-                val key = dto.actionKey.takeIf { it.startsWith("jobs.") && it.length > 5 } ?: return@mapNotNull null
-                val expiry = dto.expiresAt
-                if (expiry != null && runCatching {
-                    java.time.Instant.parse(expiry).toEpochMilli() <= System.currentTimeMillis()
-                }.getOrDefault(true)) return@mapNotNull null
-                JobActionGrant(key, expiry)
-            }
+        remote.getJobActionPermissions(userId).mapNotNull { it.toActiveJobGrantOrNull() }
 
     override fun observeAuthState(): Flow<User?> {
         return remote.observeAuthUserId().map { userId ->
