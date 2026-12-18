@@ -64,7 +64,7 @@ export class UsersRemoteDataSource {
     }
     const payload = data as { error?: string; message?: string };
     if (payload?.error) throw new Error(payload.error);
-    if (!payload?.message) throw new Error('Respuesta inválida al solicitar cambio de correo.');
+    if (!payload?.message) throw new Error('Respuesta inválida al actualizar el correo.');
     return payload.message;
   }
 
