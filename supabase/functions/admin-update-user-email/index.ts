@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
 
   const { error: updateError } = await admin.auth.admin.updateUserById(userId, {
     email,
-    email_confirm: false,
+    email_confirm: true,
   });
   if (updateError) {
     if (/already|exists|registered|duplicate/i.test(updateError.message)) {
@@ -81,6 +81,6 @@ Deno.serve(async (req) => {
   }
 
   return json(200, {
-    message: "Solicitud enviada. El usuario debe confirmar el nuevo correo; el perfil se actualizará después de la confirmación.",
+    message: "Correo actualizado y confirmado en Auth. Perfil sincronizado.",
   });
 });
