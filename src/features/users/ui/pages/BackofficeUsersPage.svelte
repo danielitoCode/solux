@@ -291,9 +291,14 @@
       return;
     }
 
+    const nextEmail = email.trim().toLowerCase();
+    const emailChanged = nextEmail !== user.email.toLowerCase();
+    if (emailChanged && !confirm('El cambio se aplicará inmediatamente y marcará el correo como confirmado en Supabase Auth. Continúa únicamente si verificaste por otro canal que el usuario controla esta dirección. ¿Confirmas?')) return;
+
     try {
       const previousOperationalRole = user.operationalRole;
       const nextOperationalRole = role === 'admin' || operationalRole === 'none' ? null : operationalRole;
+      if (emailChanged) await changeUserEmail(user.id, nextEmail);
       await updateUser(user.id, {
         fullName: fullName.trim(),
         phone: phone.trim() || null,
@@ -301,7 +306,6 @@
         operationalRole: nextOperationalRole,
         isActive
       });
-      const nextEmail = email.trim().toLowerCase();
       if (!nextOperationalRole) {
         pendingOperationalGrantUserId = null;
       } else if (
@@ -320,7 +324,7 @@
       }
 
       if (nextEmail !== user.email.toLowerCase()) {
-        await requestUserEmailChange(user.id, nextEmail);
+        await changeUserEmail(user.id, nextEmail);
       }
       if (!viewState.error) showForm = false;
     } catch (e) {
