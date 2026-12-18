@@ -34,8 +34,12 @@ Configure these repository secrets:
 - `SUPABASE_STAGING_ENGINEER_EMAIL`
 - `SUPABASE_STAGING_ENGINEER_PASSWORD`
 - `SUPABASE_STAGING_RESERVATION_ID`
+- `SUPABASE_STAGING_LEASE_ENGINEER_EMAIL` (dedicated active Engineer account allowed to issue offline leases)
+- `SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD`
+- `OFFLINE_LEASE_PUBLIC_KEY` (Ed25519 public key matching deployed `offline-lease` function)
+- `OFFLINE_LEASE_PUBLIC_KEY_ID` (must match the lease JWT `kid`, normally `solux-lease-1`)
 
-Run workflow **Facturador Supabase Staging Integration** manually on the Android self-hosted runner. The workflow passes credentials as instrumentation arguments; GitHub masks configured secrets in logs.
+Run workflow **Facturador Supabase Staging Integration** manually on the Android self-hosted runner. It runs RPC/RLS authorization tests and `OfflineLeaseLifecycleInstrumentedTest`. The workflow writes temporary `local.properties` for Supabase URL, anon key and offline lease public verification key, then passes staging credentials as instrumentation arguments. GitHub masks configured secrets in logs. The lease account must be an active Engineer with access to the deployed `offline-lease` Edge Function. Never configure a service_role key.
 
 ## Local execution
 
@@ -54,3 +58,18 @@ From `facturador/`:
 ```
 
 Without all instrumentation arguments, this staging-only test is skipped during the regular local instrumented suite. The dedicated workflow fails fast when any required secret is missing.
+
+
+## Offline lease lifecycle coverage
+
+`OfflineLeaseLifecycleInstrumentedTest` performs a real staging sign-in and calls the deployed `offline-lease` Edge Function using the dedicated Engineer account. It verifies:
+
+- Lease issuance and renewal against staging.
+- Encrypted lease survives a new `OfflineLeaseStore` instance (process-recreation persistence proxy).
+- Android Keystore installation key remains stable.
+- Wall-clock rollback is rejected using an injectable clock.
+- Lease expiry is enforced against server-time anchoring.
+- Explicit lease invalidation removes the lease but preserves the installation key.
+- A lease cannot validate for a different user ID.
+
+This test requires the public Ed25519 key configured in the app build to match the deployed Edge Function signing key. It does not disable device networking or simulate Auth/PostgREST timeouts, HTTP 401/403, JWT revocation, or repository-level fallback. Those scenarios still require dedicated repository tests with injectable remote/auth dependencies; do not treat this staging lifecycle test as coverage of those paths.
