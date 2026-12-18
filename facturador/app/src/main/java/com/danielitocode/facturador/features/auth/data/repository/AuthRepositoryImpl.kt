@@ -330,10 +330,7 @@ class AuthRepositoryImpl(
         if (!user.isActive) return false
         if (cachedFromOfflineLease && offlineLeaseStore.validate(user.id) == null) return false
         val grant = cachedJobActionGrants.find { it.actionKey == actionKey } ?: return false
-        return grant.expiresAt?.let { expiresAt ->
-            runCatching { java.time.Instant.parse(expiresAt).toEpochMilli() > System.currentTimeMillis() }
-                .getOrDefault(false)
-        } ?: true
+        return grant.isValidAt()
     }
 
     private suspend fun loadJobActionPermissions(userId: String): List<JobActionGrant> =
@@ -374,14 +371,7 @@ class AuthRepositoryImpl(
         // ADMIN conserva acceso global a módulos; los demás roles requieren grants explícitos.
         if (user.role == UserRole.ADMIN) return true
         val grant = cachedPermissions.find { it.featureKey == feature } ?: return false
-        if (grant.expiresAt != null) {
-            try {
-                val exp = java.time.Instant.parse(grant.expiresAt).toEpochMilli()
-                if (exp <= System.currentTimeMillis()) return false
-            } catch (_: Exception) {
-                return false
-            }
-        }
+        if (grant.isExpired()) return false
         return grant.allows(access)
     }
 
