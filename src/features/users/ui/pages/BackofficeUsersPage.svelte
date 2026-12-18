@@ -47,6 +47,7 @@
   let roleDescription = $state('');
   let roleActionKeys = $state<string[]>([]);
   let roleNotice = $state('');
+  let pendingOperationalGrantUserId = $state<string | null>(null);
   let isActive = $state(true);
   let showForm = $state(false);
   let formNotice = $state('');
@@ -291,15 +292,24 @@
 
     try {
       const previousOperationalRole = user.operationalRole;
+      const nextOperationalRole = role === 'admin' || operationalRole === 'none' ? null : operationalRole;
       await updateUser(user.id, {
         fullName: fullName.trim(),
         phone: phone.trim() || null,
         role,
-        operationalRole: role === 'admin' || operationalRole === 'none' ? null : operationalRole,
+        operationalRole: nextOperationalRole,
         isActive
       });
-      const nextOperationalRole = role === 'admin' || operationalRole === 'none' ? null : operationalRole;
-      if (nextOperationalRole) await grantOperationalRoleActions(user.id, nextOperationalRole);
+      if (!nextOperationalRole) {
+        pendingOperationalGrantUserId = null;
+      } else if (
+        previousOperationalRole !== nextOperationalRole ||
+        pendingOperationalGrantUserId === user.id
+      ) {
+        pendingOperationalGrantUserId = user.id;
+        await grantOperationalRoleActions(user.id, nextOperationalRole);
+        pendingOperationalGrantUserId = null;
+      }
 
       if (role !== 'admin') {
         await saveUserPermissions(user.id, buildGrants(), currentUser?.id ?? null);
