@@ -8,6 +8,7 @@ import com.danielitocode.facturador.features.reservations.domain.calculation.Lab
 import com.danielitocode.facturador.features.reservations.domain.entities.LaborEstimate
 import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.SaveLaborEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,7 @@ class LaborEstimateEditorViewModel(
     private val observeEstimate: ObserveBusinessEstimateUseCase,
     private val saveLaborEstimate: SaveLaborEstimateUseCase,
     private val getSessionUser: GetSessionUserUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LaborEstimateEditorState())
@@ -49,7 +51,14 @@ class LaborEstimateEditorViewModel(
     init {
         viewModelScope.launch {
             val user = getSessionUser().getOrNull()
-            _uiState.update { it.copy(canEdit = user?.isActive == true && hasJobActionPermission("jobs.labor.write")) }
+            val access = getWorkAccess(reservationId).getOrNull()
+            val canEdit = user?.let {
+                it.isActive && it.role == com.danielitocode.facturador.features.auth.domain.entities.UserRole.ENGINEER &&
+                    access?.canManageLabor(it.id) == true &&
+                    hasJobActionPermission("jobs.labor.write") &&
+                    hasJobActionPermission("jobs.budget.write")
+            } == true
+            _uiState.update { it.copy(canEdit = canEdit) }
             observeEstimate(reservationId).collectLatest { estimate ->
                 savedEstimate = estimate.labor
                 val labor = estimate.labor
@@ -121,8 +130,14 @@ class LaborEstimateEditorViewModel(
         }
         viewModelScope.launch {
             val user = getSessionUser().getOrNull()
-            if (user == null || !user.isActive || !hasJobActionPermission("jobs.labor.write")) {
-                _uiState.update { it.copy(errorMessage = "Sesión no válida o permiso jobs.labor.write ausente.") }
+            val access = getWorkAccess(reservationId).getOrNull()
+            if (user == null || !user.isActive ||
+                user.role != com.danielitocode.facturador.features.auth.domain.entities.UserRole.ENGINEER ||
+                access?.canManageLabor(user.id) != true ||
+                !hasJobActionPermission("jobs.labor.write") ||
+                !hasJobActionPermission("jobs.budget.write")
+            ) {
+                _uiState.update { it.copy(errorMessage = "Ingeniero responsable sin grants jobs.labor.write y jobs.budget.write.") }
                 return@launch
             }
             val previous = savedEstimate
