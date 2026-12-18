@@ -38,8 +38,11 @@ data class UserPermissionGrant(
     val expiresAt: String? = null
 ) {
     fun isExpired(nowIso: String? = null): Boolean {
-        // expiresAt null = never expires. Comparison left to data layer if clock needed.
-        return false
+        val expiry = expiresAt ?: return false
+        return runCatching {
+            val now = nowIso?.let(java.time.Instant::parse) ?: java.time.Instant.now()
+            !java.time.Instant.parse(expiry).isAfter(now)
+        }.getOrDefault(true)
     }
 
     fun allows(access: FeatureAccess): Boolean = when (access) {
@@ -48,9 +51,14 @@ data class UserPermissionGrant(
     }
 }
 
-
 /** Grant persistente para una acción jobs.*. */
 data class JobActionGrant(
     val actionKey: String,
     val expiresAt: String? = null
-)
+) {
+    fun isValidAt(nowEpochMillis: Long = System.currentTimeMillis()): Boolean =
+        expiresAt?.let { expiry ->
+            runCatching { java.time.Instant.parse(expiry).toEpochMilli() > nowEpochMillis }
+                .getOrDefault(false)
+        } ?: true
+}
