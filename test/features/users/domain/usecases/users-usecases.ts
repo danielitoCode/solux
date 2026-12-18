@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { BackofficeUser } from '$features/users/domain/entities/backoffice-user';
 import type { UsersRepository } from '$features/users/domain/repository/users-repository';
-import { ListUsers, UpdateUser, SetUserActive } from '$features/users/domain/usecases/users-usecases';
+import { ListUsers, UpdateUser, SetUserActive, ChangeUserEmail } from '$features/users/domain/usecases/users-usecases';
 
 const user = (o: Partial<BackofficeUser> = {}): BackofficeUser =>
   ({ id: 'u-1', fullName: 'Admin', email: 'a@t.com', role: 'admin', isActive: true, ...o }) as BackofficeUser;
@@ -13,6 +13,7 @@ describe('users-usecases', () => {
       list: vi.fn(),
       update: vi.fn(),
       setActive: vi.fn(),
+      changeEmail: vi.fn(),
       create: vi.fn(),
       listFeatures: vi.fn(),
       listUserPermissions: vi.fn(),
@@ -33,5 +34,10 @@ describe('users-usecases', () => {
     vi.mocked(repo.setActive).mockResolvedValue(user({ isActive: false }));
     await new SetUserActive(repo).execute('u-1', false);
     expect(repo.setActive).toHaveBeenCalledWith('u-1', false);
+  });
+  it('ChangeUserEmail', async () => {
+    vi.mocked(repo.changeEmail).mockResolvedValue('Correo actualizado.');
+    await new ChangeUserEmail(repo).execute('u-1', 'new@t.com');
+    expect(repo.changeEmail).toHaveBeenCalledWith('u-1', 'new@t.com');
   });
 });
