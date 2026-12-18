@@ -68,7 +68,7 @@ class OfflineLeaseStore(
             .put("token", token)
             .put("server_time", serverTimeEpochSeconds)
             .put("wall_clock_ms", wallClockMillis())
-            .put("last_seen_wall_clock_ms", System.currentTimeMillis())
+            .put("last_seen_wall_clock_ms", wallClockMillis())
             .put("user", JSONObject()
                 .put("id", user.id)
                 .put("email", user.email)
@@ -105,7 +105,7 @@ class OfflineLeaseStore(
             // high-water mark cifrado para rechazar retrocesos del reloj del dispositivo.
             val savedWallClock = envelope.optLong("wall_clock_ms", 0L)
             val lastSeenWallClock = envelope.optLong("last_seen_wall_clock_ms", savedWallClock)
-            val currentWallClock = System.currentTimeMillis()
+            val currentWallClock = wallClockMillis()
             if (savedWallClock <= 0L || lastSeenWallClock < savedWallClock ||
                 currentWallClock < savedWallClock || currentWallClock < lastSeenWallClock
             ) {
