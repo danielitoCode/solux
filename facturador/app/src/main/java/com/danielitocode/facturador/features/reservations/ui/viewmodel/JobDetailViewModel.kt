@@ -52,8 +52,9 @@ class JobDetailViewModel(
                         it.isActive && it.role == UserRole.ENGINEER &&
                             workAccess?.canManageLabor(it.id) == true
                     } == true && (
-                        hasJobActionPermission("jobs.budget.write") ||
-                            hasJobActionPermission("jobs.forecast.write")
+                        hasJobActionPermission("jobs.budget.write") &&
+                            (hasJobActionPermission("jobs.labor.write") ||
+                                hasJobActionPermission("jobs.forecast.write"))
                     )
                     val canEditConsumables = user?.let {
                         it.isActive && it.role == UserRole.OPERATOR &&
