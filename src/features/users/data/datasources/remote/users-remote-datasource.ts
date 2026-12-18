@@ -46,7 +46,7 @@ export class UsersRemoteDataSource {
     return row as UserDto;
   }
 
-  async requestEmailChange(id: string, email: string): Promise<string> {
+  async changeEmail(id: string, email: string): Promise<string> {
     const { data, error } = await supabase.functions.invoke('admin-update-user-email', {
       body: { userId: id, email }
     });
