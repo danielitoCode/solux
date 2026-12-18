@@ -35,7 +35,10 @@ data class OfflineLeaseStatus(
 )
 
 /** Persiste lease cifrado y verifica firma Ed25519, identidad y reloj monotónico. */
-class OfflineLeaseStore(context: Context) {
+class OfflineLeaseStore(
+    context: Context,
+    private val wallClockMillis: () -> Long = System::currentTimeMillis
+) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
@@ -64,7 +67,7 @@ class OfflineLeaseStore(context: Context) {
             .put("user_id", userId)
             .put("token", token)
             .put("server_time", serverTimeEpochSeconds)
-            .put("wall_clock_ms", System.currentTimeMillis())
+            .put("wall_clock_ms", wallClockMillis())
             .put("last_seen_wall_clock_ms", System.currentTimeMillis())
             .put("user", JSONObject()
                 .put("id", user.id)
