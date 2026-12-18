@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     if (/already|exists|registered|duplicate/i.test(updateError.message)) {
       return json(409, { error: "Ya existe una cuenta con ese correo" });
     }
-    return json(400, { error: "No se pudo iniciar el cambio de correo" });
+    return json(400, { error: "No se pudo actualizar el correo" });
   }
 
   return json(200, {
