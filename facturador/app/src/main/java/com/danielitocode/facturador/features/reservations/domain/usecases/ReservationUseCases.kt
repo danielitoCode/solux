@@ -66,7 +66,8 @@ class UpdateReservationStatusUseCase(
 class UpdateJobCriteriaUseCase(
     private val repository: ReservationRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(
         id: String,
@@ -99,7 +100,8 @@ class SetJobMaterialsUseCase(
 class CancelJobUseCase(
     private val repository: ReservationRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(id: String, reason: String? = null): Result<Reservation> = runCatching {
         requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, id, "jobs.cancel")
