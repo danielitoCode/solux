@@ -11,6 +11,7 @@
     loadUserPermissions,
     toggleUserActive,
     updateUser,
+    requestUserEmailChange,
     createUser,
     saveUserPermissions
   } from '../stores/users.store.svelte';
@@ -300,6 +301,10 @@
         operationalRole: nextOperationalRole,
         isActive
       });
+      const nextEmail = email.trim().toLowerCase();
+      if (nextEmail !== user.email.toLowerCase()) {
+        await requestUserEmailChange(user.id, nextEmail);
+      }
       if (!nextOperationalRole) {
         pendingOperationalGrantUserId = null;
       } else if (
@@ -433,7 +438,7 @@
           {#if formMode === 'create'}
             <input type="email" bind:value={email} required autocomplete="off" />
           {:else}
-            <input value={email} disabled />
+            <input type="email" bind:value={email} required autocomplete="off" />
           {/if}
         </div>
         {#if formMode === 'create'}
