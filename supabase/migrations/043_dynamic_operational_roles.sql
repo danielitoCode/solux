@@ -534,6 +534,16 @@ begin
     select p_code,distinct_action
     from (select distinct unnest(p_action_keys) as distinct_action) actions;
   end if;
+
+  update public.job_action_permissions g
+  set revoked_at=now(),
+      revoked_by=auth.uid(),
+      revocation_reason='Revoked automatically after operational role matrix change'
+  from public.profiles p
+  where p.id=g.user_id
+    and p.operational_role=p_code
+    and g.revoked_at is null
+    and not public.job_action_role_allowed(p.id,g.action_key);
 end;
 $body$;
 
