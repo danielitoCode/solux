@@ -36,9 +36,13 @@ jobs:
           ENGINEER_EMAIL: ${{ secrets.SUPABASE_STAGING_ENGINEER_EMAIL }}
           ENGINEER_PASSWORD: ${{ secrets.SUPABASE_STAGING_ENGINEER_PASSWORD }}
           RESERVATION_ID: ${{ secrets.SUPABASE_STAGING_RESERVATION_ID }}
+          LEASE_ENGINEER_EMAIL: ${{ secrets.SUPABASE_STAGING_LEASE_ENGINEER_EMAIL }}
+          LEASE_ENGINEER_PASSWORD: ${{ secrets.SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD }}
+          OFFLINE_LEASE_PUBLIC_KEY: ${{ secrets.OFFLINE_LEASE_PUBLIC_KEY }}
+          OFFLINE_LEASE_PUBLIC_KEY_ID: ${{ secrets.OFFLINE_LEASE_PUBLIC_KEY_ID }}
         run: |
           set -euo pipefail
-          for name in STAGING_URL STAGING_ANON_KEY STAGING_PROJECT_REF ADMIN_EMAIL ADMIN_PASSWORD ENGINEER_EMAIL ENGINEER_PASSWORD RESERVATION_ID; do
+          for name in STAGING_URL STAGING_ANON_KEY STAGING_PROJECT_REF ADMIN_EMAIL ADMIN_PASSWORD ENGINEER_EMAIL ENGINEER_PASSWORD RESERVATION_ID LEASE_ENGINEER_EMAIL LEASE_ENGINEER_PASSWORD OFFLINE_LEASE_PUBLIC_KEY OFFLINE_LEASE_PUBLIC_KEY_ID; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Missing required GitHub secret: $name"
               exit 1
@@ -65,7 +69,18 @@ jobs:
           ENGINEER_EMAIL: ${{ secrets.SUPABASE_STAGING_ENGINEER_EMAIL }}
           ENGINEER_PASSWORD: ${{ secrets.SUPABASE_STAGING_ENGINEER_PASSWORD }}
           RESERVATION_ID: ${{ secrets.SUPABASE_STAGING_RESERVATION_ID }}
+          LEASE_ENGINEER_EMAIL: ${{ secrets.SUPABASE_STAGING_LEASE_ENGINEER_EMAIL }}
+          LEASE_ENGINEER_PASSWORD: ${{ secrets.SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD }}
+          OFFLINE_LEASE_PUBLIC_KEY: ${{ secrets.OFFLINE_LEASE_PUBLIC_KEY }}
+          OFFLINE_LEASE_PUBLIC_KEY_ID: ${{ secrets.OFFLINE_LEASE_PUBLIC_KEY_ID }}
         run: |
+          set -euo pipefail
+          cat > local.properties <<EOF
+          SUPABASE_URL=$STAGING_URL
+          SUPABASE_ANON_KEY=$STAGING_ANON_KEY
+          OFFLINE_LEASE_PUBLIC_KEY=$OFFLINE_LEASE_PUBLIC_KEY
+          OFFLINE_LEASE_PUBLIC_KEY_ID=$OFFLINE_LEASE_PUBLIC_KEY_ID
+          EOF
           chmod +x ./gradlew
           ./gradlew :app:connectedDebugAndroidTest --stacktrace \
             -Pandroid.testInstrumentationRunnerArguments.supabase_url="$STAGING_URL" \
@@ -75,7 +90,9 @@ jobs:
             -Pandroid.testInstrumentationRunnerArguments.admin_password="$ADMIN_PASSWORD" \
             -Pandroid.testInstrumentationRunnerArguments.engineer_email="$ENGINEER_EMAIL" \
             -Pandroid.testInstrumentationRunnerArguments.engineer_password="$ENGINEER_PASSWORD" \
-            -Pandroid.testInstrumentationRunnerArguments.reservation_id="$RESERVATION_ID"
+            -Pandroid.testInstrumentationRunnerArguments.reservation_id="$RESERVATION_ID" \
+            -Pandroid.testInstrumentationRunnerArguments.lease_engineer_email="$LEASE_ENGINEER_EMAIL" \
+            -Pandroid.testInstrumentationRunnerArguments.lease_engineer_password="$LEASE_ENGINEER_PASSWORD"
 
       - name: Publish Android test results
         if: always()
