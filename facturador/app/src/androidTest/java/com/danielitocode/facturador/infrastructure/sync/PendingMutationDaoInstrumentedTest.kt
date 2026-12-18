@@ -3,6 +3,7 @@ package com.danielitocode.facturador.infrastructure.sync
 import androidx.room3.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,7 +13,7 @@ import org.junit.runner.RunWith
 class PendingMutationDaoInstrumentedTest {
 
     @Test
-    fun failedMutationCanBeReactivatedWithoutChangingActorOrIdempotencyKey() {
+    fun failedMutationCanBeReactivatedWithoutChangingActorOrIdempotencyKey() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = Room.inMemoryDatabaseBuilder(
             context,
