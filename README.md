@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://solux-electrical.onrender.com/"><strong>Demo en vivo → solux-electrical.onrender.com</strong></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Svelte_5-FF3E00?style=for-the-badge&logo=svelte&logoColor=white" alt="Svelte 5" />
   <img src="https://img.shields.io/badge/SvelteKit-FF3E00?style=for-the-badge&logo=svelte&logoColor=white" alt="SvelteKit" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -25,6 +29,7 @@
   <img src="https://img.shields.io/github/actions/workflow/status/danielitoCode/solux/facturador-ci.yml?branch=ui-updates&style=flat-square&label=android%20CI" alt="Android CI" />
   <img src="https://img.shields.io/github/last-commit/danielitoCode/solux/ui-updates?style=flat-square" alt="Last commit" />
   <img src="https://img.shields.io/badge/branch-ui--updates-blue?style=flat-square" alt="Branch ui-updates" />
+  <img src="https://img.shields.io/badge/deploy-Render-46E3B7?style=flat-square&logo=render" alt="Render" />
   <img src="https://img.shields.io/badge/license-private-lightgrey?style=flat-square" alt="Private" />
 </p>
 
@@ -40,9 +45,73 @@ Solux centraliza el ciclo operativo de un negocio de instalaciones (equipamiento
 
 Los **clientes no se autentican**. Solo el personal interno tiene sesión y permisos.
 
+**Sitio público en producción:** [https://solux-electrical.onrender.com/](https://solux-electrical.onrender.com/)
+
+---
+
+## Producto
+
+### Web pública
+
 <p align="center">
-  <img src="./src/assets/hero.png" alt="Solux hero" width="720" />
+  <img src="./docs/screenshots/web/web-home.png" alt="Solux — Home" width="800" />
 </p>
+
+<p align="center">
+  <img src="./docs/screenshots/web/web-catalog.png" alt="Solux — Catálogo" width="800" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/web/web-tracking.png" alt="Solux — Seguimiento SLX" width="800" />
+</p>
+
+| Pantalla | Archivo |
+|----------|---------|
+| Home | [`docs/screenshots/web/web-home.png`](./docs/screenshots/web/web-home.png) |
+| Catálogo | [`docs/screenshots/web/web-catalog.png`](./docs/screenshots/web/web-catalog.png) |
+| Tracking | [`docs/screenshots/web/web-tracking.png`](./docs/screenshots/web/web-tracking.png) |
+| Jobs (público / listado) | [`docs/screenshots/web/web-jobs.png`](./docs/screenshots/web/web-jobs.png) |
+
+### Backoffice
+
+<p align="center">
+  <img src="./docs/screenshots/web/web-backoffice-jobs.png" alt="Solux — BO Jobs" width="800" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/web/web-backoffice-providers.png" alt="Solux — BO Providers" width="800" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/web/web-supports.png" alt="Solux — Soporte" width="800" />
+</p>
+
+| Pantalla | Archivo |
+|----------|---------|
+| Jobs / reservas | [`docs/screenshots/web/web-backoffice-jobs.png`](./docs/screenshots/web/web-backoffice-jobs.png) |
+| Providers / alcance | [`docs/screenshots/web/web-backoffice-providers.png`](./docs/screenshots/web/web-backoffice-providers.png) |
+| Soporte | [`docs/screenshots/web/web-supports.png`](./docs/screenshots/web/web-supports.png) |
+
+### Facturador (Android)
+
+<p align="center">
+  <img src="./docs/screenshots/android/android-login.png" alt="Facturador — Login" width="280" />
+  &nbsp;
+  <img src="./docs/screenshots/android/android-jobs.png" alt="Facturador — Jobs" width="280" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/android/android-catalog.png" alt="Facturador — Catálogo" width="280" />
+  &nbsp;
+  <img src="./docs/screenshots/android/android-projects.png" alt="Facturador — Proyectos" width="280" />
+</p>
+
+| Pantalla | Archivo |
+|----------|---------|
+| Login | [`docs/screenshots/android/android-login.png`](./docs/screenshots/android/android-login.png) |
+| Jobs | [`docs/screenshots/android/android-jobs.png`](./docs/screenshots/android/android-jobs.png) |
+| Catálogo | [`docs/screenshots/android/android-catalog.png`](./docs/screenshots/android/android-catalog.png) |
+| Proyectos | [`docs/screenshots/android/android-projects.png`](./docs/screenshots/android/android-projects.png) |
 
 ---
 
@@ -58,7 +127,7 @@ Los **clientes no se autentican**. Solo el personal interno tiene sesión y perm
 
 - **Público:** home, servicios, proyectos, about, catálogo, contacto, reservas, tracking.
 - **Backoffice:** módulos protegidos por feature grants (`hasFeature`) y navegación condicional.
-- **Deploy:** static site en Render (`adapter-static`, publish dir `build`, fallback `200.html`, prerender en rutas públicas).
+- **Deploy:** static site en [Render](https://solux-electrical.onrender.com/) (`adapter-static`, publish dir `build`, fallback `200.html`, prerender en rutas públicas).
 
 ### Facturador (Android)
 
@@ -150,7 +219,7 @@ Notificaciones WhatsApp (Edge Function) + historial en Supabase
 | Capa | Tecnología |
 |------|------------|
 | Web UI | Svelte 5, SvelteKit 2, TypeScript, Vite 6 |
-| Web deploy | `@sveltejs/adapter-static` → Render Static Site |
+| Web deploy | `@sveltejs/adapter-static` → [Render Static Site](https://solux-electrical.onrender.com/) |
 | Backend | Supabase (Postgres, Auth, Realtime, Edge Functions) |
 | Mobile | Kotlin, Jetpack Compose, Supabase-kt BOM, Room, Ktor |
 | Tests web | Vitest, Testing Library, happy-dom |
@@ -169,6 +238,7 @@ Notificaciones WhatsApp (Edge Function) + historial en Supabase
 ├── facturador/          # App Android
 ├── supabase/            # Migraciones + Edge Functions
 ├── docs/                # Guías operativas
+│   └── screenshots/     # Capturas web + Android (README)
 ├── test/                # Suite Vitest (espejo de dominio/infra/UI)
 ├── static/ · public/    # Assets estáticos e iconos
 ├── .policies/           # Políticas de negocio y mapeo de permisos
@@ -192,6 +262,8 @@ npm run check
 npm run test
 npm run build          # salida en build/ (Render publish dir)
 ```
+
+Producción: [https://solux-electrical.onrender.com/](https://solux-electrical.onrender.com/)
 
 ### Android (Facturador)
 
@@ -236,6 +308,7 @@ Android: claves vía `local.properties` → `BuildConfig` (no embebidas en el re
 | [docs/PLATFORM_UPDATES_COREV2.md](./docs/PLATFORM_UPDATES_COREV2.md) | Iteraciones de plataforma |
 | [docs/ADMIN_CREATE_USER.md](./docs/ADMIN_CREATE_USER.md) | Alta de usuarios staff |
 | [docs/android-offline-lease.md](./docs/android-offline-lease.md) | Lease offline Android |
+| [docs/screenshots/](./docs/screenshots/) | Capturas de producto (web + Android) |
 | [.policies/backendPermissionMapping.md](./.policies/backendPermissionMapping.md) | Mapa de permisos backend |
 | [.policies/bussinessPolicies.md](./.policies/bussinessPolicies.md) | Políticas de negocio |
 | [.roadmap/androidTechnicalAudit.md](./.roadmap/androidTechnicalAudit.md) | Auditoría técnica Android |
@@ -250,6 +323,7 @@ Android: claves vía `local.properties` → `BuildConfig` (no embebidas en el re
 
 - [x] Arquitectura por features + capas en web y Android
 - [x] Sitio público con SEO / prerender / adapter-static
+- [x] Deploy en Render: [solux-electrical.onrender.com](https://solux-electrical.onrender.com/)
 - [x] Tracking codes públicos y formularios de captura estables
 - [x] Notificaciones WhatsApp (CallMeBot Edge Function)
 - [x] Lead source / intent, CTAs de catálogo, provider + scope en catálogo
@@ -261,6 +335,7 @@ Android: claves vía `local.properties` → `BuildConfig` (no embebidas en el re
 - [x] Cachés team-wide (reservas / materials / invoices) con ajustes Room
 - [x] Flujo de cambio de email verificado (alineado a semántica admin Supabase)
 - [x] CI web + pipelines Android (unit / e2e / staging)
+- [x] Screenshots de producto en `docs/screenshots/`
 
 ### Deuda activa (priorizada)
 
@@ -324,4 +399,6 @@ Repositorio privado. Todos los derechos reservados.
   <img src="./public/solux_icon_clean.svg" alt="Solux" width="40" />
   <br/>
   <sub>Solux — operaciones, de punta a punta</sub>
+  <br/>
+  <sub><a href="https://solux-electrical.onrender.com/">solux-electrical.onrender.com</a></sub>
 </p>
