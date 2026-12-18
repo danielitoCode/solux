@@ -34,6 +34,7 @@ import com.danielitocode.facturador.features.reservations.domain.usecases.GetJob
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.RemoveJobMaterialUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.SetJobMaterialsUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateJobCriteriaUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.UpdateReservationStatusUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ListOperationalUsersUseCase
@@ -113,6 +114,7 @@ val reservationsModule = module {
     factory { GetJobMaterialsDataUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { AddJobMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
     factory { RemoveJobMaterialUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
+    factory { SetJobMaterialsUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get(), getWorkAccess = get()) }
 
     factory { GetJobCloseoutDataUseCase(repository = get(), getSessionUser = get(), hasJobActionPermission = get()) }
     factory { CloseJobUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
