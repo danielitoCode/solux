@@ -136,7 +136,7 @@ export async function changeUserEmail(userId: string, email: string) {
   success = '';
   try {
     const message = await useCases.changeEmail.execute(userId, email);
-    await loadUsers();
+    users = users.map((user) => user.id === userId ? { ...user, email } : user);
     success = message;
   } catch (e) {
     error = e instanceof Error ? e.message : 'No se pudo actualizar el correo.';
