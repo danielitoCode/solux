@@ -60,7 +60,7 @@ export class UsersRemoteDataSource {
           if (cause instanceof Error && cause.message !== error.message) throw cause;
         }
       }
-      throw new Error(error.message || 'No se pudo solicitar el cambio de correo.');
+      throw new Error(error.message || 'No se pudo actualizar el correo.');
     }
     const payload = data as { error?: string; message?: string };
     if (payload?.error) throw new Error(payload.error);
