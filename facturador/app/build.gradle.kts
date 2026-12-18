@@ -18,6 +18,10 @@ val localProperties = Properties().apply {
 fun prop(key: String, default: String = ""): String =
     (localProperties.getProperty(key) ?: default).replace("\"", "\\\"")
 
+fun stagingValue(propertyKey: String, environmentKey: String): String? =
+    localProperties.getProperty(propertyKey)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(environmentKey)?.takeIf { it.isNotBlank() }
+
 // ---------------------------------------------------------------------------
 // Versionado pre-1.0: 0.minor.patch  (empieza en 0.1.0)
 // Cada tarea *Release* incrementa PATCH y VERSION_CODE y persiste en
@@ -91,6 +95,26 @@ android {
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Allows local staging runs without long -P arguments. Environment variables
+        // take precedence over local.properties; absent values keep regular tests skippable.
+        val stagingInstrumentationArgs = mapOf(
+            "supabase_url" to stagingValue("SUPABASE_STAGING_URL", "SUPABASE_STAGING_URL"),
+            "supabase_anon_key" to stagingValue("SUPABASE_STAGING_ANON_KEY", "SUPABASE_STAGING_ANON_KEY"),
+            "staging_project_ref" to stagingValue("SUPABASE_STAGING_PROJECT_REF", "SUPABASE_STAGING_PROJECT_REF"),
+            "admin_email" to stagingValue("SUPABASE_STAGING_ADMIN_EMAIL", "SUPABASE_STAGING_ADMIN_EMAIL"),
+            "admin_password" to stagingValue("SUPABASE_STAGING_ADMIN_PASSWORD", "SUPABASE_STAGING_ADMIN_PASSWORD"),
+            "engineer_email" to stagingValue("SUPABASE_STAGING_ENGINEER_EMAIL", "SUPABASE_STAGING_ENGINEER_EMAIL"),
+            "engineer_password" to stagingValue("SUPABASE_STAGING_ENGINEER_PASSWORD", "SUPABASE_STAGING_ENGINEER_PASSWORD"),
+            "reservation_id" to stagingValue("SUPABASE_STAGING_RESERVATION_ID", "SUPABASE_STAGING_RESERVATION_ID"),
+            "lease_engineer_email" to stagingValue("SUPABASE_STAGING_LEASE_ENGINEER_EMAIL", "SUPABASE_STAGING_LEASE_ENGINEER_EMAIL"),
+            "lease_engineer_password" to stagingValue("SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD", "SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD")
+        )
+        stagingInstrumentationArgs.forEach { (key, value) ->
+            if (!value.isNullOrBlank()) {
+                testInstrumentationRunnerArguments[key] = value
+            }
+        }
 
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${prop("SUPABASE_ANON_KEY")}\"")
