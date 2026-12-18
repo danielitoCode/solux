@@ -37,13 +37,13 @@ class JobMaterialsViewModel(
 
     private suspend fun canEditConsumables(): Boolean {
         val user = getSessionUser().getOrNull() ?: return false
-        if (!user.isActive || user.role !in setOf(UserRole.ENGINEER, UserRole.OPERATOR)) return false
+        if (!user.isActive || user.role != UserRole.OPERATOR) return false
         val access = getWorkAccess(reservationId).getOrNull() ?: return false
         return access.canEditConsumables(user.id) && hasJobActionPermission("jobs.consumption.write")
     }
 
     private fun denyMutation() {
-        _uiState.update { it.copy(errorMessage = "Permiso denegado: solo Ingeniero responsable u operador asignado pueden modificar consumibles.") }
+        _uiState.update { it.copy(errorMessage = "Permiso denegado: solo Operador asignado puede modificar consumo real.") }
     }
 
     fun load() {
