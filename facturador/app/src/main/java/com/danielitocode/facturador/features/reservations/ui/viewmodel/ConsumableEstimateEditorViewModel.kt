@@ -85,12 +85,7 @@ class ConsumableEstimateEditorViewModel(
             val user = getSessionUser().getOrNull()
             val access = getWorkAccess(reservationId).getOrNull()
             val reservation = getReservation(reservationId).getOrNull()
-            val canRead = user?.let {
-                it.isActive && (
-                    it.role == UserRole.ADMIN ||
-                        access?.canEditConsumables(it.id) == true
-                    )
-            } == true
+            val canRead = user?.isActive == true
             val canEdit = user?.let {
                 it.isActive &&
                     it.role == UserRole.ENGINEER &&
@@ -102,11 +97,14 @@ class ConsumableEstimateEditorViewModel(
             _uiState.update {
                 it.copy(
                     canRead = canRead && hasJobActionPermission("jobs.read_team"),
-                    canEdit = canEdit && hasJobActionPermission("jobs.budget.write"),
+                    canEdit = canEdit && hasJobActionPermission("jobs.budget.write") &&
+                        hasJobActionPermission("jobs.forecast.write"),
                     canEditPrices = canEditPrices && hasJobActionPermission("jobs.budget.write"),
-                    canGenerateForecast = canEdit && hasJobActionPermission("jobs.forecast.write"),
+                    canGenerateForecast = canEdit &&
+                        hasJobActionPermission("jobs.budget.write") &&
+                        hasJobActionPermission("jobs.forecast.write"),
                     errorMessage = when {
-                        !canRead || !hasJobActionPermission("jobs.read_team") -> "Trabajo no asignado o permisos insuficientes."
+                        !canRead || !hasJobActionPermission("jobs.read_team") -> "Permiso jobs.read_team requerido."
                         !canEdit && reservation?.status == ReservationStatus.IN_PROGRESS ->
                             "Previsión inicial en solo lectura. Registra necesidades adicionales en consumos reales."
                         !canEdit -> "Previsión inicial editable únicamente por Ingeniero responsable en pending o confirmed."
@@ -119,7 +117,9 @@ class ConsumableEstimateEditorViewModel(
                 return@launch
             }
 
-            if (canEdit && hasJobActionPermission("jobs.budget.write")) {
+            if (canEdit && hasJobActionPermission("jobs.budget.write") &&
+                hasJobActionPermission("jobs.forecast.write")
+            ) {
                 getMaterialsData(reservationId)
                     .onSuccess { data ->
                         _uiState.update { it.copy(products = data.products.filter { product -> product.isActive }) }
@@ -396,7 +396,7 @@ class ConsumableEstimateEditorViewModel(
             return
         }
         viewModelScope.launch {
-            if (!hasCurrentAccess("jobs.consumption.write")) {
+            if (!hasCurrentAccess("jobs.forecast.write")) {
                 denyMutation()
                 return@launch
             }
@@ -459,10 +459,12 @@ class ConsumableEstimateEditorViewModel(
         }
     }
 
-    private suspend fun hasCurrentAccess(actionKey: String = "jobs.budget.write"): Boolean {
+    private suspend fun hasCurrentAccess(actionKey: String = "jobs.forecast.write"): Boolean {
         val user = getSessionUser().getOrNull() ?: return false
         if (!user.isActive || user.role != UserRole.ENGINEER) return false
-        if (!hasJobActionPermission(actionKey)) return false
+        if (!hasJobActionPermission(actionKey) ||
+            !hasJobActionPermission("jobs.budget.write")
+        ) return false
         val access = getWorkAccess(reservationId).getOrNull() ?: return false
         val reservation = getReservation(reservationId).getOrNull() ?: return false
         if (reservation.status !in setOf(ReservationStatus.PENDING, ReservationStatus.CONFIRMED)) return false
