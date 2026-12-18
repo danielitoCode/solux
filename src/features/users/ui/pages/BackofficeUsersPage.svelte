@@ -175,6 +175,7 @@
     event.preventDefault(); roleNotice = '';
     const code = roleEditingCode ?? roleName.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
     if (!/^[a-z][a-z0-9_]{1,47}$/.test(code)) { roleNotice = 'Código inválido: usa 2-48 caracteres en minúsculas, números o guion bajo.'; return; }
+    if (!roleEditingCode && operationalRoles.some((item) => item.code === code)) { roleNotice = 'Ya existe un rol con ese código. Cambia el nombre.'; return; }
     rolesSaving = true;
     try {
       const { error } = await (supabase as any).rpc('admin_save_operational_role',{p_code:code,p_name:roleName.trim(),p_description:roleDescription.trim(),p_action_keys:roleActionKeys,p_sort_order:operationalRoles.length * 10 + 30});
@@ -298,7 +299,7 @@
         isActive
       });
       const nextOperationalRole = role === 'admin' || operationalRole === 'none' ? null : operationalRole;
-      if (previousOperationalRole !== nextOperationalRole && nextOperationalRole) await grantOperationalRoleActions(user.id, nextOperationalRole);
+      if (nextOperationalRole) await grantOperationalRoleActions(user.id, nextOperationalRole);
 
       if (role !== 'admin') {
         await saveUserPermissions(user.id, buildGrants(), currentUser?.id ?? null);
@@ -364,6 +365,7 @@
 
   <section class="card roles-card">
     <div class="roles-head"><div><h3>Roles operativos</h3><p>Catálogo y matriz cargados desde Supabase.</p></div><button type="button" onclick={openNewOperationalRole} disabled={rolesLoading || rolesSaving}>Nuevo rol</button></div>
+    {#if roleNotice && !roleEditorOpen}<p class="notice error" role="alert">{roleNotice}</p>{/if}
     {#if rolesLoading}<p class="empty-inline">Cargando roles…</p>{:else}<div class="roles-list">{#each operationalRoles as item (item.code)}<article class="role-item"><div><strong>{item.name}</strong><small>{item.code} · {item.actionKeys.length} acciones · {item.isSystem ? 'Sistema' : 'Personalizado'}</small>{#if item.description}<p>{item.description}</p>{/if}</div><span class:inactive={!item.isActive} class="role-state">{item.isActive ? 'Activo' : 'Inactivo'}</span><div class="actions"><button type="button" onclick={() => openEditOperationalRole(item)} disabled={item.isSystem || rolesSaving}>Editar</button><button type="button" onclick={() => toggleOperationalRole(item)} disabled={item.isSystem || rolesSaving}>{item.isActive ? 'Desactivar' : 'Activar'}</button></div></article>{/each}</div>{/if}
     {#if roleEditorOpen}<form class="role-editor" onsubmit={submitOperationalRole}><h4>{roleEditingCode ? 'Editar rol personalizado' : 'Crear rol personalizado'}</h4><div class="form-grid"><div><label>Nombre</label><input bind:value={roleName} required maxlength="80" /></div><div><label>Código</label><input value={roleEditingCode ?? 'Se genera desde el nombre'} disabled /></div><div class="role-description"><label>Descripción</label><input bind:value={roleDescription} maxlength="240" /></div></div><p class="hint">Acciones administrativas reservadas excluidas. Matriz de roles de sistema inmutable.</p><div class="action-grid">{#each operationalActions as action (action.key)}<label class="action-option"><input type="checkbox" checked={roleActionKeys.includes(action.key)} onchange={(event) => toggleRoleAction(action.key,event.currentTarget.checked)} /><span><strong>{action.label}</strong><small>{action.key} · {action.description}</small></span></label>{/each}</div><div class="editor-actions"><button type="button" onclick={() => (roleEditorOpen = false)}>Cancelar</button><button type="submit" disabled={rolesSaving || !roleName.trim()}>{rolesSaving ? 'Guardando…' : 'Guardar rol'}</button></div></form>{/if}
   </section>
