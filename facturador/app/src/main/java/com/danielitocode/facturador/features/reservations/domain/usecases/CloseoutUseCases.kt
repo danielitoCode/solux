@@ -55,7 +55,8 @@ class CloseJobUseCase(
 class CancelJobFinancialUseCase(
     private val repository: ReservationWorkRepository,
     private val getSessionUser: GetSessionUserUseCase,
-    private val getWorkAccess: GetReservationWorkAccessUseCase
+    private val getWorkAccess: GetReservationWorkAccessUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(
         reservationId: String,
