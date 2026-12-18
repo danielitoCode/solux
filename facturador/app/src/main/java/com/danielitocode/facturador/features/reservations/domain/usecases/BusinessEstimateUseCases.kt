@@ -44,6 +44,7 @@ class GetBusinessEstimateSyncStatusUseCase(
 class ResolveBusinessEstimateConflictUseRemoteUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
@@ -56,6 +57,7 @@ class ResolveBusinessEstimateConflictUseRemoteUseCase(
 class ResolveBusinessEstimateConflictKeepLocalUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String): Result<Unit> = runCatching {
@@ -68,6 +70,7 @@ class ResolveBusinessEstimateConflictKeepLocalUseCase(
 class ObserveBusinessEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     operator fun invoke(reservationId: String): Flow<BusinessEstimate> = flow {
@@ -79,6 +82,7 @@ class ObserveBusinessEstimateUseCase(
 class SaveBusinessEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val getReservation: GetReservationByIdUseCase
 ) {
@@ -95,6 +99,7 @@ class SaveBusinessEstimateUseCase(
 class SaveLaborEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(estimate: LaborEstimate): Result<Unit> = runCatching {
@@ -107,6 +112,7 @@ class SaveLaborEstimateUseCase(
 class SaveConsumableEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val getReservation: GetReservationByIdUseCase
 ) {
@@ -120,6 +126,7 @@ class SaveConsumableEstimateUseCase(
 class ReplaceGeneratedForecastUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val getReservation: GetReservationByIdUseCase
 ) {
@@ -140,6 +147,7 @@ class ReplaceGeneratedForecastUseCase(
 class RemoveConsumableEstimateUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val getReservation: GetReservationByIdUseCase
 ) {
@@ -153,6 +161,7 @@ class RemoveConsumableEstimateUseCase(
 class SaveCustomerProvidedMaterialUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(material: CustomerProvidedMaterial): Result<Unit> =
@@ -169,6 +178,7 @@ class SaveCustomerProvidedMaterialUseCase(
 class RemoveCustomerProvidedMaterialUseCase(
     private val repository: BusinessEstimateRepository,
     private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(reservationId: String, materialId: String): Result<Unit> =
