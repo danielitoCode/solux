@@ -1,0 +1,251 @@
+# Políticas de negocio
+
+**Estado:** política funcional acordada; implementación parcial en ui-updates, pendiente de aplicar migraciones y validar extremo a extremo.  
+**Ámbito:** aplicación Android `facturador/` y back office web.  
+**Moneda de referencia:** USD.
+
+## 1. Principio operativo y coherencia entre plataformas
+
+Android `facturador/` es herramienta operativa principal: creación y gestión de trabajos, previsiones, registro de consumos y cierre, incluso sin conexión.
+
+Back office web cumple función administrativa secundaria: control de cuentas, soporte, consulta y resumen de datos operativos. También debe respetar estas políticas cuando gestione o corrija trabajos. No debe introducir reglas alternativas ni producir resultados incompatibles con Android.
+
+Ambas plataformas deben compartir las mismas reglas de negocio, cálculos, límites, estados y significado financiero. La implementación puede diferir por plataforma, pero el resultado debe ser equivalente. Esta documentación es referencia funcional común.
+
+## 2. Roles y permisos
+
+Android utiliza exactamente tres roles operativos: **Administrador**, **Ingeniero** y **Operador**.
+
+- **Administrador (`admin` operativo):** consulta todos los trabajos y sus datos operativos; crea trabajos, administra usuarios, asigna y reasigna al Ingeniero responsable y supervisa el equipo. No obtiene permiso automático para modificar mano de obra, precios, presupuestos, consumos, estados ni cierres.
+- **Ingeniero (`ingeniero`):** consulta todos los trabajos y sus datos operativos. Es responsable único de los trabajos que tiene asignados. En esos trabajos modifica mano de obra, precios y presupuesto no consumible; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de sus trabajos.
+- **Operador (`operador`):** consulta todos los trabajos y sus datos operativos. En trabajos donde está asignado por el Ingeniero responsable puede añadir, retirar y modificar consumibles y cantidades. No modifica precios, mano de obra, previsión inicial, estados ni cierre.
+- Cada trabajo tiene como máximo un Ingeniero responsable y puede tener varios operadores asignados.
+- Solo el Administrador puede asignar o reasignar al Ingeniero. Solo el Ingeniero responsable puede asignar o retirar operadores.
+- **Visibilidad compartida:** todos los usuarios operativos autenticados del mismo equipo pueden consultar todos los trabajos, estén o no asignados, incluidos datos de cliente, adjuntos, importes, previsiones, consumos e historial de trabajos activos, completados o cancelados. La asignación limita las acciones de escritura, no la lectura.
+- La visibilidad compartida no incluye credenciales, tokens, sesiones ni datos privados de autenticación de otros usuarios.
+- Las restricciones de escritura se aplican por acción y contexto: el Ingeniero solo opera trabajos bajo su responsabilidad; el Operador solo registra consumibles en trabajos donde está asignado; el Administrador mantiene funciones administrativas sin permisos operativos implícitos.
+- Las asignaciones, reasignaciones, altas y bajas deben conservar actor, destinatario, fecha e historial.
+- Los permisos se validan en backend mediante RPC y RLS, además de la interfaz. Ocultar controles no constituye control de acceso suficiente.
+- Los roles globales `admin`, `support` y `sales` del back office se conservan separados del rol operativo Android. El rol global `admin` permite administración y consulta global, pero no concede por sí mismo permisos de modificación operativa. `support` y `sales` mantienen lectura administrativa global y no reciben permisos operativos por defecto. La identidad global no sustituye los grants operativos.
+- Las operaciones pendientes sin conexión conservan identidad, trabajo, operación y versión. El servidor revalida asignación y permisos al sincronizar. Si cambiaron, rechaza la operación sin reintentos infinitos.
+
+### 2.1. Matriz explícita de lectura y acciones
+
+| Acción | Administrador | Ingeniero responsable | Operador asignado |
+|---|---|---|---|
+| Consultar cualquier trabajo y todos sus datos operativos | Sí | Sí | Sí |
+| Crear trabajo | Sí | No | No |
+| Asignar o reasignar Ingeniero | Sí | No | No |
+| Asignar o retirar Operadores | No | Sí, en sus trabajos | No |
+| Modificar mano de obra, precios y presupuesto no consumible | No | Sí, en sus trabajos | No |
+| Crear o modificar previsión inicial | No | Sí, en sus trabajos | No |
+| Registrar, modificar o retirar consumibles reales | No | No | Sí, en trabajos asignados |
+| Cambiar estado, cerrar o cancelar trabajo | No | Sí, en sus trabajos | No |
+| Subir, reemplazar o retirar adjuntos | No | Sí, en sus trabajos | Sí, en trabajos asignados |
+| Corrección administrativa de datos operativos | No por defecto | No fuera de su ámbito | No |
+
+Los permisos de lectura son de equipo y no dependen de asignación. Los permisos de escritura requieren rol, acción y contexto válidos. No existen permisos operativos implícitos por ser Administrador. Cualquier futura excepción de corrección administrativa requiere grant explícito, actor, motivo e historial; esta política no concede ese grant a ningún rol por defecto.
+
+Claves de permiso por acción: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.cancel`, `jobs.attachments.write`. `jobs.admin_correction` permanece fuera del catálogo y denegado por defecto. La migración 042 incorpora catálogo, grants persistentes con expiración/revocación, historial y validación por rol, asignación y estado. La aplicación remota y pruebas de aceptación siguen pendientes; detalle en `.policies/backendPermissionMapping.md`.
+
+
+## 3. Estados y cierre del trabajo
+
+Estados de trabajo existentes:
+
+- `pending`
+- `confirmed`
+- `in_progress`
+- `completed`
+- `cancelled`
+
+Solo el Ingeniero responsable puede cambiar estados y ejecutar el cierre. El Administrador gestiona asignaciones, no estados. Deben conservarse las transiciones válidas y las protecciones de integridad existentes.
+
+El cierre confirma trabajo realizado y registra el cargo final. **Cerrar un trabajo no significa que el cliente haya pagado.** Cargo registrado y pago recibido son datos distintos y deben mantenerse separados.
+
+Un trabajo completado debe tener cierre confirmado. La factura final se genera a partir de ese cierre y no de una previsión inicial ni de un reporte parcial.
+
+## 4. Tarifas de mano de obra
+
+Todos los importes de esta sección están expresados en USD.
+
+### 4.1. Montaje de paneles
+
+Tarifa por panel según cantidad total instalada:
+
+- De 1 a 10 paneles: **20 USD por panel**.
+- Más de 10 paneles: **15 USD por panel para todos los paneles**, no únicamente para los paneles que excedan de 10.
+
+La tarifa reducida se aplica al conjunto completo cuando la cantidad total supera 10.
+
+### 4.2. Montaje de bases
+
+- **5 USD por panel instalado.**
+- Este importe se suma a la mano de obra de montaje de paneles.
+
+### 4.3. Recargo por condiciones del techo
+
+Se permite un recargo de hasta **30%** por condiciones de instalación relacionadas con:
+
+- Tipo de techo.
+- Altura.
+- Acceso al techo.
+
+El recargo se aplica exclusivamente sobre la suma de mano de obra de montaje de paneles y montaje de bases. No se aplica a instalación de equipos de respaldo ni a puesta a tierra.
+
+El porcentaje concreto debe reflejar la valoración del equipo de trabajo y las condiciones del sitio. El máximo permitido es 30%.
+
+### 4.4. Instalación de equipos de respaldo
+
+Tarifa según potencia nominal del equipo, sin condición adicional de voltaje:
+
+| Potencia | Mano de obra |
+|---|---:|
+| Hasta 2 kW, inclusive | 20 USD |
+| Más de 2 y hasta 4 kW, inclusive | 30 USD |
+| Más de 4 y hasta 8 kW, inclusive | 50 USD |
+| Más de 8 kW | 80 USD |
+
+Los límites 2, 4 y 8 kW pertenecen al tramo inferior.
+
+### 4.5. Puesta a tierra
+
+- Mano de obra: **10 USD**.
+- Materiales gastables se estiman y registran por separado.
+
+## 5. Política de descuentos
+
+El Ingeniero responsable puede ajustar el precio final de mano de obra.
+
+El precio final de mano de obra no debe quedar por debajo del **80% de su coste calculado**.
+
+- Si el precio final queda por debajo de ese límite, el sistema muestra una alerta.
+- La alerta no bloquea la operación.
+- El descuento afecta al precio de mano de obra; no modifica costes, cantidades ni precios de consumibles.
+- Deben conservarse: precio original, descuento aplicado, precio final y usuario responsable del ajuste.
+
+El límite se calcula sobre el coste de mano de obra calculado, no sobre el coste de materiales.
+
+## 6. Previsión inicial de consumibles y presupuesto
+
+La previsión se prepara al convertir una reserva en trabajo, después de la visita e inspección del Ingeniero responsable. La reserva creada por el cliente no requiere previsión. El Ingeniero puede crear el trabajo sin previsión y completarla posteriormente.
+
+La previsión es una estimación editable para informar al cliente y planificar el trabajo. Incluye:
+
+- Mano de obra estimada y su desglose.
+- Consumibles estimados, cantidades y coste unitario tomado del catálogo al generar la previsión.
+- Responsable de aportar cada material: Solux o cliente, definido individualmente por material.
+- Ajustes manuales justificados según condiciones reales.
+
+El presupuesto mostrado suma mano de obra y consumibles estimados, pero presenta ambos importes por separado. La previsión no representa consumo real, cargo definitivo ni factura final.
+
+Cada material previsto debe estar vinculado a un producto concreto del catálogo. Si no existe equivalente, el Ingeniero puede seleccionar manualmente un producto. El Ingeniero puede modificar cualquier cantidad prevista.
+
+El catálogo debe permitir identificar productos que sean materiales de soporte. Para calcular la línea genérica de soporte, se utiliza el coste unitario más alto entre productos de soporte elegibles del catálogo. La previsión muestra una línea genérica, por ejemplo «Material de soporte: 8 m», sin seleccionar anticipadamente si será angular, pulling, viga u otro soporte equivalente. Si no hay productos de soporte elegibles, el Ingeniero debe resolver la selección manualmente; no se debe inventar un coste.
+
+El Ingeniero responsable concibe la previsión inicial. El Operador puede comunicar necesidades o cambios al Ingeniero, pero no crea ni modifica previsión inicial. Una vez iniciado el trabajo, el Operador puede registrar los consumibles adicionales o cambios necesarios en el registro de consumibles del trabajo, sujeto a permisos vigentes. Esos registros pertenecen al consumo real y pueden afectar al cálculo final.
+
+Mientras el trabajo esté en `pending` o `confirmed`, el Ingeniero responsable puede corregir criterios y previsión del mismo trabajo sin cancelarlo ni crear otro. Una vez que el trabajo está en `in_progress`, no se modifica su previsión inicial por cambios sustanciales de alcance; las necesidades adicionales se registran en consumibles del trabajo.
+
+Los materiales previstos no se convierten automáticamente en consumo real. Solo consumos confirmados se incorporan al cierre y al cálculo final. Los materiales aportados por el cliente no se imputan como coste de Solux.
+
+## 7. Reglas de previsión de bases y materiales
+
+Las cantidades siguientes son referencias automáticas iniciales. La previsión corresponde a un único tipo de techo por trabajo. El Ingeniero indica número de paneles y si el trabajo requiere soldadura; la necesidad de vigas de apoyo se indica cuando corresponda. La previsión sigue siendo editable.
+
+### 7.1. Materiales base por paneles (1–3)
+
+- Expansores para techo de concreto: 4 para 1 panel; 6 para 2 paneles; para 3 o más paneles, 2 por panel.
+- Tornillos base de 8 mm: fórmula de 12 × (número de paneles + 1).
+- Material de soporte: 4 m para 1 panel; 8 m para 2 paneles; desde el tercer panel, sumar 3 m por cada panel adicional. Por tanto, 3 paneles requieren 11 m.
+- Si el trabajo requiere soldadura: 3 varillas por base.
+- Techo de zinc: sumar 8 tornillos de 8 mm por base cuando exista viga de apoyo.
+- Techo de fibrocemento: sumar 8 tornillos de 8 mm y 1 m de angular tipo L por base.
+
+### 7.2. Más de tres paneles
+
+Primero se calcula el resultado completo de materiales correspondiente a 3 paneles, incluidas las reglas del tipo de techo, soldadura y soporte. Ese resultado completo se duplica una sola vez. Después se agregan los incrementos correspondientes a cada panel que exceda de tres:
+
+- Expansores: 2 por cada panel adicional.
+- Tornillos base: 12 por cada panel adicional.
+- Material de soporte: 3 m por cada panel adicional.
+
+Los materiales adicionales por techo (zinc o fibrocemento) y las varillas de soldadura forman parte del resultado base completo y, por tanto, también quedan duplicados. No se vuelven a sumar por cada panel adicional.
+
+### 7.3. Catálogo y costes
+
+Cada material calculado debe vincularse a un producto específico del catálogo de consumibles. El coste unitario corresponde al precio vigente del producto al generar la previsión. Para soporte se muestra una línea genérica cuya valoración utiliza el mayor coste unitario entre productos del catálogo marcados como material de soporte. El Ingeniero puede ajustar manualmente productos y cantidades.
+
+### 7.4. Alcance de la previsión
+
+La puesta a tierra queda fuera de esta previsión automática. Sus materiales se calculan posteriormente durante el registro de consumo real.
+
+La previsión no determina consumo real ni genera cargos. Los ajustes manuales del Ingeniero deben conservar autoría e historial. El Operador puede registrar necesidades adicionales como consumibles del trabajo cuando este esté en curso, sin modificar la previsión inicial.
+
+## 8. Consumo real y trazabilidad
+
+La previsión y el consumo real son registros distintos.
+
+- Confirmar un material como utilizado registra consumo real.
+- Marcarlo como aportado por el cliente evita imputarlo como material suministrado por la empresa.
+- Cambios de cantidades, materiales añadidos o eliminados deben quedar trazables.
+- Los trabajos completados o cancelados deben conservar historial y proteger sus datos financieros y de consumo según las reglas de integridad existentes.
+- La sincronización no debe duplicar consumos ni cargos. Las operaciones deben ser idempotentes.
+
+## 9. Reportes, PDF y documentos compartibles
+
+### 9.1. Reporte parcial durante `in_progress`
+
+Mientras el trabajo esté en `in_progress`, el Ingeniero responsable debe poder generar un reporte de consumibles para informar al cliente.
+
+El reporte:
+- No cierra el trabajo.
+- No cambia su estado.
+- No registra el cargo final.
+- Debe distinguir materiales previstos, consumidos y aportados por el cliente.
+- Debe poder generarse localmente y compartirse mediante Sharesheet Android, WhatsApp, Facebook u otros destinos disponibles. También debe permitir copiar un resumen.
+
+### 9.2. Factura final
+
+Al pasar a `completed` mediante cierre confirmado, debe estar disponible la factura final descargable y compartible.
+
+La factura final:
+- Se deriva de los datos del cierre confirmado.
+- No se genera a partir de la previsión inicial.
+- Debe reflejar consumos y cargos finales registrados.
+- Debe mantener separado el cargo registrado del pago recibido.
+
+### 9.3. Consistencia visual
+
+El PDF Android debe respetar el formato de factura emitido por el back office web. Los documentos pueden tener contenido distinto según sean reporte parcial o factura final, pero deben mantener identidad visual y criterios comunes.
+
+## 10. Funcionamiento sin conexión y sincronización
+
+Las operaciones de Android deben poder continuar sin conexión:
+
+- Crear y guardar trabajos localmente.
+- Preparar y editar previsiones.
+- Registrar consumos y materiales aportados por el cliente.
+- Generar y conservar reportes PDF locales.
+- Generar documentos disponibles para compartir sin conexión.
+- Encolar operaciones pendientes y sincronizarlas al recuperar conectividad.
+
+La sincronización debe preservar identificadores, orden lógico, autoría e idempotencia. Los reintentos no deben crear trabajos, consumos ni cargos duplicados. Los conflictos deben detectarse y resolverse sin sobrescribir silenciosamente datos confirmados.
+
+La factura final solo puede considerarse confirmada cuando exista un cierre válido. Si el cierre está pendiente de sincronización, el documento local debe identificarse como pendiente/no confirmado y no presentarse como factura final confirmada.
+
+## 11. Responsabilidad del back office
+
+El back office es principalmente administrativo: cuentas, soporte, supervisión y resúmenes operativos. El Administrador puede consultar todos los trabajos y gestionar asignaciones, pero no obtiene permisos operativos de modificación. Los usuarios legacy support y sales conservan lectura administrativa global cuando no tienen rol operativo; no pueden modificar trabajos. Las modificaciones operativas corresponden al Ingeniero responsable o, para consumibles y cantidades, a Operadores asignados. Toda plataforma debe respetar las mismas políticas de tarifas, descuentos, previsiones, consumos, cierre y semántica financiera.
+
+No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Android. Las correcciones administrativas deben conservar autoría, motivo e historial.
+
+## 12. Criterios de implementación
+
+- Mantener una única definición funcional de cada regla para Android y web.
+- Separar previsión, consumo real, cierre, cargo y pago.
+- Persistir desglose de cálculos y valores aplicados para poder explicar y reproducir presupuestos y cierres.
+- Versionar las reglas de tarifas y materiales. Un trabajo debe conservar la versión y los valores utilizados al presupuestarlo; cambios futuros de tarifas no deben alterar silenciosamente trabajos existentes.
+- Validar permisos en backend, no únicamente en UI.
+- Probar límites de tarifas, descuentos, cantidades, redondeos, funcionamiento offline, reintentos y conflictos.
+- No cambiar reglas empresariales por inferencia técnica. Toda regla no definida debe quedar identificada y resolverse antes de automatizarla.

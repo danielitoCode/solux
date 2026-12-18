@@ -3,10 +3,12 @@
   import { getReservationRepository, reservationWorkUseCases } from '$features/reservations/di';
   import type { Reservation, ReservationStatus } from '$features/reservations/domain/entities';
   import { devLog, devError } from '$infrastructure/ui/dev-logger';
+  import { getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
   import ResizableSplit from '$infrastructure/ui/ResizableSplit.svelte';
   import { intentLabel, sourceLabel } from '$infrastructure/ui/lead-labels';
   import ReservationMaterialsPanel from '$features/reservations/ui/components/ReservationMaterialsPanel.svelte';
   import JobCloseoutPanel from '$features/reservations/ui/components/JobCloseoutPanel.svelte';
+  import WorkAssignmentPanel from '$features/reservations/ui/components/WorkAssignmentPanel.svelte';
 
   const STATUSES: ReservationStatus[] = [
     'pending',
@@ -39,6 +41,13 @@
   let cancellationReason = $state('');
   let cancellationNotes = $state('');
   let cancellationCharge = $state('0');
+
+  const isAdmin = $derived(getAuthUser()?.role === 'admin');
+  const isEngineer = $derived(getAuthUser()?.operationalRole === 'engineer');
+  const canEditConsumables = $derived(
+    getAuthUser()?.operationalRole === 'engineer' ||
+    getAuthUser()?.operationalRole === 'operator'
+  );
 
   const counts = $derived(
     STATUSES.reduce(
@@ -114,6 +123,7 @@
   };
 
   async function changeStatus(r: Reservation, status: ReservationStatus) {
+    if (!isEngineer) return;
     if (updatingIds.includes(r.id) || cancelling || loading || r.status === status) return;
     error = '';
     if (!ALLOWED_TRANSITIONS[r.status].includes(status)) {
@@ -150,6 +160,7 @@
   }
 
   async function confirmCancellation() {
+    if (!isEngineer) return;
     const target = cancellationTarget;
     const charge = Number(cancellationCharge);
     if (cancelling || updatingIds.length > 0 || loading) return;
@@ -311,24 +322,28 @@
             <h2>{selected.customerName}</h2>
           </div>
           <div class="actions">
-            <label class="field-inline">
-              <span>Estado</span>
-              <select
-                value={selected.status}
-                disabled={updatingIds.includes(selected.id) || cancelling}
-                onchange={(e) => changeStatus(selected!, (e.currentTarget as HTMLSelectElement).value as ReservationStatus)}
-              >
-                {#each STATUSES as s}
-                  <option
-                    value={s}
-                    disabled={
-                      (s === 'completed' && selected.status !== 'completed') ||
-                      ((selected.status === 'completed' || selected.status === 'cancelled') && s !== selected.status)
-                    }
-                  >{statusLabel[s]}</option>
-                {/each}
-              </select>
-            </label>
+            {#if isEngineer}
+              <label class="field-inline">
+                <span>Estado</span>
+                <select
+                  value={selected.status}
+                  disabled={updatingIds.includes(selected.id) || cancelling}
+                  onchange={(e) => changeStatus(selected!, (e.currentTarget as HTMLSelectElement).value as ReservationStatus)}
+                >
+                  {#each STATUSES as s}
+                    <option
+                      value={s}
+                      disabled={
+                        (s === 'completed' && selected.status !== 'completed') ||
+                        ((selected.status === 'completed' || selected.status === 'cancelled') && s !== selected.status)
+                      }
+                    >{statusLabel[s]}</option>
+                  {/each}
+                </select>
+              </label>
+            {:else}
+              <span class="read-only-state">Estado gestionado por Ingeniero responsable</span>
+            {/if}
           </div>
         </header>
 
@@ -375,13 +390,21 @@
           </div>
         {/if}
 
-        {#if selected.status === 'in_progress'}
+        {#if isAdmin || isEngineer}
+          <WorkAssignmentPanel
+            reservationId={selected.id}
+            assignedTo={selected.assignedTo ?? null}
+            onChanged={load}
+          />
+        {/if}
+
+        {#if selected.status === 'in_progress' && canEditConsumables}
           <div class="work-panel-wrap">
             <ReservationMaterialsPanel reservationId={selected.id} />
           </div>
         {/if}
 
-        {#if selected.status === 'in_progress' || selected.status === 'completed'}
+        {#if isEngineer && (selected.status === 'in_progress' || selected.status === 'completed')}
           <JobCloseoutPanel
             reservationId={selected.id}
             status={selected.status}
@@ -394,7 +417,7 @@
           />
         {/if}
 
-        {#if cancellationTarget?.id === selected.id}
+        {#if isEngineer && cancellationTarget?.id === selected.id}
           <section class="cancellation-panel" aria-labelledby="cancel-title">
             <h3 id="cancel-title">Liquidar y cancelar trabajo</h3>
             <p>
@@ -753,6 +776,7 @@
     font-weight: 800;
     color: var(--color-primary);
   }
+  .read-only-state { color: var(--color-muted); font-size: 12px; }
   .actions {
     display: flex;
     flex-direction: column;

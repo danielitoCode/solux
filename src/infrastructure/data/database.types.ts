@@ -39,6 +39,7 @@ export interface Database {
           full_name: string;
           phone: string | null;
           role: UserRole;
+          operational_role: string | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -49,6 +50,7 @@ export interface Database {
           full_name: string;
           phone?: string | null;
           role?: UserRole;
+          operational_role?: string | null;
           is_active?: boolean;
         };
         Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
@@ -273,8 +275,8 @@ export interface Database {
         Relationships: [];
       };
       consumable_products: {
-        Row: { id: string; name: string; sku: string | null; category: string; unit: string; description: string; default_cost: number; default_markup_percent: number; is_active: boolean; created_at: string; updated_at: string };
-        Insert: { id?: string; name: string; sku?: string | null; category?: string; unit?: string; description?: string; default_cost?: number; default_markup_percent?: number; is_active?: boolean };
+        Row: { id: string; name: string; sku: string | null; category: string; unit: string; description: string; default_cost: number; default_markup_percent: number; is_active: boolean; is_support_material: boolean; created_at: string; updated_at: string };
+        Insert: { id?: string; name: string; sku?: string | null; category?: string; unit?: string; description?: string; default_cost?: number; default_markup_percent?: number; is_active?: boolean; is_support_material?: boolean };
         Update: Partial<Database['public']['Tables']['consumable_products']['Insert']>;
         Relationships: [];
       };
@@ -403,6 +405,31 @@ export interface Database {
       pay_employee: { Args: { p_operation_key: string; p_employee_id: string; p_amount: number; p_description?: string; p_document_reference?: string | null }; Returns: string };
       record_customer_payment: { Args: { p_operation_key: string; p_charge_operation_id: string; p_amount: number; p_description?: string; p_document_reference?: string | null; p_occurred_at?: string }; Returns: string };
       get_financial_summary: { Args: { p_from?: string; p_to?: string }; Returns: { sales_gross: number; managed_sales_commission: number; customer_cash_in: number; customer_refunds: number; operating_expenses: number; inventory_purchases: number; labor_accrued: number; employee_cash_out: number; estimated_cash_flow: number; unpaid_customer_charges: number }[] };
+      list_operational_users: {
+        Args: { p_operational_role: string };
+        Returns: { id: string; full_name: string; email: string; operational_role: string }[];
+      };
+      get_reservation_work_assignments: {
+        Args: { p_reservation_id: string };
+        Returns: {
+          event_id: string;
+          event_type: string;
+          target_user_id: string;
+          target_name: string;
+          target_role: string | null;
+          actor_id: string;
+          actor_name: string;
+          created_at: string;
+        }[];
+      };
+      admin_assign_reservation_engineer: {
+        Args: { p_reservation_id: string; p_engineer_id: string | null };
+        Returns: undefined;
+      };
+      engineer_set_reservation_operator: {
+        Args: { p_reservation_id: string; p_operator_id: string; p_assigned: boolean };
+        Returns: undefined;
+      };
 
       close_reservation_job: { Args: { p_operation_key: string; p_reservation_id: string; p_labor_charge?: number; p_other_charge?: number; p_notes?: string }; Returns: string };
       cancel_reservation_job: { Args: { p_operation_key: string; p_reservation_id: string; p_customer_charge?: number; p_reason?: string; p_notes?: string }; Returns: string };
