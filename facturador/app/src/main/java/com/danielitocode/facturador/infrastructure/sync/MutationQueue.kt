@@ -242,8 +242,14 @@ class MutationQueue(
             ?: error("offline_lease_invalid_or_expired")
         if ("jobs.read_team" !in lease.offlineScopes) error("offline_scope_not_granted")
         val requiredScope = when (type) {
-            MutationTypes.ADD_RESERVATION_MATERIAL -> "jobs.consumption.write"
-            MutationTypes.CLOSE_RESERVATION_JOB -> "jobs.close"
+            MutationTypes.ADD_RESERVATION_MATERIAL -> {
+                if (lease.role != "operador") error("offline_role_not_authorized")
+                "jobs.consumption.write"
+            }
+            MutationTypes.CLOSE_RESERVATION_JOB -> {
+                if (lease.role != "ingeniero") error("offline_role_not_authorized")
+                "jobs.close"
+            }
             else -> null
         }
         if (requiredScope == null || requiredScope !in lease.offlineScopes) {
