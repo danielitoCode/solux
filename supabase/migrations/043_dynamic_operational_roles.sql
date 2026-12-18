@@ -231,6 +231,9 @@ begin
   if not public.has_job_action_permission('jobs.assign_engineer',null) then
     raise exception 'forbidden';
   end if;
+  if public.current_user_role() is distinct from 'admin'::public.user_role then
+    raise exception 'forbidden';
+  end if;
   if p_reservation_id is null then
     raise exception 'invalid_reservation_assignment_parameters';
   end if;
@@ -520,6 +523,12 @@ begin
     where not exists(select 1 from public.job_action_catalog c where c.action_key=requested.action_key)
   ) then
     raise exception 'unknown_job_action';
+  end if;
+  if exists (
+    select 1 from unnest(p_action_keys) as requested(action_key)
+    where requested.action_key in ('jobs.create','jobs.assign_engineer')
+  ) then
+    raise exception 'admin_only_job_action';
   end if;
 
   select is_system into v_system
