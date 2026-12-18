@@ -94,7 +94,9 @@ export async function createUser(input: CreateUserInput) {
   try {
     const created = await useCases.create.execute(input);
     await loadUsers();
-    success = `Usuario ${created.email} creado.`;
+    success = created.warning
+      ? `Usuario ${created.email} creado. ${created.warning}`
+      : `Usuario ${created.email} creado.`;
     return created;
   } catch (e) {
     error = e instanceof Error ? e.message : 'No se pudo crear el usuario.';
