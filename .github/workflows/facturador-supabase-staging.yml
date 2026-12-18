@@ -1,0 +1,88 @@
+name: Facturador Supabase Staging Integration
+
+on:
+  workflow_dispatch:
+
+jobs:
+  staging-contract:
+    name: Supabase RPC, RLS and grants
+    runs-on: [self-hosted, linux, android]
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: facturador
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify staging configuration
+        shell: bash
+        env:
+          STAGING_URL: ${{ secrets.SUPABASE_STAGING_URL }}
+          STAGING_ANON_KEY: ${{ secrets.SUPABASE_STAGING_ANON_KEY }}
+          STAGING_PROJECT_REF: ${{ secrets.SUPABASE_STAGING_PROJECT_REF }}
+          ADMIN_EMAIL: ${{ secrets.SUPABASE_STAGING_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.SUPABASE_STAGING_ADMIN_PASSWORD }}
+          ENGINEER_EMAIL: ${{ secrets.SUPABASE_STAGING_ENGINEER_EMAIL }}
+          ENGINEER_PASSWORD: ${{ secrets.SUPABASE_STAGING_ENGINEER_PASSWORD }}
+          RESERVATION_ID: ${{ secrets.SUPABASE_STAGING_RESERVATION_ID }}
+        run: |
+          set -euo pipefail
+          for name in STAGING_URL STAGING_ANON_KEY STAGING_PROJECT_REF ADMIN_EMAIL ADMIN_PASSWORD ENGINEER_EMAIL ENGINEER_PASSWORD RESERVATION_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required GitHub secret: $name"
+              exit 1
+            fi
+          done
+          [[ "$STAGING_URL" == "https://$STAGING_PROJECT_REF.supabase.co" ]] || {
+            echo "::error::URL does not match the configured staging project ref"
+            exit 1
+          }
+
+      - name: Verify Android device
+        run: |
+          adb start-server
+          adb devices
+          adb get-state
+
+      - name: Run Supabase staging contract tests
+        env:
+          STAGING_URL: ${{ secrets.SUPABASE_STAGING_URL }}
+          STAGING_ANON_KEY: ${{ secrets.SUPABASE_STAGING_ANON_KEY }}
+          STAGING_PROJECT_REF: ${{ secrets.SUPABASE_STAGING_PROJECT_REF }}
+          ADMIN_EMAIL: ${{ secrets.SUPABASE_STAGING_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.SUPABASE_STAGING_ADMIN_PASSWORD }}
+          ENGINEER_EMAIL: ${{ secrets.SUPABASE_STAGING_ENGINEER_EMAIL }}
+          ENGINEER_PASSWORD: ${{ secrets.SUPABASE_STAGING_ENGINEER_PASSWORD }}
+          RESERVATION_ID: ${{ secrets.SUPABASE_STAGING_RESERVATION_ID }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:connectedDebugAndroidTest --stacktrace \
+            -Pandroid.testInstrumentationRunnerArguments.supabase_url="$STAGING_URL" \
+            -Pandroid.testInstrumentationRunnerArguments.supabase_anon_key="$STAGING_ANON_KEY" \
+            -Pandroid.testInstrumentationRunnerArguments.staging_project_ref="$STAGING_PROJECT_REF" \
+            -Pandroid.testInstrumentationRunnerArguments.admin_email="$ADMIN_EMAIL" \
+            -Pandroid.testInstrumentationRunnerArguments.admin_password="$ADMIN_PASSWORD" \
+            -Pandroid.testInstrumentationRunnerArguments.engineer_email="$ENGINEER_EMAIL" \
+            -Pandroid.testInstrumentationRunnerArguments.engineer_password="$ENGINEER_PASSWORD" \
+            -Pandroid.testInstrumentationRunnerArguments.reservation_id="$RESERVATION_ID"
+
+      - name: Publish Android test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: facturador-supabase-staging-results
+          path: |
+            facturador/app/build/reports/androidTests/
+            facturador/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
