@@ -46,6 +46,28 @@ export class UsersRemoteDataSource {
     return row as UserDto;
   }
 
+  async requestEmailChange(id: string, email: string): Promise<string> {
+    const { data, error } = await supabase.functions.invoke('admin-update-user-email', {
+      body: { userId: id, email }
+    });
+    if (error) {
+      const context = (error as { context?: Response }).context;
+      if (context && typeof context.json === 'function') {
+        try {
+          const payload = await context.json();
+          if (payload?.error) throw new Error(String(payload.error));
+        } catch (cause) {
+          if (cause instanceof Error && cause.message !== error.message) throw cause;
+        }
+      }
+      throw new Error(error.message || 'No se pudo solicitar el cambio de correo.');
+    }
+    const payload = data as { error?: string; message?: string };
+    if (payload?.error) throw new Error(payload.error);
+    if (!payload?.message) throw new Error('Respuesta inválida al solicitar cambio de correo.');
+    return payload.message;
+  }
+
   async setActive(id: string, active: boolean): Promise<UserDto> {
     const { data, error } = await supabase
       .from('profiles')
