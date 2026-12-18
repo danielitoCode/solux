@@ -8,6 +8,7 @@ import com.danielitocode.facturador.features.auth.domain.entities.JobActionGrant
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableEstimate
 import com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct
 import com.danielitocode.facturador.features.reservations.domain.entities.AddMaterialInput
@@ -49,6 +50,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(reservationRepository),
             GetReservationByIdUseCase(reservationRepository)
         )
@@ -65,6 +67,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(reservationRepository),
             GetReservationByIdUseCase(reservationRepository)
         )
@@ -84,12 +87,14 @@ class BusinessEstimateUseCasesTest {
         val adminUseCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
             GetReservationWorkAccessUseCase(adminAccess),
             GetReservationByIdUseCase(adminAccess)
         )
         val operatorUseCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(operatorAccess),
             GetReservationByIdUseCase(operatorAccess)
         )
@@ -105,6 +110,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = SaveConsumableEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
             GetReservationByIdUseCase(FakeReservationRepository(access))
         )
@@ -119,6 +125,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = SaveConsumableEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
             GetReservationByIdUseCase(FakeReservationRepository(access))
         )
@@ -136,6 +143,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ObserveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(reservationRepository)
         )
         useCase("job-1").collect { }
@@ -148,6 +156,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ReplaceGeneratedForecastUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
             GetReservationByIdUseCase(FakeReservationRepository(access))
         )
@@ -165,6 +174,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ReplaceGeneratedForecastUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(reservationRepository),
             GetReservationByIdUseCase(reservationRepository)
         )
@@ -181,6 +191,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ReplaceGeneratedForecastUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(reservationRepository),
             GetReservationByIdUseCase(reservationRepository)
         )
@@ -197,6 +208,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ReplaceGeneratedForecastUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
             GetReservationWorkAccessUseCase(access),
             GetReservationByIdUseCase(access)
         )
@@ -211,6 +223,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ReplaceGeneratedForecastUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
             GetReservationByIdUseCase(FakeReservationRepository(access))
         )
@@ -226,6 +239,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = SaveConsumableEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(reservationRepository),
             GetReservationByIdUseCase(reservationRepository)
         )
@@ -239,6 +253,7 @@ class BusinessEstimateUseCasesTest {
         val engineerUseCase = SaveLaborEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
             ))
@@ -246,6 +261,7 @@ class BusinessEstimateUseCasesTest {
         val operatorUseCase = SaveLaborEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
             ))
@@ -262,6 +278,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ResolveBusinessEstimateConflictUseRemoteUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
             ))
@@ -279,6 +296,7 @@ class BusinessEstimateUseCasesTest {
         val useCase = ResolveBusinessEstimateConflictKeepLocalUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+            HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             GetReservationWorkAccessUseCase(FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
             ))
