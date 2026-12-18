@@ -1,5 +1,5 @@
-// SOLUX — solicitar cambio de correo de usuario staff (solo admin).
-// El perfil se sincroniza cuando Supabase Auth confirma el nuevo correo.
+// SOLUX — actualizar correo de usuario staff (solo admin).
+// El administrador confirma la dirección antes de aplicar el cambio en Auth.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
