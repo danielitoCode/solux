@@ -40,7 +40,7 @@ data class UserPermissionGrant(
     fun isExpired(nowIso: String? = null): Boolean {
         val expiry = expiresAt ?: return false
         return runCatching {
-            val now = nowIso?.let(java.time.Instant::parse) ?: java.time.Instant.now()
+            val now = nowIso?.let { java.time.Instant.parse(it) } ?: java.time.Instant.now()
             !java.time.Instant.parse(expiry).isAfter(now)
         }.getOrDefault(true)
     }
