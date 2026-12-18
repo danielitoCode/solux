@@ -135,7 +135,7 @@ export async function changeUserEmail(userId: string, email: string) {
   error = '';
   success = '';
   try {
-    success = await useCases.requestEmailChange.execute(userId, email);
+    success = await useCases.changeEmail.execute(userId, email);
   } catch (e) {
     error = e instanceof Error ? e.message : 'No se pudo solicitar el cambio de correo.';
     throw e;
