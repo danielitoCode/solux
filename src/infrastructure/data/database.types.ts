@@ -39,7 +39,7 @@ export interface Database {
           full_name: string;
           phone: string | null;
           role: UserRole;
-          operational_role: 'engineer' | 'operator' | null;
+          operational_role: string | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -50,7 +50,7 @@ export interface Database {
           full_name: string;
           phone?: string | null;
           role?: UserRole;
-          operational_role?: 'engineer' | 'operator' | null;
+          operational_role?: string | null;
           is_active?: boolean;
         };
         Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
