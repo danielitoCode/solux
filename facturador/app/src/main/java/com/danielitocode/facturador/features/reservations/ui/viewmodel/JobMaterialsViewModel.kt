@@ -48,15 +48,8 @@ class JobMaterialsViewModel(
 
     fun load() {
         viewModelScope.launch {
-            val user = getSessionUser().getOrNull()
-            val access = getWorkAccess(reservationId).getOrNull()
-            val canEditPrices = user?.let {
-                it.isActive && it.role == UserRole.ENGINEER &&
-                    access?.canManageLabor(it.id) == true &&
-                    hasJobActionPermission("jobs.budget.write")
-            } == true
             _uiState.update {
-                it.copy(isLoading = true, errorMessage = null, canEditPrices = canEditPrices)
+                it.copy(isLoading = true, errorMessage = null, canEditPrices = false)
             }
             getMaterialsData(reservationId)
                 .onSuccess { data ->
