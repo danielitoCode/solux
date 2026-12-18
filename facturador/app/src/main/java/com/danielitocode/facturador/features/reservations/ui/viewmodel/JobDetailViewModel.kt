@@ -56,8 +56,7 @@ class JobDetailViewModel(
                             hasJobActionPermission("jobs.forecast.write")
                     )
                     val canEditConsumables = user?.let {
-                        it.isActive &&
-                            (it.role == UserRole.ENGINEER || it.role == UserRole.OPERATOR) &&
+                        it.isActive && it.role == UserRole.OPERATOR &&
                             workAccess?.canEditConsumables(it.id) == true
                     } == true && hasJobActionPermission("jobs.consumption.write")
                     _uiState.update {
