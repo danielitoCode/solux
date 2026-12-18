@@ -627,7 +627,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_reservation public.reservations%rowtype;
   v_product public.consumable_products%rowtype;
@@ -750,7 +750,7 @@ begin
   end if;
   return v_id;
 end;
-$;
+$$;
 
 create or replace function public.admin_save_business_estimate(
   p_reservation_id uuid,
@@ -762,7 +762,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_status public.reservation_status;
 begin
@@ -894,7 +894,7 @@ begin
     updated_at = now()
   where public.customer_provided_materials.reservation_id = excluded.reservation_id;
 end;
-$;
+$$;
 
 create or replace function public.admin_save_business_estimate_v2(
   p_reservation_id uuid,
@@ -908,7 +908,7 @@ returns bigint
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_version bigint;
 begin
@@ -1000,6 +1000,6 @@ begin
   where reservation_id = p_reservation_id;
   return v_version;
 end;
-$;
+$$;
 
 commit;
