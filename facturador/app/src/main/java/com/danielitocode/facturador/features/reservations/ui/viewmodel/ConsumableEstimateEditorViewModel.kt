@@ -444,7 +444,7 @@ class ConsumableEstimateEditorViewModel(
 
     fun removeCustomerMaterial(materialId: String) {
         viewModelScope.launch {
-            if (!hasCurrentAccess("jobs.consumption.write")) {
+            if (!hasCurrentAccess("jobs.forecast.write")) {
                 denyMutation()
                 return@launch
             }
