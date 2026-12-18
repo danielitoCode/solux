@@ -356,7 +356,7 @@ class BusinessEstimateUseCasesTest {
         override suspend fun revalidateSessionForSync(): Result<User?> = Result.success(currentUser)
         override suspend fun getUserPermissions(userId: String) = Result.success(emptyList<UserPermissionGrant>())
         override suspend fun getJobActionPermissions(userId: String) = Result.success(emptyList<JobActionGrant>())
-        override fun hasJobActionPermission(actionKey: String) = false
+        override fun hasJobActionPermission(actionKey: String) = true
         override fun observeAuthState(): Flow<User?> = emptyFlow()
         override fun observePermissionRevision(): Flow<Long> = emptyFlow()
         override fun hasFeature(feature: FeatureKey, access: FeatureAccess) = false
