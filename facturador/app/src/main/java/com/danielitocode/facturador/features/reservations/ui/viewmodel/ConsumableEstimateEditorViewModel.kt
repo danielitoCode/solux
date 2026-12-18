@@ -99,7 +99,8 @@ class ConsumableEstimateEditorViewModel(
                     canRead = canRead && hasJobActionPermission("jobs.read_team"),
                     canEdit = canEdit && hasJobActionPermission("jobs.budget.write") &&
                         hasJobActionPermission("jobs.forecast.write"),
-                    canEditPrices = canEditPrices && hasJobActionPermission("jobs.budget.write"),
+                    canEditPrices = canEdit && hasJobActionPermission("jobs.budget.write") &&
+                        hasJobActionPermission("jobs.forecast.write"),
                     canGenerateForecast = canEdit &&
                         hasJobActionPermission("jobs.budget.write") &&
                         hasJobActionPermission("jobs.forecast.write"),
