@@ -32,7 +32,7 @@ export class UsersRepositoryImpl implements UsersRepository {
   }
 
   changeEmail(id: string, email: string) {
-    return this.remote.requestEmailChange(id, email);
+    return this.remote.changeEmail(id, email);
   }
 
   async setActive(id: string, active: boolean) {
