@@ -129,7 +129,7 @@ export async function saveUserPermissions(
   }
 }
 
-export async function requestUserEmailChange(userId: string, email: string) {
+export async function changeUserEmail(userId: string, email: string) {
   if (saving) return;
   saving = true;
   error = '';
