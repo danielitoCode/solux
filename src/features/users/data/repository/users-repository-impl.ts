@@ -31,7 +31,7 @@ export class UsersRepositoryImpl implements UsersRepository {
     );
   }
 
-  requestEmailChange(id: string, email: string) {
+  changeEmail(id: string, email: string) {
     return this.remote.requestEmailChange(id, email);
   }
 
