@@ -129,6 +129,21 @@ export async function saveUserPermissions(
   }
 }
 
+export async function requestUserEmailChange(userId: string, email: string) {
+  if (saving) return;
+  saving = true;
+  error = '';
+  success = '';
+  try {
+    success = await useCases.requestEmailChange.execute(userId, email);
+  } catch (e) {
+    error = e instanceof Error ? e.message : 'No se pudo solicitar el cambio de correo.';
+    throw e;
+  } finally {
+    saving = false;
+  }
+}
+
 export async function toggleUserActive(user: BackofficeUser) {
   if (saving || updatingUsers.includes(user.id)) return;
   error = '';
