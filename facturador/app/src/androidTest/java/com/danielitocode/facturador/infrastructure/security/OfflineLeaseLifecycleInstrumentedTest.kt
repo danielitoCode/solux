@@ -31,9 +31,10 @@ class OfflineLeaseLifecycleInstrumentedTest {
             "supabase_url", "supabase_anon_key", "staging_project_ref",
             "lease_engineer_email", "lease_engineer_password"
         )
+        val missingArguments = required.filter { args.getString(it).isNullOrBlank() }
         assumeTrue(
-            "Offline lease staging credentials not configured; lifecycle test skipped",
-            required.all { !args.getString(it).isNullOrBlank() }
+            "Missing instrumentation arguments: ${missingArguments.joinToString()}",
+            missingArguments.isEmpty()
         )
 
         val url = requireNotNull(args.getString("supabase_url"))

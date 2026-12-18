@@ -45,9 +45,10 @@ class SupabaseStagingAuthorizationInstrumentedTest {
             "engineer_password",
             "reservation_id"
         )
+        val missingArguments = required.filter { args.getString(it).isNullOrBlank() }
         assumeTrue(
-            "Supabase staging credentials not configured; staging contract test skipped",
-            required.all { !args.getString(it).isNullOrBlank() }
+            "Missing instrumentation arguments: ${missingArguments.joinToString()}",
+            missingArguments.isEmpty()
         )
 
         val url = requireNotNull(args.getString("supabase_url"))
