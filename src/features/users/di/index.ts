@@ -17,7 +17,7 @@ export function getUsersUseCases() {
     list: new ListUsers(repository),
     update: new UpdateUser(repository),
     setActive: new SetUserActive(repository),
-    requestEmailChange: new RequestUserEmailChange(repository),
+    changeEmail: new RequestUserEmailChange(repository),
     create: new CreateUser(repository),
     listFeatures: new ListFeatures(repository),
     listUserPermissions: new ListUserPermissions(repository),
