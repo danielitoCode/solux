@@ -475,14 +475,17 @@ returns void
 language plpgsql
 security definer
 set search_path=public
-as $
+as $body$
 declare
   v_system boolean;
 begin
   if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true and p.role='admin') then
     raise exception 'forbidden';
   end if;
-  if p_code is null or p_code !~ '^[a-z][a-z0-9_]{1,47}
+  if p_code is null
+     or length(p_code) not between 2 and 48
+     or left(p_code,1) !~ '[a-z]'
+     or p_code ~ '[^a-z0-9_]'
      or nullif(btrim(p_name),'') is null
      or p_action_keys is null then
     raise exception 'invalid_operational_role_parameters';
@@ -512,7 +515,7 @@ begin
   if coalesce(v_system,false) then
     if exists (
       select 1
-      from unnest(p_action_keys) requested(action_key)
+      from unnest(p_action_keys) as requested(action_key)
       where not exists (
         select 1 from public.operational_role_actions current_action
         where current_action.operational_role_code=p_code
@@ -532,7 +535,7 @@ begin
     from (select distinct unnest(p_action_keys) as distinct_action) actions;
   end if;
 end;
-$;
+$body$;
 
 create or replace function public.admin_set_operational_role_active(
   p_code text,
@@ -542,7 +545,7 @@ returns void
 language plpgsql
 security definer
 set search_path=public
-as $
+as $body$
 declare
   v_system boolean;
 begin
@@ -558,7 +561,7 @@ begin
   set is_active=p_is_active,updated_at=now()
   where code=p_code;
 end;
-$;
+$body$;
 
 revoke all on function public.admin_save_operational_role(text,text,text,text[],integer) from public,anon;
 revoke all on function public.admin_set_operational_role_active(text,boolean) from public,anon;
