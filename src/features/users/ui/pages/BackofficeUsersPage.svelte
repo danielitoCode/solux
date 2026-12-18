@@ -318,8 +318,8 @@
       }
 
       if (!viewState.error) showForm = false;
-    } catch {
-      /* store */
+    } catch (e) {
+      formNotice = e instanceof Error ? e.message : 'No se pudieron guardar los cambios del usuario.';
     }
   }
 
