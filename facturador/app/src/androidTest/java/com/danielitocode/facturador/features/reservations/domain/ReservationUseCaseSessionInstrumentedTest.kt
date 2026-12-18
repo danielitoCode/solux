@@ -18,6 +18,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.WorkAs
 import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetIncomingJobsUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ListOperationalUsersUseCase
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -57,6 +58,49 @@ class ReservationUseCaseSessionInstrumentedTest {
         auth.grants += "jobs.read_team"
         assertTrue(useCase().isSuccess)
         assertEquals(1, repository.incomingCalls)
+    }
+
+    @Test
+    fun operationalUserListingEnforcesRoleAndGrantMatrix() = runBlocking {
+        val auth = FakeAuthRepository()
+        val repository = FakeReservationRepository()
+        val useCase = ListOperationalUsersUseCase(
+            repository,
+            GetSessionUserUseCase(auth),
+            HasJobActionPermissionUseCase(auth)
+        )
+
+        // Admin can request only Engineer and Operator with assign_engineer.
+        auth.currentUser = user("admin").copy(role = UserRole.ADMIN)
+        assertTrue(useCase("engineer").isFailure)
+        assertTrue(useCase("operator").isFailure)
+        auth.grants += "jobs.assign_engineer"
+        assertTrue(useCase(" ENGINEER ").isSuccess)
+        assertTrue(useCase("Operator").isSuccess)
+        assertTrue(useCase("admin").isFailure)
+        assertTrue(useCase("engineer;operator").isFailure)
+        assertEquals(listOf("engineer", "operator"), repository.requestedOperationalRoles)
+
+        // Engineer can request only Operator with assign_operators.
+        auth.currentUser = user("engineer")
+        auth.grants.clear()
+        assertTrue(useCase("operator").isFailure)
+        auth.grants += "jobs.assign_operators"
+        assertTrue(useCase(" OPERATOR ").isSuccess)
+        assertTrue(useCase("engineer").isFailure)
+        assertTrue(useCase("admin").isFailure)
+        assertEquals(
+            listOf("engineer", "operator", "operator"),
+            repository.requestedOperationalRoles
+        )
+
+        // Operator and inactive accounts cannot enumerate operational users.
+        auth.currentUser = user("operator").copy(role = UserRole.OPERATOR)
+        auth.grants += "jobs.assign_engineer"
+        assertTrue(useCase("operator").isFailure)
+        auth.currentUser = user("inactive", active = false).copy(role = UserRole.ADMIN)
+        assertTrue(useCase("engineer").isFailure)
+        assertEquals(3, repository.requestedOperationalRoles.size)
     }
 
     @Test
@@ -116,9 +160,12 @@ class ReservationUseCaseSessionInstrumentedTest {
 
     private class FakeReservationRepository : ReservationRepository {
         var incomingCalls = 0
+        val requestedOperationalRoles = mutableListOf<String>()
 
-        override suspend fun listOperationalUsers(role: String): Result<List<OperationalUser>> =
-            Result.success(emptyList())
+        override suspend fun listOperationalUsers(role: String): Result<List<OperationalUser>> {
+            requestedOperationalRoles += role
+            return Result.success(emptyList())
+        }
 
         override suspend fun getWorkAssignmentHistory(
             reservationId: String
