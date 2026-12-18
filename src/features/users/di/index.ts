@@ -5,7 +5,7 @@ import {
   ListUserPermissions,
   ListUsers,
   SaveUserPermissions,
-  RequestUserEmailChange,
+  ChangeUserEmail,
   SetUserActive,
   UpdateUser
 } from '../domain/usecases/users-usecases';
