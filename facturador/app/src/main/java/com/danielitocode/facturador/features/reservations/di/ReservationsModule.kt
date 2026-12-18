@@ -127,6 +127,7 @@ val reservationsModule = module {
             observeEstimate = get(),
             saveLaborEstimate = get(),
             getSessionUser = get(),
+            getWorkAccess = get(),
             hasJobActionPermission = get()
         )
     }
