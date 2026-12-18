@@ -302,9 +302,6 @@
         isActive
       });
       const nextEmail = email.trim().toLowerCase();
-      if (nextEmail !== user.email.toLowerCase()) {
-        await requestUserEmailChange(user.id, nextEmail);
-      }
       if (!nextOperationalRole) {
         pendingOperationalGrantUserId = null;
       } else if (
@@ -322,6 +319,9 @@
         await saveUserPermissions(user.id, [], currentUser?.id ?? null);
       }
 
+      if (nextEmail !== user.email.toLowerCase()) {
+        await requestUserEmailChange(user.id, nextEmail);
+      }
       if (!viewState.error) showForm = false;
     } catch (e) {
       formNotice = e instanceof Error ? e.message : 'No se pudieron guardar los cambios del usuario.';
