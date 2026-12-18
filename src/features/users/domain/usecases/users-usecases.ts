@@ -24,6 +24,13 @@ export class UpdateUser {
   }
 }
 
+export class RequestUserEmailChange {
+  constructor(private readonly repository: UsersRepository) {}
+  execute(id: string, email: string) {
+    return this.repository.requestEmailChange(id, email);
+  }
+}
+
 export class SetUserActive {
   constructor(private readonly repository: UsersRepository) {}
   execute(id: string, active: boolean) {
