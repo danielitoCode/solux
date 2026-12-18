@@ -216,6 +216,15 @@ class OfflineLeaseStore(context: Context) {
         )
     }.getOrNull()
 
+    /** Invalida lease revocado sin destruir clave de instalación. */
+    @Synchronized
+    fun invalidateLease() {
+        Log.w(TAG, "invalidateLease:stored_lease_only")
+        check(preferences.edit().remove(KEY_ENVELOPE).commit()) {
+            "offline_lease_invalidation_failed"
+        }
+    }
+
     @Synchronized
     fun clear() {
         Log.w(TAG, "clear:lease_and_installation_key")

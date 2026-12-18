@@ -14,13 +14,16 @@ class ListOperationalUsersUseCase(
 ) {
     suspend operator fun invoke(role: String): Result<List<OperationalUser>> = runCatching {
         val user = requireActiveUser(getSessionUser)
+        val requestedRole = role.trim().lowercase()
         val allowed = when (user.role) {
-            UserRole.ADMIN -> hasJobActionPermission("jobs.assign_engineer")
-            UserRole.ENGINEER -> hasJobActionPermission("jobs.assign_operators")
+            UserRole.ADMIN -> requestedRole in setOf("engineer", "operator") &&
+                hasJobActionPermission("jobs.assign_engineer")
+            UserRole.ENGINEER -> requestedRole == "operator" &&
+                hasJobActionPermission("jobs.assign_operators")
             else -> false
         }
-        if (!allowed) throw IllegalAccessException("Permiso de asignación requerido.")
-        repository.listOperationalUsers(role).getOrThrow()
+        if (!allowed) throw IllegalAccessException("Rol solicitado no permitido para el usuario activo.")
+        repository.listOperationalUsers(requestedRole).getOrThrow()
     }
 }
 
