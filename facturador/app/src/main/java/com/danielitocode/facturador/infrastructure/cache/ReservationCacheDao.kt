@@ -46,7 +46,7 @@ interface ReservationCacheDao {
     suspend fun deleteByTrackingCodeForUser(code: String, userId: String)
 
     @Query(
-        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL) ORDER BY cachedAtMs DESC LIMIT 1"
+        "SELECT * FROM cached_reservation_work_access WHERE reservationId = :reservationId AND accessUserId = :userId ORDER BY cachedAtMs DESC LIMIT 1"
     )
     suspend fun getWorkAccess(reservationId: String, userId: String): CachedReservationWorkAccessEntity?
 
@@ -54,11 +54,11 @@ interface ReservationCacheDao {
     suspend fun upsertWorkAccess(entity: CachedReservationWorkAccessEntity)
 
     @Query(
-        "DELETE FROM cached_reservation_work_access WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL)"
+        "DELETE FROM cached_reservation_work_access WHERE reservationId = :reservationId AND accessUserId = :userId"
     )
     suspend fun deleteWorkAccess(reservationId: String, userId: String)
 
-    @Query("DELETE FROM cached_reservation_work_access WHERE (:userId IS NULL OR :userId IS NOT NULL)")
+    @Query("DELETE FROM cached_reservation_work_access WHERE accessUserId = :userId")
     suspend fun clearWorkAccessForUser(userId: String)
 
     @Query("DELETE FROM cached_reservations")
@@ -99,7 +99,7 @@ interface MaterialsCacheDao {
     @Query(
         """
         SELECT * FROM cached_reservation_materials
-        WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL)
+        WHERE reservationId = :reservationId AND accessUserId = :userId
         ORDER BY cachedAtMs ASC
         """
     )
@@ -111,10 +111,10 @@ interface MaterialsCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMaterials(entities: List<CachedReservationMaterialEntity>)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId AND (:userId IS NULL OR :userId IS NOT NULL)")
+    @Query("DELETE FROM cached_reservation_materials WHERE reservationId = :reservationId AND accessUserId = :userId")
     suspend fun clearMaterials(reservationId: String, userId: String)
 
-    @Query("DELETE FROM cached_reservation_materials WHERE id = :id AND (:userId IS NULL OR :userId IS NOT NULL)")
+    @Query("DELETE FROM cached_reservation_materials WHERE id = :id AND accessUserId = :userId")
     suspend fun deleteMaterial(id: String, userId: String)
 
     @Transaction
