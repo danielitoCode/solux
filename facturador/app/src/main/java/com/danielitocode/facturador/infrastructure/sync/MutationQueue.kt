@@ -49,7 +49,18 @@ class MutationQueue(
         if (existing?.status == MutationStatus.REJECTED.name) {
             error(existing.lastError ?: "Operación rechazada por permisos vigentes")
         }
-        if (existing != null && existing.status != MutationStatus.FAILED.name) {
+        if (existing != null) {
+            if (existing.status == MutationStatus.FAILED.name) {
+                if (!networkMonitor.isOnline()) ensureOfflineLeaseScope(type, actorUserId)
+                dao.updateProgress(
+                    id = existing.id,
+                    actorUserId = actorUserId,
+                    status = MutationStatus.PENDING.name,
+                    attempts = existing.attempts,
+                    lastError = null
+                )
+                syncScheduler.enqueueNow()
+            }
             return@runCatching QueueResult.Queued(existing.id)
         }
         if (!networkMonitor.isOnline()) ensureOfflineLeaseScope(type, actorUserId)
@@ -86,18 +97,52 @@ class MutationQueue(
                 executor.execute(type, payloadJson, actorUserId)
             }
             if (executed.isSuccess) {
+                if (existing != null) dao.delete(existing.id, actorUserId)
                 return@runCatching QueueResult.Executed
             }
             val error = executed.exceptionOrNull() ?: IllegalStateException("Error de sincronización")
-            if (isPermanentRejection(error)) throw error
-            // Fallo transitorio en línea: encolar para reintento.
+            if (isPermanentRejection(error)) {
+                if (existing != null) {
+                    dao.updateProgress(
+                        id = existing.id,
+                        actorUserId = actorUserId,
+                        status = MutationStatus.REJECTED.name,
+                        attempts = existing.attempts + 1,
+                        lastError = error.message?.take(500)
+                    )
+                }
+                throw error
+            }
+            // Fallo transitorio en línea: conservar la fila e identidad original.
             if (!networkMonitor.isOnline()) ensureOfflineLeaseScope(type, actorUserId)
-            val id = insertPending(type, payloadJson, idempotencyKey, actorUserId, error.message)
+            val id = if (existing != null) {
+                dao.updateProgress(
+                    id = existing.id,
+                    actorUserId = actorUserId,
+                    status = MutationStatus.PENDING.name,
+                    attempts = existing.attempts,
+                    lastError = error.message?.take(500)
+                )
+                existing.id
+            } else {
+                insertPending(type, payloadJson, idempotencyKey, actorUserId, error.message)
+            }
             syncScheduler.enqueueNow()
             QueueResult.Queued(id)
         } else {
             ensureOfflineLeaseScope(type, actorUserId)
-            val id = insertPending(type, payloadJson, idempotencyKey, actorUserId, lastError = "offline")
+            val id = if (existing != null) {
+                dao.updateProgress(
+                    id = existing.id,
+                    actorUserId = actorUserId,
+                    status = MutationStatus.PENDING.name,
+                    attempts = existing.attempts,
+                    lastError = "offline"
+                )
+                existing.id
+            } else {
+                insertPending(type, payloadJson, idempotencyKey, actorUserId, lastError = "offline")
+            }
             syncScheduler.enqueueNow()
             QueueResult.Queued(id)
         }
