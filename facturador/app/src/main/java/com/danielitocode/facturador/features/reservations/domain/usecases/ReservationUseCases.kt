@@ -91,10 +91,16 @@ class UpdateJobCriteriaUseCase(
 }
 
 class SetJobMaterialsUseCase(
-    private val repository: ReservationRepository
+    private val repository: ReservationRepository,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
+    private val getWorkAccess: GetReservationWorkAccessUseCase
 ) {
     suspend operator fun invoke(id: String, materials: List<ReservationMaterial>): Result<Reservation> =
-        repository.setMaterials(id, materials)
+        runCatching {
+            requireConsumableEditor(getSessionUser, hasJobActionPermission, getWorkAccess, id)
+            repository.setMaterials(id, materials).getOrThrow()
+        }
 }
 
 class CancelJobUseCase(
