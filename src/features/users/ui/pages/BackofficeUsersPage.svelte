@@ -298,7 +298,6 @@
     try {
       const previousOperationalRole = user.operationalRole;
       const nextOperationalRole = role === 'admin' || operationalRole === 'none' ? null : operationalRole;
-      if (emailChanged) await changeUserEmail(user.id, nextEmail);
       await updateUser(user.id, {
         fullName: fullName.trim(),
         phone: phone.trim() || null,
@@ -323,9 +322,7 @@
         await saveUserPermissions(user.id, [], currentUser?.id ?? null);
       }
 
-      if (nextEmail !== user.email.toLowerCase()) {
-        await changeUserEmail(user.id, nextEmail);
-      }
+      if (emailChanged) await changeUserEmail(user.id, nextEmail);
       if (!viewState.error) showForm = false;
     } catch (e) {
       formNotice = e instanceof Error ? e.message : 'No se pudieron guardar los cambios del usuario.';
