@@ -604,4 +604,393 @@ grant execute on function public.admin_save_operational_role(text,text,text,text
 grant execute on function public.admin_set_operational_role_active(text,boolean) to authenticated;
 
 
+-- Sustituye comparaciones fijas de rol por capabilities operativas.
+create or replace function public.add_reservation_material(
+  p_reservation_id uuid,
+  p_product_id uuid,
+  p_quantity numeric,
+  p_unit_cost numeric,
+  p_adjustment_type text default 'none',
+  p_adjustment_percent numeric default 0,
+  p_notes text default ''
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  v_reservation public.reservations%rowtype;
+  v_product public.consumable_products%rowtype;
+  v_id uuid;
+  v_qty numeric(12,3);
+  v_cost_total numeric;
+  v_factor_total numeric;
+  v_factor numeric;
+  v_cost numeric(12,2);
+  v_adjustment_type text;
+  v_adjustment_percent numeric(7,2);
+  v_notes text;
+begin
+  if not public.can_edit_reservation_consumables(p_reservation_id) then raise exception 'forbidden'; end if;
+  if p_reservation_id is null or p_product_id is null or p_quantity is null or p_quantity <= 0
+     or p_unit_cost is null or p_unit_cost < 0
+     or p_adjustment_type not in ('markup','discount','none')
+     or coalesce(p_adjustment_percent,0) < 0 or coalesce(p_adjustment_percent,0) > 1000 then
+    raise exception 'invalid_reservation_material_parameters';
+  end if;
+
+  select * into v_reservation from public.reservations where id = p_reservation_id for update;
+  if not found then raise exception 'reservation_not_found'; end if;
+  if v_reservation.status <> 'in_progress' then raise exception 'reservation_must_be_in_progress'; end if;
+
+  select * into v_product from public.consumable_products where id = p_product_id and is_active = true;
+  if not found then raise exception 'consumable_product_not_active'; end if;
+
+  -- Operadores solo cambian cantidades y selección de consumibles.
+  -- Para una línea existente se conserva precio, ajuste y notas aprobados.
+  if public.is_reservation_operator(p_reservation_id) then
+    select id into v_id
+    from public.reservation_materials
+    where reservation_id = p_reservation_id and product_id = p_product_id
+    order by created_at, id
+    limit 1
+    for update;
+
+    if v_id is not null then
+      update public.reservation_materials
+      set quantity = round(quantity + p_quantity, 3), updated_at = now()
+      where id = v_id;
+    else
+      insert into public.reservation_materials (
+        reservation_id, product_id, product_name, unit, quantity, unit_cost,
+        adjustment_type, adjustment_percent, notes
+      ) values (
+        p_reservation_id, p_product_id, v_product.name, v_product.unit,
+        round(p_quantity, 3), v_product.default_cost,
+        case when v_product.default_markup_percent > 0 then 'markup' else 'none' end,
+        greatest(v_product.default_markup_percent, 0), ''
+      ) returning id into v_id;
+    end if;
+    return v_id;
+  end if;
+
+  v_factor := case p_adjustment_type
+    when 'markup' then 1 + coalesce(p_adjustment_percent,0) / 100
+    when 'discount' then 1 - coalesce(p_adjustment_percent,0) / 100
+    else 1
+  end;
+
+  select
+    coalesce(sum(quantity),0) + p_quantity,
+    coalesce(sum(quantity * unit_cost),0) + p_quantity * p_unit_cost,
+    coalesce(sum(quantity * unit_cost * (
+      case adjustment_type
+        when 'markup' then 1 + adjustment_percent / 100
+        when 'discount' then 1 - adjustment_percent / 100
+        else 1
+      end
+    )),0) + p_quantity * p_unit_cost * v_factor,
+    string_agg(distinct nullif(trim(notes),''), E'\n')
+  into v_qty, v_cost_total, v_factor_total, v_notes
+  from public.reservation_materials
+  where reservation_id = p_reservation_id and product_id = p_product_id;
+
+  v_qty := round(v_qty,3);
+  v_cost := round(v_cost_total / v_qty,2);
+  v_factor := case when v_cost_total > 0 then v_factor_total / v_cost_total else 1 end;
+  if v_factor > 1 then
+    v_adjustment_type := 'markup';
+    v_adjustment_percent := round((v_factor - 1) * 100,2);
+  elsif v_factor < 1 then
+    v_adjustment_type := 'discount';
+    v_adjustment_percent := round((1 - v_factor) * 100,2);
+  else
+    v_adjustment_type := 'none';
+    v_adjustment_percent := 0;
+  end if;
+
+  select id into v_id from public.reservation_materials
+    where reservation_id = p_reservation_id and product_id = p_product_id
+    order by created_at, id limit 1 for update;
+
+  if v_id is null then
+    insert into public.reservation_materials (
+      reservation_id, product_id, product_name, unit, quantity, unit_cost,
+      adjustment_type, adjustment_percent, notes
+    ) values (
+      p_reservation_id, p_product_id, v_product.name, v_product.unit, v_qty, v_cost,
+      v_adjustment_type, v_adjustment_percent,
+      concat_ws(E'\n', nullif(v_notes,''), nullif(trim(p_notes),''))
+    ) returning id into v_id;
+  else
+    update public.reservation_materials set
+      product_name = v_product.name,
+      unit = v_product.unit,
+      quantity = v_qty,
+      unit_cost = v_cost,
+      adjustment_type = v_adjustment_type,
+      adjustment_percent = v_adjustment_percent,
+      notes = concat_ws(E'\n', nullif(v_notes,''), nullif(trim(p_notes),'')),
+      updated_at = now()
+    where reservation_id = p_reservation_id and product_id = p_product_id;
+
+    -- Conserva una única línea por producto, consolidando filas históricas duplicadas.
+    delete from public.reservation_materials
+    where reservation_id = p_reservation_id and product_id = p_product_id and id <> v_id;
+  end if;
+  return v_id;
+end;
+$;
+
+create or replace function public.admin_save_business_estimate(
+  p_reservation_id uuid,
+  p_labor jsonb,
+  p_consumables jsonb,
+  p_customer_materials jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  v_status public.reservation_status;
+begin
+  if not (public.is_reservation_engineer(p_reservation_id) or public.is_reservation_operator(p_reservation_id)) then
+    raise exception 'forbidden';
+  end if;
+  if p_reservation_id is null
+    or jsonb_typeof(coalesce(p_consumables, '[]'::jsonb)) <> 'array'
+    or jsonb_typeof(coalesce(p_customer_materials, '[]'::jsonb)) <> 'array'
+    or (p_labor is not null and p_labor <> 'null'::jsonb and jsonb_typeof(p_labor) <> 'object') then
+    raise exception 'invalid_business_estimate_payload';
+  end if;
+
+  select status into v_status
+  from public.reservations
+  where id = p_reservation_id
+  for update;
+  if not found then raise exception 'reservation_not_found'; end if;
+  if v_status in ('completed','cancelled') then
+    raise exception 'terminal_reservation_estimate_immutable';
+  end if;
+
+  if public.is_reservation_engineer(p_reservation_id) then
+  if p_labor is null or p_labor = 'null'::jsonb then
+    delete from public.labor_estimates where reservation_id = p_reservation_id;
+  else
+    insert into public.labor_estimates (
+      id, reservation_id, panel_count, panel_installation_amount,
+      base_installation_amount, roof_adjustment_percent, roof_adjustment_amount,
+      backup_installation_power_kw, backup_installation_amount, grounding_amount,
+      calculated_cost, original_amount, discount_amount, final_amount,
+      policy_version, created_by
+    )
+    values (
+      (p_labor->>'id')::uuid, p_reservation_id,
+      (p_labor->>'panel_count')::integer,
+      (p_labor->>'panel_installation_amount')::numeric,
+      (p_labor->>'base_installation_amount')::numeric,
+      (p_labor->>'roof_adjustment_percent')::numeric,
+      (p_labor->>'roof_adjustment_amount')::numeric,
+      nullif(p_labor->>'backup_installation_power_kw','')::numeric,
+      (p_labor->>'backup_installation_amount')::numeric,
+      (p_labor->>'grounding_amount')::numeric,
+      (p_labor->>'calculated_cost')::numeric,
+      (p_labor->>'original_amount')::numeric,
+      (p_labor->>'discount_amount')::numeric,
+      (p_labor->>'final_amount')::numeric,
+      p_labor->>'policy_version', auth.uid()
+    )
+    on conflict (reservation_id) do update set
+      id = excluded.id,
+      panel_count = excluded.panel_count,
+      panel_installation_amount = excluded.panel_installation_amount,
+      base_installation_amount = excluded.base_installation_amount,
+      roof_adjustment_percent = excluded.roof_adjustment_percent,
+      roof_adjustment_amount = excluded.roof_adjustment_amount,
+      backup_installation_power_kw = excluded.backup_installation_power_kw,
+      backup_installation_amount = excluded.backup_installation_amount,
+      grounding_amount = excluded.grounding_amount,
+      calculated_cost = excluded.calculated_cost,
+      original_amount = excluded.original_amount,
+      discount_amount = excluded.discount_amount,
+      final_amount = excluded.final_amount,
+      policy_version = excluded.policy_version,
+      created_by = excluded.created_by,
+      updated_at = now();
+  end if;
+  end if;
+
+  insert into public.reservation_consumable_estimates (
+    id, reservation_id, product_id, description, quantity, unit,
+    estimated_unit_cost, notes
+  )
+  select id, p_reservation_id, product_id, description, quantity, unit,
+         case
+           when public.is_reservation_operator(p_reservation_id) then
+             coalesce((select cp.default_cost from public.consumable_products cp where cp.id = x.product_id), 0)
+           else estimated_unit_cost
+         end,
+         coalesce(notes,'')
+  from jsonb_to_recordset(coalesce(p_consumables,'[]'::jsonb)) as x(
+    id uuid, product_id uuid, description text, quantity numeric,
+    unit text, estimated_unit_cost numeric, notes text
+  )
+  on conflict (id) do update set
+    reservation_id = excluded.reservation_id,
+    product_id = excluded.product_id,
+    description = excluded.description,
+    quantity = excluded.quantity,
+    unit = excluded.unit,
+    estimated_unit_cost = case
+      when public.is_reservation_operator(p_reservation_id)
+        then public.reservation_consumable_estimates.estimated_unit_cost
+      else excluded.estimated_unit_cost
+    end,
+    notes = excluded.notes,
+    updated_at = now()
+  where public.reservation_consumable_estimates.reservation_id = excluded.reservation_id;
+
+  -- Materiales aportados pueden referenciar previsiones que se eliminan en este snapshot.
+  delete from public.customer_provided_materials
+  where reservation_id = p_reservation_id;
+
+  delete from public.reservation_consumable_estimates
+  where reservation_id = p_reservation_id
+    and id not in (
+      select id from jsonb_to_recordset(coalesce(p_consumables,'[]'::jsonb)) as x(id uuid)
+    );
+
+  insert into public.customer_provided_materials (
+    id, reservation_id, consumable_estimate_id, product_id,
+    description, quantity, unit, recorded_by, notes
+  )
+  select id, p_reservation_id, consumable_estimate_id, product_id,
+         description, quantity, unit, auth.uid(), coalesce(notes,'')
+  from jsonb_to_recordset(coalesce(p_customer_materials,'[]'::jsonb)) as x(
+    id uuid, consumable_estimate_id uuid, product_id uuid,
+    description text, quantity numeric, unit text, recorded_by uuid, notes text
+  )
+  on conflict (id) do update set
+    reservation_id = excluded.reservation_id,
+    consumable_estimate_id = excluded.consumable_estimate_id,
+    product_id = excluded.product_id,
+    description = excluded.description,
+    quantity = excluded.quantity,
+    unit = excluded.unit,
+    recorded_by = excluded.recorded_by,
+    notes = excluded.notes,
+    updated_at = now()
+  where public.customer_provided_materials.reservation_id = excluded.reservation_id;
+end;
+$;
+
+create or replace function public.admin_save_business_estimate_v2(
+  p_reservation_id uuid,
+  p_labor jsonb,
+  p_consumables jsonb,
+  p_customer_materials jsonb,
+  p_operation_key text,
+  p_expected_version bigint
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  v_version bigint;
+begin
+  if not (public.is_reservation_engineer(p_reservation_id) or public.is_reservation_operator(p_reservation_id)) then
+    raise exception 'forbidden';
+  end if;
+  if p_reservation_id is null or p_operation_key is null or btrim(p_operation_key) = ''
+    or p_expected_version is null or p_expected_version < 0 then
+    raise exception 'invalid_business_estimate_sync_parameters';
+  end if;
+
+  insert into public.business_estimate_sync_state(reservation_id, version)
+  values (p_reservation_id, 0)
+  on conflict (reservation_id) do nothing;
+
+  select version into v_version
+  from public.business_estimate_sync_state
+  where reservation_id = p_reservation_id
+  for update;
+
+  -- Reintento de una operación ya confirmada: respuesta idempotente.
+  if exists (
+    select 1 from public.business_estimate_sync_state
+    where reservation_id = p_reservation_id
+      and last_operation_key = p_operation_key
+  ) then
+    return v_version;
+  end if;
+
+  if v_version <> p_expected_version then
+    raise exception 'business_estimate_conflict: expected %, actual %',
+      p_expected_version, v_version;
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_to_recordset(coalesce(p_consumables, '[]'::jsonb)) as x(id uuid)
+    join public.reservation_consumable_estimates existing on existing.id = x.id
+    where existing.reservation_id <> p_reservation_id
+  ) then
+    raise exception 'business_estimate_consumable_id_conflict';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_to_recordset(coalesce(p_customer_materials, '[]'::jsonb)) as x(id uuid)
+    join public.customer_provided_materials existing on existing.id = x.id
+    where existing.reservation_id <> p_reservation_id
+  ) then
+    raise exception 'business_estimate_customer_material_id_conflict';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_to_recordset(coalesce(p_customer_materials, '[]'::jsonb)) as x(consumable_estimate_id uuid)
+    where x.consumable_estimate_id is not null
+      and not exists (
+        select 1
+        from jsonb_to_recordset(coalesce(p_consumables, '[]'::jsonb)) as c(id uuid)
+        where c.id = x.consumable_estimate_id
+      )
+      and not exists (
+        select 1 from public.reservation_consumable_estimates existing
+        where existing.id = x.consumable_estimate_id
+          and existing.reservation_id = p_reservation_id
+      )
+  ) then
+    raise exception 'business_estimate_customer_material_reference_conflict';
+  end if;
+
+  if (
+    select count(*) <> count(distinct id)
+    from jsonb_to_recordset(coalesce(p_consumables, '[]'::jsonb)) as x(id uuid)
+  ) or (
+    select count(*) <> count(distinct id)
+    from jsonb_to_recordset(coalesce(p_customer_materials, '[]'::jsonb)) as x(id uuid)
+  ) then
+    raise exception 'business_estimate_duplicate_ids';
+  end if;
+
+  perform public.admin_save_business_estimate(
+    p_reservation_id, p_labor, p_consumables, p_customer_materials
+  );
+
+  v_version := v_version + 1;
+  update public.business_estimate_sync_state
+  set version = v_version, updated_by = auth.uid(),
+      last_operation_key = p_operation_key, updated_at = now()
+  where reservation_id = p_reservation_id;
+  return v_version;
+end;
+$;
+
 commit;
