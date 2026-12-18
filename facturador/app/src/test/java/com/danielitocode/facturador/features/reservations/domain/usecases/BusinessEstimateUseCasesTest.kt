@@ -51,8 +51,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(reservationRepository),
-            GetReservationByIdUseCase(reservationRepository)
+            GetReservationWorkAccessUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            ),
+            GetReservationByIdUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
         val result = useCase("job-1", BusinessEstimate())
         assertTrue(result.isSuccess)
@@ -68,8 +76,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(reservationRepository),
-            GetReservationByIdUseCase(reservationRepository)
+            GetReservationWorkAccessUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            ),
+            GetReservationByIdUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            )
         )
         assertTrue(useCase("job-1", BusinessEstimate()).isFailure)
         assertFalse(repository.saveAllCalled)
@@ -88,15 +104,31 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
-            GetReservationWorkAccessUseCase(adminAccess),
-            GetReservationByIdUseCase(adminAccess)
+            GetReservationWorkAccessUseCase(
+                adminAccess,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN)))
+            ),
+            GetReservationByIdUseCase(
+                adminAccess,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN)))
+            )
         )
         val operatorUseCase = SaveBusinessEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(operatorAccess),
-            GetReservationByIdUseCase(operatorAccess)
+            GetReservationWorkAccessUseCase(
+                operatorAccess,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            ),
+            GetReservationByIdUseCase(
+                operatorAccess,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            )
         )
         assertTrue(adminUseCase("job-1", BusinessEstimate()).isFailure)
         assertTrue(operatorUseCase("job-1", BusinessEstimate()).isFailure)
@@ -111,8 +143,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
-            GetReservationByIdUseCase(FakeReservationRepository(access))
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            ),
+            GetReservationByIdUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            )
         )
         assertTrue(useCase(consumableEstimate()).isFailure)
         assertEquals(null, repository.savedConsumable)
@@ -126,8 +166,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
-            GetReservationByIdUseCase(FakeReservationRepository(access))
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            ),
+            GetReservationByIdUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
         assertTrue(useCase(consumableEstimate()).isSuccess)
         assertEquals("c-1", repository.savedConsumable?.id)
@@ -144,7 +192,11 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(reservationRepository)
+            GetReservationWorkAccessUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            )
         )
         useCase("job-1").collect { }
     }
@@ -157,8 +209,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
-            GetReservationByIdUseCase(FakeReservationRepository(access))
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            ),
+            GetReservationByIdUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            )
         )
         assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isFailure)
         assertEquals(null, repository.savedConsumable)
@@ -175,8 +235,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(reservationRepository),
-            GetReservationByIdUseCase(reservationRepository)
+            GetReservationWorkAccessUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            ),
+            GetReservationByIdUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
         assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isSuccess)
     }
@@ -192,8 +260,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(reservationRepository),
-            GetReservationByIdUseCase(reservationRepository)
+            GetReservationWorkAccessUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            ),
+            GetReservationByIdUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
         assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isFailure)
         assertEquals(null, repository.savedConsumable)
@@ -209,8 +285,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
-            GetReservationWorkAccessUseCase(access),
-            GetReservationByIdUseCase(access)
+            GetReservationWorkAccessUseCase(
+                access,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN)))
+            ),
+            GetReservationByIdUseCase(
+                access,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ADMIN))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ADMIN)))
+            )
         )
         assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isFailure)
         assertEquals(null, repository.savedConsumable)
@@ -224,8 +308,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(access)),
-            GetReservationByIdUseCase(FakeReservationRepository(access))
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            ),
+            GetReservationByIdUseCase(
+                FakeReservationRepository(access),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
         assertTrue(useCase("job-1", listOf(consumableEstimate()), emptyList()).isSuccess)
         assertEquals("c-1", repository.savedConsumable?.id)
@@ -240,8 +332,16 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(reservationRepository),
-            GetReservationByIdUseCase(reservationRepository)
+            GetReservationWorkAccessUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            ),
+            GetReservationByIdUseCase(
+                reservationRepository,
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
         assertTrue(useCase(consumableEstimate()).isFailure)
         assertEquals(null, repository.savedConsumable)
@@ -254,17 +354,25 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
-            ))
+            ),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
         val operatorUseCase = SaveLaborEstimateUseCase(
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = setOf("staff-1"))
-            ))
+            ),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            )
         )
 
         val estimate = laborEstimate()
@@ -279,9 +387,13 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "staff-1", activeOperatorIds = emptySet())
-            ))
+            ),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.ENGINEER))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.ENGINEER)))
+            )
         )
 
         val result = useCase("job-1")
@@ -297,9 +409,13 @@ class BusinessEstimateUseCasesTest {
             repository,
             GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
             HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
-            GetReservationWorkAccessUseCase(FakeReservationRepository(
+            GetReservationWorkAccessUseCase(
+                FakeReservationRepository(
                 ReservationWorkAccess(engineerId = "engineer-1", activeOperatorIds = emptySet())
-            ))
+            ),
+                GetSessionUserUseCase(FakeAuthRepository(user(UserRole.OPERATOR))),
+                HasJobActionPermissionUseCase(FakeAuthRepository(user(UserRole.OPERATOR)))
+            )
         )
 
         val result = useCase("job-1")
