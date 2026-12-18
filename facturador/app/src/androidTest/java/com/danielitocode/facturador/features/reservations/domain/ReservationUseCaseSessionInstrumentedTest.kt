@@ -1,0 +1,177 @@
+package com.danielitocode.facturador.features.reservations.domain
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.danielitocode.facturador.features.auth.domain.entities.FeatureAccess
+import com.danielitocode.facturador.features.auth.domain.entities.FeatureKey
+import com.danielitocode.facturador.features.auth.domain.entities.JobActionGrant
+import com.danielitocode.facturador.features.auth.domain.entities.User
+import com.danielitocode.facturador.features.auth.domain.entities.UserPermissionGrant
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.repository.AuthRepository
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
+import com.danielitocode.facturador.features.reservations.domain.entities.OperationalUser
+import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.reservations.domain.entities.WorkAssignmentEvent
+import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
+import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetIncomingJobsUseCase
+import com.danielitocode.facturador.infrastructure.sync.SyncWrite
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ReservationUseCaseSessionInstrumentedTest {
+
+    @Test
+    fun incomingJobsRequiresActiveSessionAndExplicitReadGrant() = runBlocking {
+        val auth = FakeAuthRepository()
+        val repository = FakeReservationRepository()
+        val useCase = GetIncomingJobsUseCase(
+            repository,
+            GetSessionUserUseCase(auth),
+            HasJobActionPermissionUseCase(auth)
+        )
+
+        assertTrue(useCase().isFailure)
+        assertEquals(0, repository.incomingCalls)
+
+        auth.currentUser = user("inactive", active = false)
+        auth.grants += "jobs.read_team"
+        assertTrue(useCase().isFailure)
+        assertEquals(0, repository.incomingCalls)
+
+        auth.currentUser = user("staff-a")
+        auth.grants.clear()
+        assertTrue(useCase().isFailure)
+        assertEquals(0, repository.incomingCalls)
+
+        auth.grants += "jobs.read_team"
+        assertTrue(useCase().isSuccess)
+        assertEquals(1, repository.incomingCalls)
+    }
+
+    @Test
+    fun sessionUseCaseReflectsAccountSwitchAndLogout() = runBlocking {
+        val auth = FakeAuthRepository()
+        val getSessionUser = GetSessionUserUseCase(auth)
+
+        auth.currentUser = user("actor-a")
+        assertEquals("actor-a", getSessionUser().getOrThrow()?.id)
+
+        auth.currentUser = user("actor-b")
+        assertEquals("actor-b", getSessionUser().getOrThrow()?.id)
+
+        auth.currentUser = null
+        assertNull(getSessionUser().getOrThrow())
+    }
+
+    private fun user(id: String, active: Boolean = true) = User(
+        id = id,
+        email = "$id@example.test",
+        fullName = id,
+        role = UserRole.ENGINEER,
+        isActive = active,
+        createdAt = "2026-01-01T00:00:00Z",
+        updatedAt = "2026-01-01T00:00:00Z"
+    )
+
+    private class FakeAuthRepository : AuthRepository {
+        var currentUser: User? = null
+        val grants = mutableSetOf<String>()
+
+        override suspend fun signIn(email: String, password: String): Result<User> =
+            Result.failure(UnsupportedOperationException())
+
+        override suspend fun signOut(): Result<Unit> {
+            currentUser = null
+            grants.clear()
+            return Result.success(Unit)
+        }
+
+        override suspend fun getSessionUser(): Result<User?> = Result.success(currentUser)
+        override suspend fun refreshSession(force: Boolean): Result<User?> = Result.success(currentUser)
+        override suspend fun revalidateSessionForSync(): Result<User?> = Result.success(currentUser)
+        override suspend fun getUserPermissions(userId: String): Result<List<UserPermissionGrant>> =
+            Result.success(emptyList())
+
+        override suspend fun getJobActionPermissions(userId: String): Result<List<JobActionGrant>> =
+            Result.success(grants.map(::JobActionGrant))
+
+        override fun hasJobActionPermission(actionKey: String): Boolean =
+            currentUser?.isActive == true && actionKey in grants
+
+        override fun observeAuthState(): Flow<User?> = emptyFlow()
+        override fun observePermissionRevision(): Flow<Long> = emptyFlow()
+        override fun hasFeature(feature: FeatureKey, access: FeatureAccess): Boolean = false
+    }
+
+    private class FakeReservationRepository : ReservationRepository {
+        var incomingCalls = 0
+
+        override suspend fun listOperationalUsers(role: String): Result<List<OperationalUser>> =
+            Result.success(emptyList())
+
+        override suspend fun getWorkAssignmentHistory(
+            reservationId: String
+        ): Result<List<WorkAssignmentEvent>> = Result.success(emptyList())
+
+        override suspend fun getWorkAccess(
+            reservationId: String
+        ): Result<com.danielitocode.facturador.features.reservations.domain.entities.ReservationWorkAccess> =
+            Result.failure(UnsupportedOperationException())
+
+        override suspend fun assignEngineer(reservationId: String, engineerId: String?): Result<Unit> =
+            Result.success(Unit)
+
+        override suspend fun setOperator(
+            reservationId: String,
+            operatorId: String,
+            assigned: Boolean
+        ): Result<Unit> = Result.success(Unit)
+
+        override suspend fun getIncoming(): Result<List<Reservation>> {
+            incomingCalls++
+            return Result.success(emptyList())
+        }
+
+        override suspend fun getById(id: String): Result<Reservation> =
+            Result.failure(UnsupportedOperationException())
+
+        override suspend fun getByTrackingCode(code: String): Result<Reservation> =
+            Result.failure(UnsupportedOperationException())
+
+        override suspend fun create(input: CreateReservationInput): Result<SyncWrite<Reservation>> =
+            Result.failure(UnsupportedOperationException())
+
+        override suspend fun updateStatus(
+            id: String,
+            status: ReservationStatus
+        ): Result<SyncWrite<Reservation>> = Result.failure(UnsupportedOperationException())
+
+        override suspend fun updateCriteria(
+            id: String,
+            notes: String?,
+            preferredDate: String?,
+            preferredTimeSlot: String?,
+            serviceCategory: String?,
+            assignedTo: String?
+        ): Result<Reservation> = Result.failure(UnsupportedOperationException())
+
+        override suspend fun setMaterials(
+            id: String,
+            materials: List<ReservationMaterial>
+        ): Result<Reservation> = Result.failure(UnsupportedOperationException())
+
+        override suspend fun cancel(id: String, reason: String?): Result<Reservation> =
+            Result.failure(UnsupportedOperationException())
+    }
+}
