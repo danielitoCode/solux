@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
+  import { supabase } from '$infrastructure/data/supabase-client';
   import type { UserRole } from '$features/auth/domain/entities';
   import type { EditableUserPermission } from '../../domain/entities/feature-permission';
   import type { SaveUserPermissionInput } from '../../domain/repository/users-repository';
@@ -33,7 +34,19 @@
   let password = $state('');
   let phone = $state('');
   let role = $state<UserRole>('support');
-  let operationalRole = $state<'none' | 'engineer' | 'operator'>('none');
+  let operationalRole = $state<string>('none');
+  type OperationalRole = { code: string; name: string; description: string; isActive: boolean; isSystem: boolean; sortOrder: number; actionKeys: string[] };
+  type OperationalAction = { key: string; label: string; description: string };
+  let operationalRoles = $state<OperationalRole[]>([]);
+  let operationalActions = $state<OperationalAction[]>([]);
+  let rolesLoading = $state(false);
+  let rolesSaving = $state(false);
+  let roleEditorOpen = $state(false);
+  let roleEditingCode = $state<string | null>(null);
+  let roleName = $state('');
+  let roleDescription = $state('');
+  let roleActionKeys = $state<string[]>([]);
+  let roleNotice = $state('');
   let isActive = $state(true);
   let showForm = $state(false);
   let formNotice = $state('');
@@ -61,7 +74,7 @@
     viewState.users.filter((user) => user.role === 'admin' && user.isActive).length
   );
 
-  onMount(loadUsers);
+  onMount(() => { void loadUsers(); void loadOperationalRoles(); });
 
   function toLocalInput(iso: string | null): string {
     if (!iso) return '';
@@ -111,7 +124,7 @@
     password = '';
     phone = user.phone ?? '';
     role = user.role;
-    operationalRole = user.operationalRole ?? 'none';
+    operationalRole = user.operationalRole && operationalRoles.some((r) => r.code === user.operationalRole && r.isActive) ? user.operationalRole : 'none';
     isActive = user.isActive;
     showForm = true;
     formNotice = '';
@@ -134,6 +147,59 @@
       permRows = emptyPermRows();
     } finally {
       loadingPerms = false;
+    }
+  }
+
+  async function loadOperationalRoles() {
+    rolesLoading = true;
+    try {
+      const [rolesResult, actionsResult, matrixResult] = await Promise.all([
+        (supabase as any).from('operational_roles').select('code,name,description,is_active,is_system,sort_order').order('sort_order'),
+        (supabase as any).from('job_action_catalog').select('action_key,label,description,allowed_roles').order('action_key'),
+        (supabase as any).from('operational_role_actions').select('operational_role_code,action_key')
+      ]);
+      if (rolesResult.error) throw rolesResult.error;
+      if (actionsResult.error) throw actionsResult.error;
+      if (matrixResult.error) throw matrixResult.error;
+      operationalActions = (actionsResult.data ?? []).filter((a: any) => !((a.allowed_roles ?? []).length > 0 && (a.allowed_roles ?? []).every((r: string) => r === 'admin'))).map((a: any) => ({ key:a.action_key, label:a.label, description:a.description ?? '' }));
+      const grouped = new Map<string,string[]>();
+      for (const row of matrixResult.data ?? []) grouped.set(row.operational_role_code,[...(grouped.get(row.operational_role_code) ?? []),row.action_key]);
+      operationalRoles = (rolesResult.data ?? []).map((r: any) => ({ code:r.code,name:r.name,description:r.description ?? '',isActive:r.is_active,isSystem:r.is_system,sortOrder:r.sort_order,actionKeys:grouped.get(r.code) ?? [] }));
+    } catch (e) { roleNotice = e instanceof Error ? e.message : 'No se pudieron cargar roles operativos.'; }
+    finally { rolesLoading = false; }
+  }
+  function openNewOperationalRole() { roleEditingCode = null; roleName = ''; roleDescription = ''; roleActionKeys = []; roleNotice = ''; roleEditorOpen = true; }
+  function openEditOperationalRole(item: OperationalRole) { if (item.isSystem) return; roleEditingCode = item.code; roleName = item.name; roleDescription = item.description; roleActionKeys = [...item.actionKeys]; roleNotice = ''; roleEditorOpen = true; }
+  function toggleRoleAction(key: string, checked: boolean) { roleActionKeys = checked ? [...new Set([...roleActionKeys,key])] : roleActionKeys.filter((x) => x !== key); }
+  async function submitOperationalRole(event: SubmitEvent) {
+    event.preventDefault(); roleNotice = '';
+    const code = roleEditingCode ?? roleName.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+    if (!/^[a-z][a-z0-9_]{1,47}$/.test(code)) { roleNotice = 'Código inválido: usa 2-48 caracteres en minúsculas, números o guion bajo.'; return; }
+    rolesSaving = true;
+    try {
+      const { error } = await (supabase as any).rpc('admin_save_operational_role',{p_code:code,p_name:roleName.trim(),p_description:roleDescription.trim(),p_action_keys:roleActionKeys,p_sort_order:operationalRoles.length * 10 + 30});
+      if (error) throw error;
+      roleEditorOpen = false; await loadOperationalRoles();
+    } catch (e) { roleNotice = e instanceof Error ? e.message : 'No se pudo guardar el rol.'; }
+    finally { rolesSaving = false; }
+  }
+  async function toggleOperationalRole(item: OperationalRole) {
+    if (item.isSystem || !confirm('¿Confirmas el cambio de estado del rol ' + item.name + '?')) return;
+    rolesSaving = true;
+    try { const { error } = await (supabase as any).rpc('admin_set_operational_role_active',{p_code:item.code,p_is_active:!item.isActive}); if (error) throw error; await loadOperationalRoles(); }
+    catch (e) { roleNotice = e instanceof Error ? e.message : 'No se pudo cambiar el estado.'; }
+    finally { rolesSaving = false; }
+  }
+  async function grantOperationalRoleActions(userId: string, code: string) {
+    const { data: matrix, error: matrixError } = await (supabase as any).from('operational_role_actions').select('action_key').eq('operational_role_code',code);
+    if (matrixError) throw matrixError;
+    const { data: current, error: currentError } = await (supabase as any).from('job_action_permissions').select('action_key,expires_at').eq('user_id',userId).is('revoked_at',null);
+    if (currentError) throw currentError;
+    const now = Date.now();
+    const grants = new Set((current ?? []).filter((r: any) => !r.expires_at || new Date(r.expires_at).getTime() > now).map((r: any) => r.action_key));
+    for (const row of matrix ?? []) if (!grants.has(row.action_key)) {
+      const result = await (supabase as any).rpc('admin_grant_job_action',{p_user_id:userId,p_action_key:row.action_key,p_expires_at:null,p_reason:'Asignación de rol operativo: ' + code});
+      if (result.error) throw result.error;
     }
   }
 
@@ -223,6 +289,7 @@
     }
 
     try {
+      const previousOperationalRole = user.operationalRole;
       await updateUser(user.id, {
         fullName: fullName.trim(),
         phone: phone.trim() || null,
@@ -230,6 +297,8 @@
         operationalRole: role === 'admin' || operationalRole === 'none' ? null : operationalRole,
         isActive
       });
+      const nextOperationalRole = role === 'admin' || operationalRole === 'none' ? null : operationalRole;
+      if (previousOperationalRole !== nextOperationalRole && nextOperationalRole) await grantOperationalRoleActions(user.id, nextOperationalRole);
 
       if (role !== 'admin') {
         await saveUserPermissions(user.id, buildGrants(), currentUser?.id ?? null);
@@ -292,6 +361,12 @@
       <strong>{adminCount}</strong>
     </article>
   </div>
+
+  <section class="card roles-card">
+    <div class="roles-head"><div><h3>Roles operativos</h3><p>Catálogo y matriz cargados desde Supabase.</p></div><button type="button" onclick={openNewOperationalRole} disabled={rolesLoading || rolesSaving}>Nuevo rol</button></div>
+    {#if rolesLoading}<p class="empty-inline">Cargando roles…</p>{:else}<div class="roles-list">{#each operationalRoles as item (item.code)}<article class="role-item"><div><strong>{item.name}</strong><small>{item.code} · {item.actionKeys.length} acciones · {item.isSystem ? 'Sistema' : 'Personalizado'}</small>{#if item.description}<p>{item.description}</p>{/if}</div><span class:inactive={!item.isActive} class="role-state">{item.isActive ? 'Activo' : 'Inactivo'}</span><div class="actions"><button type="button" onclick={() => openEditOperationalRole(item)} disabled={item.isSystem || rolesSaving}>Editar</button><button type="button" onclick={() => toggleOperationalRole(item)} disabled={item.isSystem || rolesSaving}>{item.isActive ? 'Desactivar' : 'Activar'}</button></div></article>{/each}</div>{/if}
+    {#if roleEditorOpen}<form class="role-editor" onsubmit={submitOperationalRole}><h4>{roleEditingCode ? 'Editar rol personalizado' : 'Crear rol personalizado'}</h4><div class="form-grid"><div><label>Nombre</label><input bind:value={roleName} required maxlength="80" /></div><div><label>Código</label><input value={roleEditingCode ?? 'Se genera desde el nombre'} disabled /></div><div class="role-description"><label>Descripción</label><input bind:value={roleDescription} maxlength="240" /></div></div><p class="hint">Acciones administrativas reservadas excluidas. Matriz de roles de sistema inmutable.</p><div class="action-grid">{#each operationalActions as action (action.key)}<label class="action-option"><input type="checkbox" checked={roleActionKeys.includes(action.key)} onchange={(event) => toggleRoleAction(action.key,event.currentTarget.checked)} /><span><strong>{action.label}</strong><small>{action.key} · {action.description}</small></span></label>{/each}</div>{#if roleNotice}<p class="notice error">{roleNotice}</p>{/if}<div class="editor-actions"><button type="button" onclick={() => (roleEditorOpen = false)}>Cancelar</button><button type="submit" disabled={rolesSaving || !roleName.trim()}>{rolesSaving ? 'Guardando…' : 'Guardar rol'}</button></div></form>{/if}
+  </section>
 
   <div class="toolbar">
     <div class="search">
@@ -375,13 +450,12 @@
           </select>
         </div>
         <div>
-          <label>Rol operativo Android</label>
+          <label>Rol operativo</label>
           <select bind:value={operationalRole} disabled={role === 'admin'}>
             <option value="none">Sin acceso operativo</option>
-            <option value="engineer">Ingeniero</option>
-            <option value="operator">Operador</option>
+            {#each operationalRoles.filter((item) => item.isActive) as item (item.code)}<option value={item.code}>{item.name}</option>{/each}
           </select>
-          <small>Admin global conserva acceso de supervisión. Ingeniero y operador requieren asignación a cada trabajo.</small>
+          <small>Backend valida matriz, grants individuales y contexto de trabajo.</small>
         </div>
         <label class="active-toggle">
           <input type="checkbox" bind:checked={isActive} />
@@ -507,7 +581,7 @@
                   <span class="role">{roleLabels[user.role]}</span>
                   {#if user.operationalRole}
                     <small class="operational-role">
-                      Android: {user.operationalRole === 'engineer' ? 'Ingeniero' : 'Operador'}
+                      {operationalRoles.find((item) => item.code === user.operationalRole)?.name ?? user.operationalRole}
                     </small>
                   {/if}
                 </td>
@@ -594,6 +668,26 @@
   .stats strong {
     font-size: 28px;
   }
+  .roles-card { padding:18px; margin-bottom:16px; }
+  .roles-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:14px; }
+  .roles-head h3 { margin:0 0 4px; }
+  .roles-head p { margin:0; color:var(--color-muted); font-size:12px; }
+  .roles-list { display:grid; gap:8px; }
+  .role-item { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:14px; padding:12px; border:1px solid var(--color-border); border-radius:12px; }
+  .role-item > div:first-child { display:grid; gap:3px; }
+  .role-item small,.role-item p { color:var(--color-muted); font-size:11px; }
+  .role-item p { margin:2px 0 0; }
+  .role-state { font-size:11px; font-weight:700; padding:5px 9px; border-radius:999px; background:var(--color-surface-2); }
+  .role-state.inactive { color:#b91c1c; }
+  .role-editor { margin-top:16px; padding-top:16px; border-top:1px solid var(--color-border); }
+  .role-editor h4 { margin:0 0 14px; }
+  .role-description { grid-column:1/-1; }
+  .action-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:14px; }
+  .action-option { display:flex; align-items:flex-start; gap:9px; padding:10px; border:1px solid var(--color-border); border-radius:10px; }
+  .action-option input { width:auto; min-height:0; margin-top:3px; }
+  .action-option span { display:grid; gap:3px; min-width:0; }
+  .action-option strong { font-size:12px; }
+  .action-option small { font-size:10px; color:var(--color-muted); overflow-wrap:anywhere; }
   .toolbar {
     display: flex;
     align-items: end;
@@ -836,9 +930,11 @@
       flex-basis: 100%;
     }
   }
+  @media (max-width: 650px) { .role-item { grid-template-columns:1fr auto; } .role-item .actions { grid-column:1/-1; } }
   @media (max-width: 520px) {
     .stats,
-    .form-grid {
+    .form-grid,
+    .action-grid {
       grid-template-columns: 1fr;
     }
   }
