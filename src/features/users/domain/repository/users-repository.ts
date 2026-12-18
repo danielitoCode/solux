@@ -27,7 +27,7 @@ export interface UsersRepository {
     data: { fullName: string; phone: string | null; role: BackofficeUser['role']; operationalRole: BackofficeUser['operationalRole']; isActive: boolean }
   ): Promise<BackofficeUser>;
   setActive(id: string, active: boolean): Promise<BackofficeUser>;
-  requestEmailChange(id: string, email: string): Promise<string>;
+  changeEmail(id: string, email: string): Promise<string>;
   create(data: CreateUserInput): Promise<{ userId: string; email: string; warning?: string }>;
   listFeatures(): Promise<FeatureCatalogItem[]>;
   listUserPermissions(userId: string): Promise<UserPermissionGrant[]>;
