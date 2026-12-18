@@ -11,7 +11,7 @@
     loadUserPermissions,
     toggleUserActive,
     updateUser,
-    requestUserEmailChange,
+    changeUserEmail,
     createUser,
     saveUserPermissions
   } from '../stores/users.store.svelte';
