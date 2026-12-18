@@ -58,7 +58,7 @@ export class UsersRemoteDataSource {
     return data as UserDto;
   }
 
-  async create(input: CreateUserInput): Promise<{ userId: string; email: string }> {
+  async create(input: CreateUserInput): Promise<{ userId: string; email: string; warning?: string }> {
     const { data, error } = await supabase.functions.invoke('admin-create-user', {
       body: {
         email: input.email,
@@ -95,7 +95,7 @@ export class UsersRemoteDataSource {
     if (payload?.error) throw new Error(payload.error);
     if (!payload?.userId) throw new Error('Respuesta inválida al crear usuario');
 
-    return { userId: payload.userId, email: payload.email ?? input.email };
+    return { userId: payload.userId, email: payload.email ?? input.email, warning: payload.warning };
   }
 
   async listFeatures(): Promise<FeatureCatalogItem[]> {
