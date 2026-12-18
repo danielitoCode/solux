@@ -43,21 +43,28 @@ Run workflow **Facturador Supabase Staging Integration** manually on the Android
 
 ## Local execution
 
-From `facturador/`:
+From `facturador/`, configure the following keys in the ignored `local.properties` file, or export environment variables with the same names:
 
-```bash
-./gradlew :app:connectedDebugAndroidTest --stacktrace \
-  -Pandroid.testInstrumentationRunnerArguments.supabase_url="$SUPABASE_STAGING_URL" \
-  -Pandroid.testInstrumentationRunnerArguments.supabase_anon_key="$SUPABASE_STAGING_ANON_KEY" \
-  -Pandroid.testInstrumentationRunnerArguments.staging_project_ref="$SUPABASE_STAGING_PROJECT_REF" \
-  -Pandroid.testInstrumentationRunnerArguments.admin_email="$SUPABASE_STAGING_ADMIN_EMAIL" \
-  -Pandroid.testInstrumentationRunnerArguments.admin_password="$SUPABASE_STAGING_ADMIN_PASSWORD" \
-  -Pandroid.testInstrumentationRunnerArguments.engineer_email="$SUPABASE_STAGING_ENGINEER_EMAIL" \
-  -Pandroid.testInstrumentationRunnerArguments.engineer_password="$SUPABASE_STAGING_ENGINEER_PASSWORD" \
-  -Pandroid.testInstrumentationRunnerArguments.reservation_id="$SUPABASE_STAGING_RESERVATION_ID"
+- `SUPABASE_STAGING_URL`
+- `SUPABASE_STAGING_ANON_KEY`
+- `SUPABASE_STAGING_PROJECT_REF`
+- `SUPABASE_STAGING_ADMIN_EMAIL`
+- `SUPABASE_STAGING_ADMIN_PASSWORD`
+- `SUPABASE_STAGING_ENGINEER_EMAIL`
+- `SUPABASE_STAGING_ENGINEER_PASSWORD`
+- `SUPABASE_STAGING_RESERVATION_ID`
+- `SUPABASE_STAGING_LEASE_ENGINEER_EMAIL`
+- `SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD`
+
+The app Gradle config forwards non-empty values automatically to the instrumentation runner. Environment variables take precedence over `local.properties`. Lease verification additionally requires `OFFLINE_LEASE_PUBLIC_KEY` and `OFFLINE_LEASE_PUBLIC_KEY_ID` in `local.properties` (already used to generate BuildConfig).
+
+Then run:
+
+```powershell
+.\gradlew :app:connectedDebugAndroidTest --stacktrace
 ```
 
-Without all instrumentation arguments, this staging-only test is skipped during the regular local instrumented suite. The dedicated workflow fails fast when any required secret is missing.
+Without all required values, the corresponding staging-only test remains skipped. The dedicated workflow fails fast when any required GitHub secret is missing.
 
 
 ## Offline lease lifecycle coverage
