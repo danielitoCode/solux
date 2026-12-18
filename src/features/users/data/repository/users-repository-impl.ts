@@ -31,6 +31,10 @@ export class UsersRepositoryImpl implements UsersRepository {
     );
   }
 
+  requestEmailChange(id: string, email: string) {
+    return this.remote.requestEmailChange(id, email);
+  }
+
   async setActive(id: string, active: boolean) {
     return mapUserDto(await this.remote.setActive(id, active));
   }
