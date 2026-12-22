@@ -44,6 +44,7 @@ import com.danielitocode.facturador.features.projects.ui.screen.ProjectEditorRou
 import com.danielitocode.facturador.features.projects.ui.screen.ProjectsListRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobDetailRoute
 import com.danielitocode.facturador.features.reservations.ui.screen.JobsListRoute
+import com.danielitocode.facturador.features.reservations.ui.screen.CreateReservationRoute
 import com.danielitocode.facturador.infrastructure.ui.network.ConnectivityBanner
 import com.danielitocode.facturador.infrastructure.ui.sync.PendingSyncBanner
 import org.koin.compose.koinInject
@@ -223,6 +224,22 @@ private fun JobsNavHost(
                     onOpenJob = { id ->
                         val last = backStack.lastOrNull()
                         if (last is AppDestination.JobDetail) backStack.removeAt(backStack.lastIndex)
+                        backStack.add(AppDestination.JobDetail(id))
+                    },
+                    onCreateReservation = {
+                        if (backStack.lastOrNull() != AppDestination.ReservationCreate) {
+                            backStack.add(AppDestination.ReservationCreate)
+                        }
+                    }
+                )
+            }
+            entry<AppDestination.ReservationCreate>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) {
+                CreateReservationRoute(
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    onCreated = { id ->
+                        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                         backStack.add(AppDestination.JobDetail(id))
                     }
                 )
