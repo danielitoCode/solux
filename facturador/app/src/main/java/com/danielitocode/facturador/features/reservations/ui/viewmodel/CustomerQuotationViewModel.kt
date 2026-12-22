@@ -9,7 +9,9 @@ import com.danielitocode.facturador.features.reservations.data.repository.Custom
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerQuotation
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerQuotationLine
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetBusinessEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,7 @@ class CustomerQuotationViewModel(
     private val reservationId: String,
     private val repository: CustomerQuotationRepository,
     private val getEstimate: GetBusinessEstimateUseCase,
+    private val observeEstimate: ObserveBusinessEstimateUseCase,
     private val getReservation: GetReservationByIdUseCase,
     private val getSessionUser: GetSessionUserUseCase,
     private val hasJobActionPermission: HasJobActionPermissionUseCase
@@ -103,6 +106,44 @@ class CustomerQuotationViewModel(
                     laborAmount = draft?.laborAmount?.toPlainString() ?: "0",
                     errorMessage = if (draft == null) "No se pudo cargar la previsión de negocio." else null
                 )
+            }
+
+            observeEstimate(reservationId).collectLatest { business ->
+                _uiState.update { current ->
+                    val previous = current.quotation
+                    val laborWasEdited = previous != null &&
+                        current.laborAmount != previous.laborAmount.toPlainString()
+                    val refreshed = CustomerQuotation(
+                        reservationId = reservationId,
+                        recipient = current.recipient,
+                        includesBreakdown = current.includesBreakdown,
+                        laborAmount = if (laborWasEdited) {
+                            current.laborAmount.toBigDecimalOrNull() ?: business.labor?.finalAmount ?: BigDecimal.ZERO
+                        } else {
+                            business.labor?.finalAmount ?: BigDecimal.ZERO
+                        },
+                        lines = business.consumables.map { line ->
+                            val previousLine = previous?.lines?.firstOrNull {
+                                it.productId == line.productId && it.description == line.description
+                            }
+                            CustomerQuotationLine(
+                                productId = line.productId,
+                                description = line.description,
+                                quantity = line.quantity,
+                                unit = line.unit,
+                                unitPrice = previousLine?.unitPrice ?: line.estimatedUnitCost,
+                                notes = line.notes
+                            )
+                        }
+                    )
+                    val changed = previous != refreshed
+                    current.copy(
+                        quotation = refreshed,
+                        laborAmount = refreshed.laborAmount.toPlainString(),
+                        hasPersistedQuotation = current.hasPersistedQuotation && !changed,
+                        errorMessage = null
+                    )
+                }
             }
         }
     }
