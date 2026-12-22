@@ -79,6 +79,40 @@ fun ConsumableEstimateEditorPanel(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Cálculo automático de materiales", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Cantidades calculadas desde N del presupuesto de mano de obra. No se solicita nuevamente el número de paneles.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (panelCount == null) {
+                Text(
+                    "Guarda primero el presupuesto de mano de obra para obtener N y calcular materiales.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                generatedMaterials.forEach { material ->
+                    val label = when (material.type) {
+                        ForecastMaterialType.EXPANSER -> "Expansores"
+                        ForecastMaterialType.PANEL_SCREW -> "Tornillos de panel"
+                        ForecastMaterialType.BASE_SCREW -> "Tornillos de bases"
+                        ForecastMaterialType.SUPPORT -> "Material de soporte"
+                        ForecastMaterialType.CUTTING_DISC -> "Discos de corte"
+                    }
+                    Text(
+                        "$label: ${material.quantity.toPlainString()} ${material.unit}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                if (ConsumableForecastCalculator.requiresManualBaseScrews(panelCount)) {
+                    Text(
+                        "Tornillos de bases: cantidad no definida para N=$panelCount. No se extrapola; requiere cantidad manual confirmada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
             if (state.canGenerateForecast) {
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -143,9 +177,6 @@ fun ConsumableEstimateEditorPanel(
                             generatedProductIds = generatedProductIds + (material.type to productId)
                         }
                     )
-                }
-                if (panelCount != null && ConsumableForecastCalculator.requiresManualBaseScrews(panelCount)) {
-                    Text("Tornillos de bases: cantidad no definida para N=$panelCount. No se extrapola; agrega esa línea manualmente cuando confirmes cantidad.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 if (generatedMaterials.isNotEmpty()) {
                     val completeSelection = generatedMaterials.all { material ->
