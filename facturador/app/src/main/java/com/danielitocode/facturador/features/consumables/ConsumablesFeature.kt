@@ -1,0 +1,246 @@
+package com.danielitocode.facturador.features.consumables
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
+import io.github.jan.supabase.postgrest.from
+
+@Serializable
+data class ConsumableProductDto(
+    val id: String,
+    val name: String,
+    val sku: String? = null,
+    val category: String = "Consumibles",
+    val unit: String = "unidad",
+    val description: String = "",
+    @SerialName("default_cost") val defaultCost: Double = 0.0,
+    @SerialName("default_markup_percent") val defaultMarkupPercent: Double = 0.0,
+    val currency: String = "CUP",
+    @SerialName("is_active") val isActive: Boolean = true
+)
+
+@Serializable
+data class ConsumableProductInsert(
+    val name: String,
+    val sku: String? = null,
+    val category: String,
+    val unit: String,
+    val description: String,
+    @SerialName("default_cost") val defaultCost: Double,
+    @SerialName("default_markup_percent") val defaultMarkupPercent: Double = 0.0,
+    val currency: String = "CUP",
+    @SerialName("created_by") val createdBy: String
+)
+
+@Serializable
+data class ConsumablePriceReportDto(
+    val id: String,
+    @SerialName("product_id") val productId: String,
+    val provider: String,
+    val price: Double,
+    val currency: String,
+    @SerialName("observed_at") val observedAt: String,
+    @SerialName("evidence_url") val evidenceUrl: String? = null,
+    val notes: String = "",
+    @SerialName("reported_by") val reportedBy: String
+)
+
+@Serializable
+data class ConsumablePriceReportInsert(
+    @SerialName("product_id") val productId: String,
+    val provider: String,
+    val price: Double,
+    val currency: String,
+    @SerialName("evidence_url") val evidenceUrl: String? = null,
+    val notes: String = "",
+    @SerialName("reported_by") val reportedBy: String
+)
+
+class ConsumablesRepository(
+    private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
+) {
+    private val client get() = clientProvider.client
+
+    suspend fun products(): List<ConsumableProductDto> {
+        clientProvider.assertConfigured()
+        return client.from("consumable_products").select().decodeList()
+    }
+
+    suspend fun createProduct(row: ConsumableProductInsert): ConsumableProductDto {
+        clientProvider.assertConfigured()
+        return client.from("consumable_products").insert(row) { select() }.decodeSingle()
+    }
+
+    suspend fun createPriceReport(row: ConsumablePriceReportInsert): ConsumablePriceReportDto {
+        clientProvider.assertConfigured()
+        return client.from("consumable_price_reports").insert(row) { select() }.decodeSingle()
+    }
+}
+
+data class ConsumablesUiState(
+    val products: List<ConsumableProductDto> = emptyList(),
+    val loading: Boolean = false,
+    val saving: Boolean = false,
+    val message: String? = null
+)
+
+class ConsumablesViewModel(
+    private val repository: ConsumablesRepository
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(ConsumablesUiState(loading = true))
+    val state = mutableState.asStateFlow()
+
+    init { refresh() }
+
+    fun refresh() {
+        viewModelScope.launch {
+            mutableState.update { it.copy(loading = true, message = null) }
+            runCatching { repository.products() }
+                .onSuccess { rows -> mutableState.update { it.copy(products = rows, loading = false) } }
+                .onFailure { e -> mutableState.update { it.copy(loading = false, message = e.message ?: "Error al cargar consumibles") } }
+        }
+    }
+
+    fun createProduct(row: ConsumableProductInsert) {
+        viewModelScope.launch {
+            mutableState.update { it.copy(saving = true, message = null) }
+            runCatching { repository.createProduct(row) }
+                .onSuccess { product -> mutableState.update { it.copy(products = it.products + product, saving = false, message = "Consumible registrado") } }
+                .onFailure { e -> mutableState.update { it.copy(saving = false, message = e.message ?: "No se pudo registrar") } }
+        }
+    }
+
+    fun createPriceReport(row: ConsumablePriceReportInsert) {
+        viewModelScope.launch {
+            mutableState.update { it.copy(saving = true, message = null) }
+            runCatching { repository.createPriceReport(row) }
+                .onSuccess { mutableState.update { it.copy(saving = false, message = "Reporte de precio registrado") } }
+                .onFailure { e -> mutableState.update { it.copy(saving = false, message = e.message ?: "No se pudo registrar el reporte") } }
+        }
+    }
+}
+
+val consumablesModule = module {
+    single { ConsumablesRepository(clientProvider = get()) }
+    viewModel { ConsumablesViewModel(repository = get()) }
+}
+
+@Composable
+fun ConsumablesRoute(
+    currentUserId: String,
+    onBack: () -> Unit,
+    viewModel: ConsumablesViewModel = koinViewModel()
+) {
+    val state by viewModel.state.collectAsState()
+    var name by androidx.compose.runtime.remember { mutableStateOf("") }
+    var sku by androidx.compose.runtime.remember { mutableStateOf("") }
+    var category by androidx.compose.runtime.remember { mutableStateOf("Consumibles") }
+    var unit by androidx.compose.runtime.remember { mutableStateOf("unidad") }
+    var description by androidx.compose.runtime.remember { mutableStateOf("") }
+    var cost by androidx.compose.runtime.remember { mutableStateOf("") }
+    var reportProductId by androidx.compose.runtime.remember { mutableStateOf("") }
+    var provider by androidx.compose.runtime.remember { mutableStateOf("") }
+    var reportPrice by androidx.compose.runtime.remember { mutableStateOf("") }
+    var currency by androidx.compose.runtime.remember { mutableStateOf("CUP") }
+    var evidenceUrl by androidx.compose.runtime.remember { mutableStateOf("") }
+    var reportNotes by androidx.compose.runtime.remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Consumibles", style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = onBack) { Text("Volver") }
+        }
+        TextButton(onClick = viewModel::refresh) { Text("Actualizar catálogo") }
+        state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        if (state.loading) Text("Cargando…")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+            items(state.products, key = { it.id }) { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text("${item.category} · ${item.unit} · ${item.defaultCost} ${item.currency}")
+                        item.sku?.let { Text("SKU: $it") }
+                    }
+                }
+            }
+        }
+        Text("Registrar consumible", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(sku, { sku = it }, label = { Text("SKU (opcional)") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, modifier = Modifier.weight(1f))
+            OutlinedTextField(unit, { unit = it }, label = { Text("Unidad") }, modifier = Modifier.weight(1f))
+        }
+        OutlinedTextField(description, { description = it }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(cost, { cost = it }, label = { Text("Coste inicial (CUP)") }, modifier = Modifier.fillMaxWidth())
+        Button(
+            enabled = name.isNotBlank() && cost.toDoubleOrNull() != null && !state.saving,
+            onClick = {
+                viewModel.createProduct(ConsumableProductInsert(
+                    name = name.trim(), sku = sku.trim().ifBlank { null }, category = category.trim(),
+                    unit = unit.trim(), description = description.trim(), defaultCost = cost.toDouble(),
+                    createdBy = currentUserId
+                ))
+                name = ""; sku = ""; description = ""; cost = ""
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Guardar consumible") }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Registrar reporte de precio", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(reportProductId, { reportProductId = it }, label = { Text("ID del consumible") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(provider, { provider = it }, label = { Text("Proveedor") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(reportPrice, { reportPrice = it }, label = { Text("Precio") }, modifier = Modifier.weight(1f))
+            OutlinedTextField(currency, { currency = it.uppercase() }, label = { Text("Moneda CUP/USD") }, modifier = Modifier.weight(1f))
+        }
+        OutlinedTextField(evidenceUrl, { evidenceUrl = it }, label = { Text("URL evidencia (opcional)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
+        Button(
+            enabled = reportProductId.isNotBlank() && provider.isNotBlank() && reportPrice.toDoubleOrNull() != null &&
+                currency in setOf("CUP", "USD") && !state.saving,
+            onClick = {
+                viewModel.createPriceReport(ConsumablePriceReportInsert(
+                    productId = reportProductId.trim(), provider = provider.trim(),
+                    price = reportPrice.toDouble(), currency = currency,
+                    evidenceUrl = evidenceUrl.trim().ifBlank { null }, notes = reportNotes.trim(),
+                    reportedBy = currentUserId
+                ))
+                provider = ""; reportPrice = ""; evidenceUrl = ""; reportNotes = ""
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Guardar reporte") }
+    }
+}
