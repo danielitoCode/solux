@@ -2,6 +2,7 @@ package com.danielitocode.facturador.features.reservations.di
 
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
+import com.danielitocode.facturador.features.exchange.domain.usecases.GetFreshExchangeUseCase
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.CustomerQuotationRemoteDataSource
@@ -138,7 +139,8 @@ val reservationsModule = module {
             observeEstimate = get(),
             getReservation = get(),
             getSessionUser = get(),
-            hasJobActionPermission = get()
+            hasJobActionPermission = get(),
+            getFreshExchange = get()
         )
     }
     viewModel { (reservationId: String) ->
