@@ -91,7 +91,10 @@ class MutationExecutor(
                         laborCharge = root.double("laborCharge"),
                         otherCharge = root.doubleOrNull("otherCharge") ?: 0.0,
                         notes = root.stringOrNull("notes").orEmpty(),
-                        materialsConfirmed = root["materialsConfirmed"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
+                        materialsConfirmed = root["materialsConfirmed"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true,
+                        exchangeRate = root.double("exchangeRate"),
+                        exchangeRateAt = root.string("exchangeRateAt"),
+                        exchangeRateSource = root.string("exchangeRateSource")
                     )
                 )
             }
