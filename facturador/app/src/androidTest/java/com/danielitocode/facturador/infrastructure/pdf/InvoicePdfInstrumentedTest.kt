@@ -55,7 +55,7 @@ class InvoicePdfInstrumentedTest {
                 laborCost = 50.0,
                 laborCharge = 60.0,
                 otherCharge = 4.0,
-                totalCharge = 70.0,
+                totalCharge = 64.02,
                 estimatedMargin = 14.0,
                 notes = "Prueba instrumentada",
                 closedAt = "2026-12-13T12:00:00Z",
