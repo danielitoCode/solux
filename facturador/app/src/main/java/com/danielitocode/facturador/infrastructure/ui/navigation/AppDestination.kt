@@ -26,6 +26,9 @@ sealed interface AppDestination : NavKey {
     data class JobDetail(val id: String) : AppDestination
 
     @Serializable
+    data object ReservationCreate : AppDestination
+
+    @Serializable
     data class ChargeDetail(val id: String) : AppDestination
 
     @Serializable
