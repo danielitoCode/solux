@@ -32,6 +32,12 @@ class InvoicePdfGenerator {
         require(!closeout.materialsConfirmedAt.isNullOrBlank()) {
             "No existe snapshot confirmado de consumo. No se puede emitir factura."
         }
+        val exchangeRate = requireNotNull(closeout.exchangeRate) {
+            "Cierre antiguo sin snapshot USD/CUP; no se puede reconstruir equivalencia histórica."
+        }
+        require(exchangeRate > 0.0 && closeout.exchangeRateAt != null &&
+            closeout.exchangeRateSource == "DIRECTORIO_CUBANO"
+        ) { "Snapshot cambiario inválido." }
 
         val output = existingFile(filesDir, reservation.id, userId)
         output.parentFile?.mkdirs()
