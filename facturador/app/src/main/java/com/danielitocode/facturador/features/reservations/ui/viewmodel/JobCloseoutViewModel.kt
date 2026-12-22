@@ -6,6 +6,7 @@ import com.danielitocode.facturador.features.auth.domain.entities.UserRole
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
+import com.danielitocode.facturador.features.exchange.domain.usecases.GetFreshExchangeUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.CloseJobUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobCloseoutDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
@@ -26,6 +27,7 @@ class JobCloseoutViewModel(
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val hasJobActionPermission: HasJobActionPermissionUseCase,
+    private val getFreshExchange: GetFreshExchangeUseCase,
     private val onClosed: () -> Unit = {}
 ) : ViewModel() {
 
@@ -58,6 +60,12 @@ class JobCloseoutViewModel(
                     errorMessage = null
                 )
             }
+            val rate = getFreshExchange().getOrNull()
+            _uiState.update { it.copy(
+                currentExchangeRate = rate?.usdReference,
+                currentExchangeRateAt = rate?.updatedAt,
+                errorMessage = if (rate == null && it.closeout == null) "Tasa USD/CUP no disponible. El cierre requiere conexión y tasa vigente." else it.errorMessage
+            ) }
             val reservation = getReservationById(reservationId).getOrNull()
             _uiState.update { it.copy(reservation = reservation) }
             getCloseoutData(reservationId)
@@ -109,12 +117,19 @@ class JobCloseoutViewModel(
                 return@launch
             }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            val exchange = getFreshExchange().getOrElse { error ->
+                _uiState.update { it.copy(isSaving = false, errorMessage = "Tasa USD/CUP no disponible: ${error.message}") }
+                return@launch
+            }
             closeJob(
                 reservationId = reservationId,
                 laborCharge = state.laborChargeValue,
                 otherCharge = state.otherChargeValue,
                 notes = state.notes,
-                materialsConfirmed = state.materialsConfirmed
+                materialsConfirmed = state.materialsConfirmed,
+                exchangeRate = exchange.usdReference,
+                exchangeRateAt = exchange.updatedAt,
+                exchangeRateSource = exchange.source
             ).onSuccess { write ->
                 _uiState.update {
                     it.copy(
