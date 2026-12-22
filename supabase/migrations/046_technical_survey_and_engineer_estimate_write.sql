@@ -36,16 +36,21 @@ begin
     raise exception 'job_action_forbidden: jobs.forecast.write';
   end if;
   if p_reservation_id is null or p_survey_data is null
-     or jsonb_typeof(p_survey_data) <> 'object'
-     or jsonb_typeof(p_survey_data->'panel_count') <> 'number'
-     or jsonb_typeof(p_survey_data->'base_count') <> 'number'
-     or (p_survey_data->>'panel_count')::integer <= 0
-     or (p_survey_data->>'base_count')::integer <= 0
-     or jsonb_typeof(p_survey_data->'roof_type') <> 'string'
+     or jsonb_typeof(p_survey_data) is distinct from 'object'
+     or not (p_survey_data ?& array['panel_count','base_count','roof_type','welding_required','support_beam'])
+     or jsonb_typeof(p_survey_data->'panel_count') is distinct from 'number'
+     or jsonb_typeof(p_survey_data->'base_count') is distinct from 'number'
+     or (p_survey_data->>'panel_count')::numeric <= 0
+     or (p_survey_data->>'panel_count')::numeric <> trunc((p_survey_data->>'panel_count')::numeric)
+     or (p_survey_data->>'base_count')::numeric <= 0
+     or (p_survey_data->>'base_count')::numeric <> trunc((p_survey_data->>'base_count')::numeric)
+     or jsonb_typeof(p_survey_data->'roof_type') is distinct from 'string'
      or p_survey_data->>'roof_type' not in ('CONCRETE','ZINC','FIBERCEMENT','OTHER')
-     or jsonb_typeof(p_survey_data->'welding_required') <> 'boolean'
+     or jsonb_typeof(p_survey_data->'welding_required') is distinct from 'boolean'
      or (p_survey_data->>'roof_type' = 'ZINC'
-         and jsonb_typeof(p_survey_data->'support_beam') <> 'boolean') then
+         and jsonb_typeof(p_survey_data->'support_beam') is distinct from 'boolean')
+     or (p_survey_data->>'roof_type' <> 'ZINC'
+         and p_survey_data->'support_beam' <> 'null'::jsonb) then
     raise exception 'invalid_technical_survey_payload';
   end if;
 
