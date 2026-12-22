@@ -47,6 +47,7 @@ fun CustomerQuotationPanel(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val money = NumberFormat.getCurrencyInstance(Locale("es", "US"))
+    val cupNumber = NumberFormat.getNumberInstance(Locale("es", "CU"))
     if (!state.isLoading && !state.canWrite && !state.canShare) return
 
     SoluxPanelCard(
@@ -101,14 +102,15 @@ fun CustomerQuotationPanel(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(line.description, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "${line.quantity.stripTrailingZeros().toPlainString()} ${line.unit} · subtotal ${money.format(line.total)}",
+                            "${line.quantity.stripTrailingZeros().toPlainString()} ${line.unit} · ${line.currency} · subtotal ${if (line.currency == "CUP") "CUP ${cupNumber.format(line.total)}" else money.format(line.total)}" +
+                                if (line.currency == "CUP" && quotation.exchangeRate != null) " · ${money.format(line.total.divide(quotation.exchangeRate, 2, java.math.RoundingMode.HALF_UP))}" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
                             value = line.unitPrice.toPlainString(),
                             onValueChange = { viewModel.onLinePrice(index, it) },
-                            label = { Text("Precio unitario (USD)") },
+                            label = { Text("Precio unitario (${line.currency})") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             enabled = state.canWrite && !state.isSaving,
@@ -118,9 +120,23 @@ fun CustomerQuotationPanel(
                 }
             }
             Text(
-                "Total previsto: ${money.format(quotation.laborAmount + quotation.materialsTotal)}",
+                "Materiales previstos: CUP ${cupNumber.format(quotation.materialsTotalCup)} · equivalente ${money.format(quotation.materialsTotalUsd)}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                "Total previsto: ${money.format(quotation.total)}" + (quotation.exchangeRate?.let { " · CUP ${cupNumber.format(quotation.total.multiply(it))}" } ?: ""),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                "Tasa aplicada: ${quotation.exchangeRate?.toPlainString() ?: "No disponible"} CUP/USD · ${quotation.exchangeRateAt ?: "sin fecha"} · ${quotation.exchangeRateSource ?: "sin fuente"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "La previsión no es precio final ni compromiso de cobro. Factores fijados en USD se recomiendan facturar en USD. El importe final se calculará al cerrar el trabajo con consumos reales y tasa vigente ese día.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 "Cantidades e importes pueden variar por demanda y consumo real, comportamiento de materiales, montaje, condiciones detectadas y exigencias técnicas del proceso.",
