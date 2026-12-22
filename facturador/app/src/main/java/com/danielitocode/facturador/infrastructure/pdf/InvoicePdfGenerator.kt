@@ -220,7 +220,8 @@ class InvoicePdfGenerator {
 
     private inner class InvoicePage(
         private val document: PdfDocument,
-        private val branding: InvoiceBranding
+        private val branding: InvoiceBranding,
+        private val closeout: com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
     ) {
         private val width = 595
         private val height = 842
