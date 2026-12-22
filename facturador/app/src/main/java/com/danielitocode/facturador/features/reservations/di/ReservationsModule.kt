@@ -5,6 +5,8 @@ import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPe
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.CustomerQuotationRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationTechnicalSurveyRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.repository.ReservationTechnicalSurveyRepository
 import com.danielitocode.facturador.features.reservations.data.repository.CustomerQuotationRepository
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.CustomerQuotationViewModel
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
@@ -61,6 +63,8 @@ val reservationsModule = module {
     single { ReservationRemoteDataSource(clientProvider = get()) }
     single { BusinessEstimateRemoteDataSource(clientProvider = get()) }
     single { CustomerQuotationRemoteDataSource(clientProvider = get()) }
+    single { ReservationTechnicalSurveyRemoteDataSource(clientProvider = get()) }
+    single { ReservationTechnicalSurveyRepository(remote = get()) }
     single { CustomerQuotationRepository(remote = get()) }
     single { ReservationWorkRemoteDataSource(clientProvider = get()) }
 
@@ -159,7 +163,8 @@ val reservationsModule = module {
             getSessionUser = get(),
             getWorkAccess = get(),
             getReservation = get(),
-            hasJobActionPermission = get()
+            hasJobActionPermission = get(),
+            technicalSurveyRepository = get()
         )
     }
     viewModel { (reservationId: String) ->
