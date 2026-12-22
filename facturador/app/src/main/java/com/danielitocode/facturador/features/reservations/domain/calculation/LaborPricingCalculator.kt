@@ -42,7 +42,7 @@ object LaborPricingCalculator {
         groundingRequired: Boolean = false,
         discountAmount: BigDecimal = ZERO
     ): Breakdown {
-        require(panelCount >= 0) { "panelCount no puede ser negativo." }
+        require(panelCount > 0) { "panelCount debe ser mayor que cero." }
         require(
             roofAdjustmentPercent >= ZERO &&
                 roofAdjustmentPercent <= LaborEstimate.MAX_ROOF_ADJUSTMENT_PERCENT
