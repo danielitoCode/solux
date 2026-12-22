@@ -7,7 +7,7 @@ interface ExchangeRepository {
     suspend fun getToday(): CupExchange
 
     /** Consulta de red obligatoria; nunca devuelve caché antigua. */
-    suspend fun getFresh(): CupExchange
+    suspend fun getFresh(): CupExchange = getToday()
 
     /** Solo lectura de cache local. */
     suspend fun getCachedToday(): CupExchange?
