@@ -209,7 +209,7 @@ class ConsumableEstimateEditorViewModel(
             val survey = ReservationTechnicalSurvey(
                 reservationId = reservationId,
                 panelCount = panels,
-                baseCount = bases,
+                baseCount = panels,
                 roofType = state.surveyRoof,
                 weldingRequired = state.surveyWelding,
                 supportBeam = if (state.surveyRoof == "ZINC") state.surveyBeam else null
@@ -377,10 +377,10 @@ class ConsumableEstimateEditorViewModel(
             val previous = existingAutomatic.firstOrNull { it.notes.contains(marker) }
             val description = when (material.type) {
                 ForecastMaterialType.EXPANSER -> "Expansores de presión"
-                ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
+                ForecastMaterialType.PANEL_SCREW -> "Tornillos de panel"
+                ForecastMaterialType.BASE_SCREW -> "Tornillos de bases"
                 ForecastMaterialType.SUPPORT -> "Material de soporte"
-                ForecastMaterialType.WELDING_ROD -> "Varillas de soldar"
-                ForecastMaterialType.FIBERCEMENT_L_ANGLE -> "Angular tipo L fibrocemento"
+                ForecastMaterialType.CUTTING_DISC -> "Discos de corte"
             }
             val estimate = runCatching {
                 ConsumableEstimate(
