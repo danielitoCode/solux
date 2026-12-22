@@ -135,6 +135,7 @@ val reservationsModule = module {
             reservationId = reservationId,
             repository = get(),
             getEstimate = get(),
+            observeEstimate = get(),
             getReservation = get(),
             getSessionUser = get(),
             hasJobActionPermission = get()
