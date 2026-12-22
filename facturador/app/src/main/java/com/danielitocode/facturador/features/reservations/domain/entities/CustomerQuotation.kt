@@ -36,7 +36,7 @@ data class CustomerQuotation(
             put("lines", kotlinx.serialization.json.buildJsonArray {
                 lines.forEach { line ->
                     add(kotlinx.serialization.json.buildJsonObject {
-                        put("product_id", line.productId?.let(::kotlinx.serialization.json.JsonPrimitive)
+                        put("product_id", line.productId?.let { kotlinx.serialization.json.JsonPrimitive(it) }
                             ?: kotlinx.serialization.json.JsonNull)
                         put("description", line.description)
                         put("quantity", line.quantity.toPlainString())
