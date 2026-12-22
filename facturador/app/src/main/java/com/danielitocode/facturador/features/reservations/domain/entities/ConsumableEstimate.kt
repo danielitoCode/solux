@@ -15,7 +15,8 @@ data class ConsumableEstimate(
     val quantity: BigDecimal,
     val unit: String,
     val estimatedUnitCost: BigDecimal,
-    val notes: String = ""
+    val notes: String = "",
+    val currency: String = "CUP"
 ) {
     init {
         require(id.isNotBlank()) { "id es obligatorio." }
@@ -26,6 +27,7 @@ data class ConsumableEstimate(
         require(description.isNotBlank()) { "description es obligatoria." }
         require(quantity > BigDecimal.ZERO) { "quantity debe ser mayor que cero." }
         require(unit.isNotBlank()) { "unit es obligatoria." }
+        require(currency == "CUP") { "Los consumibles previstos deben expresarse en CUP." }
         require(estimatedUnitCost >= BigDecimal.ZERO) {
             "estimatedUnitCost no puede ser negativo."
         }
