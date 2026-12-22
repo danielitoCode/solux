@@ -178,7 +178,6 @@ val consumablesModule = module {
 @Composable
 fun ConsumablesRoute(
     currentUserId: String,
-    onBack: () -> Unit,
     viewModel: ConsumablesViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -198,7 +197,6 @@ fun ConsumablesRoute(
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Consumibles", style = MaterialTheme.typography.headlineSmall)
-            TextButton(onClick = onBack) { Text("Volver") }
         }
         TextButton(onClick = viewModel::refresh) { Text("Actualizar catálogo") }
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
