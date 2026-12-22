@@ -9,6 +9,7 @@ import com.danielitocode.facturador.features.reservations.data.repository.Custom
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerQuotation
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerQuotationLine
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetBusinessEstimateUseCase
+import com.danielitocode.facturador.features.exchange.domain.usecases.GetFreshExchangeUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import kotlinx.coroutines.flow.collectLatest
@@ -41,7 +42,8 @@ class CustomerQuotationViewModel(
     private val observeEstimate: ObserveBusinessEstimateUseCase,
     private val getReservation: GetReservationByIdUseCase,
     private val getSessionUser: GetSessionUserUseCase,
-    private val hasJobActionPermission: HasJobActionPermissionUseCase
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
+    private val getFreshExchange: GetFreshExchangeUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(CustomerQuotationUiState())
     val uiState: StateFlow<CustomerQuotationUiState> = _uiState.asStateFlow()
@@ -88,11 +90,21 @@ class CustomerQuotationViewModel(
                             quantity = line.quantity,
                             unit = line.unit,
                             unitPrice = line.estimatedUnitCost,
-                            notes = line.notes
+                            notes = line.notes,
+                            currency = "CUP"
                         )
                     }
                 )
             }
+            val initialDraft = if (draft != null && draft.exchangeRate == null) {
+                getFreshExchange().getOrNull()?.let { exchange ->
+                    draft.copy(
+                        exchangeRate = BigDecimal.valueOf(exchange.usdReference.toDouble()),
+                        exchangeRateAt = exchange.updatedAt,
+                        exchangeRateSource = exchange.source
+                    )
+                } ?: draft
+            } else draft
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -100,11 +112,11 @@ class CustomerQuotationViewModel(
                     canShare = canShare,
                     hasPersistedQuotation = existing != null,
                     userId = user?.id.orEmpty(),
-                    quotation = draft,
-                    recipient = draft?.recipient ?: reservation?.customerEmail.orEmpty(),
-                    includesBreakdown = draft?.includesBreakdown ?: true,
-                    laborAmount = draft?.laborAmount?.toPlainString() ?: "0",
-                    errorMessage = if (draft == null) "No se pudo cargar la previsión de negocio." else null
+                    quotation = initialDraft,
+                    recipient = initialDraft?.recipient ?: reservation?.customerEmail.orEmpty(),
+                    includesBreakdown = initialDraft?.includesBreakdown ?: true,
+                    laborAmount = initialDraft?.laborAmount?.toPlainString() ?: "0",
+                    errorMessage = if (initialDraft == null) "No se pudo cargar la previsión de negocio." else null
                 )
             }
 
@@ -132,7 +144,8 @@ class CustomerQuotationViewModel(
                                 quantity = line.quantity,
                                 unit = line.unit,
                                 unitPrice = previousLine?.unitPrice ?: line.estimatedUnitCost,
-                                notes = line.notes
+                                notes = line.notes,
+                                currency = previousLine?.currency ?: "CUP"
                             )
                         }
                     )
@@ -182,12 +195,21 @@ class CustomerQuotationViewModel(
                 return@launch
             }
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
-            runCatching { repository.save(quotation) }
+            val exchange = getFreshExchange().getOrElse { error ->
+                _uiState.update { it.copy(isSaving = false, errorMessage = "No se pudo obtener tasa USD/CUP actual: ${error.message}") }
+                return@launch
+            }
+            val quotationWithRate = quotation.copy(
+                exchangeRate = BigDecimal.valueOf(exchange.usdReference.toDouble()),
+                exchangeRateAt = exchange.updatedAt,
+                exchangeRateSource = exchange.source
+            )
+            runCatching { repository.save(quotationWithRate) }
                 .onSuccess {
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            quotation = quotation,
+                            quotation = quotationWithRate,
                             hasPersistedQuotation = true,
                             successMessage = "Cotización guardada. Importe preliminar, no factura."
                         )
