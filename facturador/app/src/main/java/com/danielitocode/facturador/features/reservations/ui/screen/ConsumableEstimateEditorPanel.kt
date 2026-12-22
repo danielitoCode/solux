@@ -82,8 +82,8 @@ fun ConsumableEstimateEditorPanel(
             if (state.canGenerateForecast) {
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoluxTextField(value = state.surveyPanels, onValueChange = viewModel::onSurveyPanels, label = "Número de paneles (N)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    Text("N también determina cantidad de bases, mano de obra y materiales. No se vuelve a solicitar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Paneles (N): " + state.surveyPanels.ifBlank { "Pendiente en presupuesto de mano de obra" }, style = MaterialTheme.typography.bodyMedium)
+                    Text("N se toma del presupuesto de mano de obra. Bases y materiales se calculan desde ese mismo valor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 CatalogProductPicker(
                     selectedLabel = when (forecastRoof) {
