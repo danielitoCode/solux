@@ -24,7 +24,7 @@ class CustomerQuotationRepository(
                 unit = item.getValue("unit").jsonPrimitive.content,
                 unitPrice = item.getValue("unit_price").jsonPrimitive.content.toBigDecimal(),
                 notes = item["notes"]?.jsonPrimitive?.content.orEmpty(),
-                currency = item["currency"]?.jsonPrimitive?.content ?: "USD"
+                currency = item["currency"]?.jsonPrimitive?.content ?: "CUP"
             )
         }
         return CustomerQuotation(
