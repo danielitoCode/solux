@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -221,15 +221,15 @@ fun ConsumablesRoute(
         if (uri != null) viewModel.uploadEvidence(uri) { evidenceUrl = it }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Consumibles", style = MaterialTheme.typography.headlineSmall)
         }
         TextButton(onClick = viewModel::refresh) { Text("Actualizar catálogo") }
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         if (state.loading) Text("Cargando…")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            items(state.products, key = { it.id }) { item ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.products.forEach { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
