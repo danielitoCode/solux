@@ -78,7 +78,7 @@ Tarifa por panel según cantidad total instalada:
 - **20 USD por panel**, sin tramo de volumen.
 - La cantidad maestra `N` se introduce una sola vez en el presupuesto de mano de obra y se reutiliza en levantamiento y previsión de materiales.
 
-### 4.2. Montaje de bases
+### 4.2. Fabricación de bases
 
 - **10 USD por panel** para fabricación de bases.
 - Este importe se suma a la mano de obra de montaje de paneles.
@@ -91,7 +91,7 @@ Se permite un recargo de hasta **30%** por condiciones de instalación relaciona
 - Altura.
 - Acceso al techo.
 
-El recargo se aplica exclusivamente sobre la suma de mano de obra de montaje de paneles y montaje de bases. No se aplica a instalación de equipos de respaldo ni a puesta a tierra.
+El recargo se aplica exclusivamente sobre la suma de mano de obra de montaje de paneles y fabricación de bases. No se aplica a instalación de equipos de respaldo ni a puesta a tierra.
 
 El porcentaje concreto debe reflejar la valoración del equipo de trabajo y las condiciones del sitio. El máximo permitido es 30%.
 
