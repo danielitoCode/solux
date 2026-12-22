@@ -25,7 +25,7 @@ data class CloseoutUiState(
     val isClosed: Boolean get() = closeout != null
     val canClose: Boolean
         get() = hasClosePermission && !isLoading && !isSaving && preview != null && !isClosed && status == ReservationStatus.IN_PROGRESS
-    val canSubmitClose: Boolean get() = canClose && materialsConfirmed
+    val canSubmitClose: Boolean get() = canClose && materialsConfirmed && currentExchangeRate?.let { it > 0.0 } == true && !currentExchangeRateAt.isNullOrBlank()
     val canGenerateInvoice: Boolean
         get() = !isLoading && !isSaving && closeout?.materialsConfirmedAt != null && reservation != null && preview != null
 
