@@ -17,7 +17,9 @@ data class CloseoutUiState(
     val hasClosePermission: Boolean = false,
     val status: ReservationStatus = ReservationStatus.PENDING,
     val errorMessage: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val currentExchangeRate: Double? = null,
+    val currentExchangeRateAt: String? = null
 ) {
     val closeout: JobCloseout? get() = preview?.closeout
     val isClosed: Boolean get() = closeout != null
@@ -34,7 +36,7 @@ data class CloseoutUiState(
     val materialsCharge: Double get() = preview?.materialsCharge ?: 0.0
     val laborCost: Double get() = preview?.laborCost ?: 0.0
     val totalCharge: Double
-        get() = preview?.totalCharge(laborChargeValue, otherChargeValue) ?: 0.0
+        get() = preview?.copy(exchangeRate = currentExchangeRate).totalCharge(laborChargeValue, otherChargeValue) ?: 0.0
     val margin: Double
-        get() = preview?.margin(laborChargeValue, otherChargeValue) ?: 0.0
+        get() = preview?.copy(exchangeRate = currentExchangeRate).margin(laborChargeValue, otherChargeValue) ?: 0.0
 }
