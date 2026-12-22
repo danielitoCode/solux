@@ -348,11 +348,9 @@ private fun DetailContent(
             }
         }
 
-        // Presupuesto de consumibles: Ingeniero responsable u operador asignado.
-        if (canEditBudget && !terminal) {
-            SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
-                ConsumableEstimateEditorPanel(reservationId = job.id)
-            }
+        // Previsión de consumibles visible para todo el equipo; escritura controlada por permisos internos del panel.
+        SoluxStaggered(index = 4, modifier = Modifier.fillMaxWidth()) {
+            ConsumableEstimateEditorPanel(reservationId = job.id)
         }
 
         // Cotización preliminar para cliente. No sustituye consumo real ni factura final.
