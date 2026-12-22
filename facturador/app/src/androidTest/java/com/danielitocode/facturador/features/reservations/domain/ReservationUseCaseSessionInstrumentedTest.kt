@@ -18,6 +18,7 @@ import com.danielitocode.facturador.features.reservations.domain.entities.WorkAs
 import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetIncomingJobsUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.CreateReservationUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ListOperationalUsersUseCase
 import com.danielitocode.facturador.infrastructure.sync.SyncWrite
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,42 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ReservationUseCaseSessionInstrumentedTest {
+
+    @Test
+    fun engineerAndAdminCanCreateWithExplicitGrantButOperatorCannot() = runBlocking {
+        val auth = FakeAuthRepository()
+        val repository = FakeReservationRepository()
+        val useCase = CreateReservationUseCase(
+            repository,
+            GetSessionUserUseCase(auth),
+            HasJobActionPermissionUseCase(auth)
+        )
+        val input = CreateReservationInput(
+            id = "reservation-1",
+            customerName = "Cliente",
+            customerEmail = "cliente@example.test",
+            customerPhone = "+5350000000",
+            serviceCategory = "Instalación",
+            preferredDate = "2026-12-23",
+            preferredTimeSlot = "morning"
+        )
+
+        auth.currentUser = user("engineer")
+        assertTrue(useCase(input).isFailure)
+        assertEquals(0, repository.createCalls)
+
+        auth.grants += "jobs.create"
+        assertTrue(useCase(input).isSuccess)
+        assertEquals(1, repository.createCalls)
+
+        auth.currentUser = user("admin").copy(role = UserRole.ADMIN)
+        assertTrue(useCase(input).isSuccess)
+        assertEquals(2, repository.createCalls)
+
+        auth.currentUser = user("operator").copy(role = UserRole.OPERATOR)
+        assertTrue(useCase(input).isFailure)
+        assertEquals(2, repository.createCalls)
+    }
 
     @Test
     fun incomingJobsRequiresActiveSessionAndExplicitReadGrant() = runBlocking {
@@ -160,6 +197,7 @@ class ReservationUseCaseSessionInstrumentedTest {
 
     private class FakeReservationRepository : ReservationRepository {
         var incomingCalls = 0
+        var createCalls = 0
         val requestedOperationalRoles = mutableListOf<String>()
 
         override suspend fun listOperationalUsers(role: String): Result<List<OperationalUser>> {
@@ -196,8 +234,25 @@ class ReservationUseCaseSessionInstrumentedTest {
         override suspend fun getByTrackingCode(code: String): Result<Reservation> =
             Result.failure(UnsupportedOperationException())
 
-        override suspend fun create(input: CreateReservationInput): Result<SyncWrite<Reservation>> =
-            Result.failure(UnsupportedOperationException())
+        override suspend fun create(input: CreateReservationInput): Result<SyncWrite<Reservation>> {
+            createCalls++
+            val reservation = Reservation(
+                id = input.id,
+                trackingCode = "SOLUX-TEST",
+                customerName = input.customerName,
+                customerEmail = input.customerEmail,
+                customerPhone = input.customerPhone,
+                serviceCategory = input.serviceCategory,
+                preferredDate = input.preferredDate,
+                preferredTimeSlot = input.preferredTimeSlot,
+                address = input.address,
+                notes = input.notes,
+                status = ReservationStatus.PENDING,
+                createdAt = "2026-01-01T00:00:00Z",
+                updatedAt = "2026-01-01T00:00:00Z"
+            )
+            return Result.success(SyncWrite(reservation, queued = false))
+        }
 
         override suspend fun updateStatus(
             id: String,
