@@ -93,7 +93,6 @@ class InvoicePdfGenerator {
         val right = 553f
         val navy = 0xFF17324D.toInt()
         val green = 0xFF1C7F33.toInt()
-        val gold = 0xFFF EBA13.toInt()
         val ink = 0xFF253447.toInt()
         val mutedColor = 0xFF667085.toInt()
         val lineColor = 0xFFE4E9EF.toInt()
@@ -111,7 +110,6 @@ class InvoicePdfGenerator {
             textSize = 7.5f
             color = mutedColor
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            letterSpacing = 0.06f
         }
         val semibold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 10f
@@ -213,7 +211,6 @@ class InvoicePdfGenerator {
                 textSize = 15f
                 color = navy
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                letterSpacing = 0.04f
             }
             canvas?.drawText(branding.companyName.uppercase(Locale("es", "ES")), brandX, y + 12f, brandPaint)
             canvas?.drawText(branding.tagline.ifBlank { "SERVICIOS TÉCNICOS" }, brandX, y + 27f, muted)
@@ -221,7 +218,6 @@ class InvoicePdfGenerator {
                 textSize = 8f
                 color = green
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                letterSpacing = 0.08f
             }
             canvas?.drawText("PROPUESTA ECONÓMICA", 553f - documentLabel.measureText("PROPUESTA ECONÓMICA"), y + 4f, documentLabel)
             canvas?.drawText("PRELIMINAR", 553f - title.measureText("PRELIMINAR"), y + 28f, title)
