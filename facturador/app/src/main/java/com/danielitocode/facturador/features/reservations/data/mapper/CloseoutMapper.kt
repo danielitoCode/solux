@@ -33,7 +33,12 @@ fun JobCloseoutDto.toDomain(): JobCloseout = JobCloseout(
     notes = notes.orEmpty(),
     closedAt = closedAt,
     materialsConfirmedBy = materialsConfirmedBy,
-    materialsConfirmedAt = materialsConfirmedAt
+    materialsConfirmedAt = materialsConfirmedAt,
+    materialCostUsd = materialCostUsd,
+    materialsChargeUsd = materialsChargeUsd,
+    exchangeRate = exchangeRate,
+    exchangeRateAt = exchangeRateAt,
+    exchangeRateSource = exchangeRateSource
 )
 
 fun CloseoutMaterialLineDto.toMaterialLine(): ReservationMaterialLine = ReservationMaterialLine(
