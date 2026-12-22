@@ -6,6 +6,9 @@ interface ExchangeRepository {
     /** Red primero; si falla, cache Room. */
     suspend fun getToday(): CupExchange
 
+    /** Consulta de red obligatoria; nunca devuelve caché antigua. */
+    suspend fun getFresh(): CupExchange
+
     /** Solo lectura de cache local. */
     suspend fun getCachedToday(): CupExchange?
 }
