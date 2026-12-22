@@ -2,6 +2,7 @@ package com.danielitocode.facturador.features.reservations.data.repository
 
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationTechnicalSurveyRemoteDataSource
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationTechnicalSurvey
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -17,7 +18,7 @@ class ReservationTechnicalSurveyRepository(
             baseCount = data["base_count"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
             roofType = data["roof_type"]?.jsonPrimitive?.content.orEmpty(),
             weldingRequired = data["welding_required"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false,
-            supportBeam = data["support_beam"]?.jsonPrimitive?.content?.toBooleanStrictOrNull()
+            supportBeam = data["support_beam"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.content?.toBooleanStrictOrNull()
         )
     }
 
