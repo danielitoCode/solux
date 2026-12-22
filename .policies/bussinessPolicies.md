@@ -1,6 +1,6 @@
 # Políticas de negocio
 
-**Estado:** política funcional acordada; implementación parcial en ui-updates, pendiente de aplicar migraciones y validar extremo a extremo.  
+**Estado:** política funcional acordada; implementación parcial en ui-updates. Migración 046 preparada, pendiente de aplicar en staging y validar extremo a extremo.  
 **Ámbito:** aplicación Android `facturador/` y back office web.  
 **Moneda de referencia:** USD.
 
@@ -47,7 +47,7 @@ Android utiliza exactamente tres roles operativos: **Administrador**, **Ingenier
 
 Los permisos de lectura son de equipo y no dependen de asignación. Los permisos de escritura requieren rol, acción y contexto válidos. No existen permisos operativos implícitos por ser Administrador. Cualquier futura excepción de corrección administrativa requiere grant explícito, actor, motivo e historial; esta política no concede ese grant a ningún rol por defecto.
 
-Claves de permiso por acción: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.quotation.write`, `jobs.quotation.share`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.cancel`, `jobs.attachments.write`. `jobs.admin_correction` permanece fuera del catálogo y denegado por defecto. Los grants de cotización deben autorizar explícitamente a Admin y al Ingeniero responsable; no conceden permisos de consumo, cierre ni otras escrituras. La migración 042 incorpora catálogo, grants persistentes con expiración/revocación, historial y validación por rol, asignación y estado. La aplicación remota y pruebas de aceptación siguen pendientes; detalle en `.policies/backendPermissionMapping.md`.
+Claves de permiso por acción: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.quotation.write`, `jobs.quotation.share`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.cancel`, `jobs.attachments.write`. `jobs.admin_correction` permanece fuera del catálogo y denegado por defecto. Los grants de cotización deben autorizar explícitamente a Admin y al Ingeniero responsable; no conceden permisos de consumo, cierre ni otras escrituras. La migración 042 incorpora catálogo, grants persistentes con expiración/revocación, historial y validación por rol, asignación y estado. La migración 046 habilita persistencia del levantamiento y corrige autorización de RPC de previsión para Ingenieros responsables. Aplicación en staging y pruebas de aceptación siguen pendientes; detalle en `.policies/backendPermissionMapping.md`.
 
 ## 3. Estados y cierre del trabajo
 
@@ -59,7 +59,7 @@ Estados de trabajo existentes:
 - `completed`
 - `cancelled`
 
-La entidad `public.reservations` representa tanto la solicitud como el trabajo operativo; no existe conversión a una entidad `jobs` independiente. Una reserva creada durante visita técnica permanece `pending` mientras se prepara y comparte la cotización prevista y se espera decisión del cliente.
+La entidad `public.reservations` representa tanto la solicitud como el trabajo operativo; no existe conversión a una entidad `jobs` independiente. Todas las reservas, creadas desde web o Android, nacen en `pending` y siguen el mismo ciclo. La diferencia entre canales es únicamente quién crea la reserva y cuándo: el cliente desde web antes de la visita, o el Ingeniero desde Android durante/después de la visita. El origen no modifica permisos, formularios, persistencia, cálculos ni transiciones.
 
 Solo el Ingeniero responsable puede cambiar estados y ejecutar el cierre. El Administrador gestiona asignaciones y cotizaciones, no estados. Deben conservarse las transiciones válidas y las protecciones de integridad existentes.
 
@@ -130,9 +130,9 @@ El límite se calcula sobre el coste de mano de obra calculado, no sobre el cost
 
 ## 6. Previsión inicial y cotización prevista para cliente
 
-La previsión inicial se prepara durante o después de la visita técnica, sobre la reserva/trabajo existente en `public.reservations`. No se crea una entidad `jobs` adicional ni se convierte la reserva en otro registro. Admin o Ingeniero responsable pueden iniciar la preparación según sus permisos; el Operador no crea ni modifica la previsión inicial.
+La visita técnica y el levantamiento se registran sobre la misma reserva en `public.reservations`, tanto si se originó en web como en Android. El Ingeniero responsable completa y guarda el levantamiento, genera y guarda la previsión de mano de obra y consumibles, y después prepara la cotización. Guardar levantamiento, generar previsión, guardar previsión o compartir cotización son operaciones independientes: ninguna cambia automáticamente el estado de la reserva ni requiere que el cliente confirme. El Operador no crea ni modifica el levantamiento ni la previsión inicial.
 
-La previsión sirve para planificar y comunicar al cliente un coste preliminar. Debe distinguirse de consumo real, cargo definitivo y factura final. La reserva permanece en `pending` mientras se prepara y comparte la cotización y se espera la decisión del cliente.
+La previsión sirve para planificar y comunicar al cliente un coste preliminar. Debe distinguirse de consumo real, cargo definitivo y factura final. La reserva permanece en `pending` mientras se completa el levantamiento, se prepara y comparte la cotización y se espera la decisión del cliente. Solo una decisión explícita del cliente, registrada por el flujo autorizado, justifica la transición comercial correspondiente.
 
 La previsión incluye:
 
@@ -146,6 +146,23 @@ La previsión incluye:
 Cada material previsto debe estar vinculado a un producto concreto del catálogo. Si no existe equivalente, el Ingeniero puede seleccionar manualmente un producto. El Ingeniero puede modificar cualquier cantidad prevista.
 
 El catálogo debe permitir identificar productos que sean materiales de soporte. Para calcular la línea genérica de soporte, se utiliza el coste unitario más alto entre productos de soporte elegibles del catálogo. La previsión muestra una línea genérica, por ejemplo «Material de soporte: 8 m», sin seleccionar anticipadamente si será angular, pulling, viga u otro soporte equivalente. Si no hay productos de soporte elegibles, el Ingeniero debe resolver la selección manualmente; no se debe inventar un coste.
+
+### 6.0. Levantamiento técnico persistente
+
+El levantamiento técnico es independiente de la previsión calculada y de la cotización. Sus datos deben guardarse en `public.reservation_technical_surveys`, vinculados por `reservation_id`, como objeto JSON estructurado. No deben conservarse únicamente en estado temporal de la pantalla Android.
+
+El formulario actual incluye, como mínimo:
+- Número de paneles.
+- Número de bases.
+- Tipo de techo.
+- Requiere soldadura.
+- Existencia de viga de apoyo cuando el tipo de techo lo requiera.
+
+Los campos deben cargarse al reabrir la reserva y permitir guardar cambios sin generar previsión ni modificar el estado. La generación de previsión consume los datos guardados del levantamiento; no debe depender de valores temporales que se pierdan al cerrar la pantalla.
+
+El levantamiento puede guardarse parcialmente mientras la reserva esté en `pending` o `confirmed`. Requiere Ingeniero responsable y permisos `jobs.forecast.write` y `jobs.budget.write`. Al iniciar ejecución (`in_progress`) queda bloqueado para edición como levantamiento previo; necesidades posteriores se registran en consumo real. Reservas `completed` y `cancelled` son inmutables.
+
+La tabla permite lectura de equipo; escritura exclusivamente mediante RPC con validación de permisos, asignación y estado. Guardar el levantamiento no confirma la reserva, no crea cargos y no registra consumo real.
 
 ### 6.1. Cotización compartible
 
@@ -178,7 +195,7 @@ La sustitución de cotización no debe borrar ni alterar la previsión y los reg
 
 El Ingeniero responsable concibe y modifica la previsión inicial. El Operador puede comunicar necesidades o cambios al Ingeniero, pero no crea ni modifica previsión inicial. Una vez iniciado el trabajo, el Operador puede registrar los consumibles adicionales o cambios necesarios en el registro de consumibles del trabajo, sujeto a permisos vigentes. Esos registros pertenecen al consumo real y pueden afectar al cálculo final.
 
-Mientras el trabajo esté en `pending` o `confirmed`, el Ingeniero responsable puede corregir criterios y previsión del mismo trabajo sin cancelarlo ni crear otro. Una vez que el trabajo está en `in_progress`, no se modifica su previsión inicial por cambios sustanciales de alcance; las necesidades adicionales se registran en consumibles del trabajo. Si se actualiza la cotización, se sustituye el documento vigente según 6.2.
+Mientras el trabajo esté en `pending` o `confirmed`, el Ingeniero responsable puede corregir levantamiento, criterios y previsión del mismo trabajo sin cancelarlo ni crear otro. Una vez que el trabajo está en `in_progress`, no se modifica el levantamiento ni la previsión inicial por cambios sustanciales de alcance; las necesidades adicionales se registran en consumibles reales del trabajo. Si se actualiza la cotización antes de iniciar ejecución, se sustituye el documento vigente según 6.2.
 
 Los materiales previstos no se convierten automáticamente en consumo real. Solo consumos confirmados se incorporan al cierre y al cálculo final. Los materiales aportados por el cliente no se imputan como coste de Solux.
 
