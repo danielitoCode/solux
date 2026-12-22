@@ -3,7 +3,7 @@ begin;
 
 alter table public.consumable_products
   add column if not exists currency text not null default 'CUP'
-    check (currency in ('CUP','USD')),
+    check (currency = 'CUP'),
   add column if not exists created_by uuid references public.profiles(id) on delete set null;
 
 create table if not exists public.consumable_price_reports (
@@ -11,7 +11,7 @@ create table if not exists public.consumable_price_reports (
   product_id uuid not null references public.consumable_products(id) on delete restrict,
   provider text not null check (length(btrim(provider)) > 0),
   price numeric(12,2) not null check (price > 0),
-  currency text not null check (currency in ('CUP','USD')),
+  currency text not null default 'CUP' check (currency = 'CUP'),
   observed_at timestamptz not null default now(),
   evidence_url text,
   notes text not null default '',
@@ -50,20 +50,6 @@ create policy "Operational team create consumables"
   );
 
 drop policy if exists "Operational team update consumables" on public.consumable_products;
-create policy "Operational team update consumables"
-  on public.consumable_products for update to authenticated
-  using (exists (
-    select 1 from public.profiles p
-    where p.id = auth.uid() and p.is_active = true
-      and p.role in ('admin','support','sales')
-      and (p.operational_role is null or p.operational_role in ('engineer','operator'))
-  ))
-  with check (exists (
-    select 1 from public.profiles p
-    where p.id = auth.uid() and p.is_active = true
-      and p.role in ('admin','support','sales')
-      and (p.operational_role is null or p.operational_role in ('engineer','operator'))
-  ));
 
 drop policy if exists "Operational team read price reports" on public.consumable_price_reports;
 create policy "Operational team read price reports"
@@ -90,6 +76,6 @@ create policy "Operational team insert price reports"
 
 revoke all on public.consumable_price_reports from anon;
 grant select, insert on public.consumable_price_reports to authenticated;
-grant select, insert, update on public.consumable_products to authenticated;
+grant select, insert on public.consumable_products to authenticated;
 
 commit;
