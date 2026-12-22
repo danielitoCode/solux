@@ -118,7 +118,6 @@ La existencia de un grant no omite comprobaciones contextuales. No se debe dar `
 - No se aplicó migración ni se cambió autorización ejecutable.
 - No se ejecutaron tests SQL/RLS ni pruebas de integración.
 
-
 ## 7. Auditoría complementaria: Storage, vistas, RPC y Edge Functions
 
 **HEAD revisado:** `5fbba81d64458114ea34249a51b884b995980be5`  
@@ -133,7 +132,7 @@ La existencia de un grant no omite comprobaciones contextuales. No se debe dar `
 5. **`public_catalog` — vista pública con bypass potencial de RLS.** Única vista SQL encontrada. `security_barrier=true` no equivale a `security_invoker=true`; una vista estándar puede evaluar como owner y saltar RLS de tabla base. La proyección actual solo expone columnas públicas explícitas y filtra productos activos disponibles, por lo que no se observó fuga directa de costes internos. Preferir `security_invoker=true` si versión PostgreSQL lo soporta y probar anon/authenticated.
 6. **`offline-lease` — scopes desalineados.** Los claims usan `jobs.read.assigned`, aunque política aprobada exige lectura global de equipo. Ingeniero recibe `labor.update.assigned`; Operador recibe `materials.update.assigned`. Revisar claims, versionado y validación server-side al sincronizar. La duración máxima es 7 días; cambios/revocaciones de permisos no invalidan por sí solos un lease ya emitido.
 7. **RPC `accrue_job_labor`.** Permite Admin y Sales sin rol operativo para insertar costes `job_labor` ligados a trabajo. La matriz aprobada define back office sin mutaciones operativas por defecto. Aclarar si nómina/coste de empleado es acción financiera administrativa separada; si no, restringir y auditar.
-8. **RPC financieras separadas del ciclo operativo.** `receive_catalog_purchase`, `record_catalog_sale`, `record_customer_payment`, `record_operating_expense`, `pay_employee` y `get_financial_summary` aplican checks propios de rol. No deben heredarse ni cambiarse automáticamente al corregir `jobs.*`; definir permisos de módulos financieros/inventario por separado. `record_customer_payment` permite Admin/Sales; es mutación financiera, no cambio de estado operativo.
+8. **RPC financieras separadas del ciclo operativo.** `receive_catalog_purchase`, `record_catalog_sale`, `record_operating_expense`, `accrue_job_labor`, `pay_employee`, `record_customer_payment` y `get_financial_summary` aplican checks propios de rol. No deben heredarse ni cambiarse automáticamente al corregir `jobs.*`; definir permisos de módulos financieros/inventario por separado. `record_customer_payment` permite Admin/Sales; es mutación financiera, no cambio de estado operativo.
 9. **Creación pública.** `create_reservation`, `create_support_ticket`, `create_contact_message` y `create_ticket_message_by_tracking` son SECURITY DEFINER con EXECUTE anon/authenticated. Son superficies públicas deliberadas; añadir validación de payload, límites antiabuso y rate limiting. No convertirlas en permisos internos de trabajos.
 10. **Aprovisionamiento.** `admin-create-user` valida JWT y perfil Admin activo antes de usar service role. Acepta `operationalRole` para perfiles support/sales, coherente con separar rol global y operativo; validar explícitamente combinaciones permitidas y grants. `handle_new_user` en 038 elimina asignación de rol desde metadata no confiable.
 11. **Notificaciones DB.** `notify_whatsapp_webhook()` usa SECURITY DEFINER y secreto guardado en `notification_settings`; la policy de migración 033 restringe configuración a Admin. La función captura errores y no bloquea INSERT. Mantener URL/secret fuera del repositorio y validar dominio de destino para evitar SSRF por configuración comprometida.
@@ -150,12 +149,12 @@ La existencia de un grant no omite comprobaciones contextuales. No se debe dar `
 
 La migración de permisos de trabajos debe incluir policies de lectura compartida para todas las tablas hijas, pero no debe modificar automáticamente Storage público, finanzas, RPC públicas ni funciones de notificación. Resolver primero el bucket privado de adjuntos y el fail-open de WhatsApp como correcciones de seguridad separadas. No se consultó Supabase remoto, no se aplicó SQL y no se ejecutaron tests.
 
-
 ## 8. Correcciones aplicadas en `ui-updates`
 
 **Commits:** Edge Function `970ca1d184a09805ee2576e7cb5a5b0b86c74714`; migración `041_operational_permissions_and_private_attachments.sql` `45c311851e89118e6b914cafa60f40e3c10e457e`.
 
 ### `notify-whatsapp`
+
 - Secreto `NOTIFY_WEBHOOK_SECRET` obligatorio; ausencia o discrepancia rechaza la petición.
 - Solo acepta INSERT de `reservations`, `support_tickets`, `contact_messages` y `catalog_items`; eliminado payload manual `custom`.
 - Eliminado CORS abierto y respuestas con detalles internos del proveedor.
@@ -163,6 +162,7 @@ La migración de permisos de trabajos debe incluir policies de lectura compartid
 - Despliegue sigue requiriendo `--no-verify-jwt` porque autenticación usa secreto de webhook. Configurar el mismo secreto en Edge Function y `notification_settings.whatsapp_notify_secret`. Sin ambos valores, notificaciones fallan cerradas.
 
 ### Storage y RLS de trabajos — migración 041
+
 - `company-assets` conserva lectura pública; INSERT/UPDATE/DELETE limitados a perfil Admin activo.
 - Nuevo bucket privado `job-attachments`, límite 20 MiB, MIME allowlist JPEG/PNG/WebP/PDF.
 - Contrato de path: `jobs/<reservation-uuid>/<file-uuid>.<ext>`.
@@ -171,11 +171,11 @@ La migración de permisos de trabajos debe incluir policies de lectura compartid
 - `can_edit_reservation_consumables` y policies de `reservation_materials` limitan consumo real a Operador asignado y trabajo `in_progress`.
 
 ### Límites pendientes
+
 - Migración 042 añade catálogo y grants persistentes jobs.*, enforcement SQL por triggers y RPC administrativa para conceder/revocar. Sigue pendiente validar ejecución en Supabase remoto y adaptar UI para administrar grants.
 - No se modificó cliente Android/web para subir/descargar usando el nuevo path/bucket.
 - No se desplegó Edge Function ni se aplicó migración a Supabase remoto.
 - No se ejecutaron tests SQL, RLS, Storage ni integración. Revisar especialmente compatibilidad de policies heredadas y flujo de subida antes de producción.
-
 
 ## 9. Grants persistentes por acción — migración 042
 
@@ -223,3 +223,27 @@ Los grants iniciales se insertan para perfiles activos existentes. admin-create-
 - No se aplicó migración a Supabase remoto ni se desplegó Edge Function.
 - No se ejecutaron tests SQL/RLS/Storage ni tests de Edge Function. Validar: roles y grants expirados/revocados; reasignación de Ingeniero; cambios de rol/desactivación; mutaciones vía RPC SECURITY DEFINER; entrada pública; sincronización offline con revocación; subida/descarga de adjuntos.
 - Commits de implementación: migración inicial `033a43c41a9997f628f9a960a3261f3e995d069f`; enforcement y lifecycle `20da252b6be89b2e39ae1a960cd417599c4992f7`, `2c04ffc8394ae2576774d7d5be60e43de37ead83`, `fadf53821b3b3137dde1876b7ad005a29b10d7be`, `2d1773b151ecaf47b6db404dcc129888bafb4cee`, `996bd7fea39abaed98f16bedf314a03e39d5b30a`, `dd944a9f983eca2d9bf716e6d5c0fa8f90adcd76`; provisioning `cf6053cbe35a5414fa1af472692b0c1b13f1537f`.
+
+## 10. Requisito aprobado: cotización prevista
+
+Este apartado complementa la auditoría anterior. Especifica el objetivo funcional aprobado; **no afirma que las RPC, grants, UI o migraciones ya implementen cotización**.
+
+- Admin e Ingeniero responsable pueden generar, modificar y compartir cotizaciones previstas sin aprobación previa.
+- Operador no puede crear ni modificar previsión ni cotización.
+- Añadir al catálogo de acciones `jobs.quotation.write` y `jobs.quotation.share`, permitidas a Admin e Ingeniero. Validar Ingeniero responsable para operaciones ligadas a reserva. La matriz inicial de grants y el aprovisionamiento de usuarios deben incluir ambas acciones para esos perfiles.
+- La cotización se asocia a `reservation_id`, no a una entidad `jobs` independiente. La reserva permanece `pending` mientras se prepara y comparte cotización y se espera decisión del cliente.
+- PDF con consumibles previstos, cantidades, precios unitarios y subtotales por producto; mano de obra estimada; coste total previsto y precio preliminar al cliente. Desglose detallado de materiales y mano de obra opcional según solicitud del cliente; importe total siempre visible.
+- Advertencia obligatoria: estimación no definitiva; importes, cantidades y alcance pueden variar por demanda/consumo real, comportamiento de materiales, montaje, condiciones detectadas y exigencias técnicas.
+- Compartir desde Android mediante destinos disponibles: email, WhatsApp, Messenger y Telegram. La disponibilidad del destino depende del dispositivo. No afirmar envío completado sin confirmación del mecanismo de compartir/envío.
+- Registrar autor, fecha y destinatario/destino cuando esté disponible.
+- Cada modificación reemplaza cotización vigente. No conservar documentos ni snapshots de versiones anteriores. No confundir esta regla con historial de consumo real, cierre, cargos o facturas, que mantienen sus reglas propias.
+- La previsión/cotización no registra consumo ni crea cargo final. Consumo real y mano de obra real permanecen separados.
+
+### Trabajo técnico pendiente
+
+1. Revisar modelo existente de business estimates y definir si las tablas actuales permiten persistir cotización y metadatos de compartición sin mezclar datos estimados con reales.
+2. Diseñar persistencia de una sola cotización vigente por reserva, sustitución atómica y eliminación/invalidación del documento anterior, sin perder datos fuente de previsión.
+3. Implementar grants `jobs.quotation.write` y `jobs.quotation.share` para Admin e Ingeniero responsable, incluidos provisioning, enforcement SQL/RPC, Android y web. No concederlos a Operator.
+4. Implementar generación PDF y compartir por Android Sharesheet con los destinos compatibles. Verificar si email/WhatsApp/Messenger/Telegram requieren integraciones externas para envío directo; Sharesheet no equivale a API de envío integrada.
+5. Añadir pruebas de autorización, sustitución de cotización, conservación de previsión/consumo real, offline/sync e idempotencia.
+6. No aplicar cambios de Supabase ni desplegar hasta autorización y validación específica.
