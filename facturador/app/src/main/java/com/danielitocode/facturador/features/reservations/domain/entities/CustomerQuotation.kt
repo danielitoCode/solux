@@ -51,8 +51,8 @@ data class CustomerQuotation(
             put("reservation_id", kotlinx.serialization.json.JsonPrimitive(reservationId))
             put("labor_amount", kotlinx.serialization.json.JsonPrimitive(laborAmount.toPlainString()))
             put("exchange_rate", exchangeRate?.let { kotlinx.serialization.json.JsonPrimitive(it.toPlainString()) } ?: kotlinx.serialization.json.JsonNull)
-            put("exchange_rate_at", exchangeRateAt?.let(::kotlinx.serialization.json.JsonPrimitive) ?: kotlinx.serialization.json.JsonNull)
-            put("exchange_rate_source", exchangeRateSource?.let(::kotlinx.serialization.json.JsonPrimitive) ?: kotlinx.serialization.json.JsonNull)
+            put("exchange_rate_at", exchangeRateAt?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+            put("exchange_rate_source", exchangeRateSource?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
             put("lines", kotlinx.serialization.json.buildJsonArray {
                 lines.forEach { line ->
                     add(kotlinx.serialization.json.buildJsonObject {
