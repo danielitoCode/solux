@@ -41,9 +41,6 @@ sealed interface AppDestination : NavKey {
     data class CatalogItemEditor(val id: String? = null) : AppDestination
 
     @Serializable
-    data object Consumables : AppDestination
-
-    @Serializable
     data class ProjectEditor(val id: String? = null) : AppDestination
 }
 
