@@ -181,6 +181,6 @@ class LaborEstimateEditorViewModel(
         trim().replace(',', '.').takeIf { it.isNotEmpty() }?.let { runCatching { BigDecimal(it) }.getOrNull() }
 
     private companion object {
-        const val POLICY_VERSION = "labor-pricing-v1"
+        const val POLICY_VERSION = "labor-pricing-v2"
     }
 }
