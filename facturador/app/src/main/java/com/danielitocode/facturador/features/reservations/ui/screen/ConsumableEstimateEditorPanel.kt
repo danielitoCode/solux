@@ -61,11 +61,8 @@ fun ConsumableEstimateEditorPanel(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
-    var forecastPanels by remember { mutableStateOf("") }
-    var forecastBases by remember { mutableStateOf("") }
-    var forecastRoof by remember { mutableStateOf<ForecastRoofType?>(null) }
-    var forecastWelding by remember { mutableStateOf<Boolean?>(null) }
-    var forecastBeam by remember { mutableStateOf<Boolean?>(null) }
+    val forecastRoof = state.surveyRoof.takeIf { it.isNotBlank() }
+        ?.let { runCatching { ForecastRoofType.valueOf(it) }.getOrNull() }
     var generatedMaterials by remember { mutableStateOf<List<ForecastMaterial>>(emptyList()) }
     var generatedProductIds by remember { mutableStateOf<Map<ForecastMaterialType, String>>(emptyMap()) }
 
@@ -84,8 +81,8 @@ fun ConsumableEstimateEditorPanel(
             if (state.canGenerateForecast) {
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoluxTextField(value = forecastPanels, onValueChange = { forecastPanels = it.filter(Char::isDigit) }, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    SoluxTextField(value = forecastBases, onValueChange = { forecastBases = it.filter(Char::isDigit) }, label = "Bases (soldadura/zinc/fibrocemento)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SoluxTextField(value = state.surveyPanels, onValueChange = viewModel::onSurveyPanels, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SoluxTextField(value = state.surveyBases, onValueChange = viewModel::onSurveyBases, label = "Bases (soldadura/zinc/fibrocemento)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
                 CatalogProductPicker(
                     selectedLabel = when (forecastRoof) {
@@ -97,46 +94,50 @@ fun ConsumableEstimateEditorPanel(
                     },
                     options = listOf(ForecastRoofType.CONCRETE.name to "Techo de concreto", ForecastRoofType.ZINC.name to "Techo de zinc", ForecastRoofType.FIBERCEMENT.name to "Techo de fibrocemento", ForecastRoofType.OTHER.name to "Otro techo"),
                     enabled = !state.isSaving,
-                    onSelect = { value ->
-                        forecastRoof = ForecastRoofType.valueOf(value)
-                        forecastBeam = if (value == ForecastRoofType.ZINC.name) null else false
-                    }
+                    onSelect = viewModel::onSurveyRoof
                 )
                 CatalogProductPicker(
-                    selectedLabel = when (forecastWelding) {
+                    selectedLabel = when (state.surveyWelding) {
                         true -> "Soldadura: sí"
                         false -> "Soldadura: no"
                         null -> "¿Requiere soldadura?"
                     },
                     options = listOf("yes" to "Sí, requiere soldadura", "no" to "No requiere soldadura"),
                     enabled = !state.isSaving,
-                    onSelect = { forecastWelding = it == "yes" }
+                    onSelect = { viewModel.onSurveyWelding(it == "yes") }
                 )
                 if (forecastRoof == ForecastRoofType.ZINC) {
                     CatalogProductPicker(
-                        selectedLabel = when (forecastBeam) {
+                        selectedLabel = when (state.surveyBeam) {
                             true -> "Viga de apoyo: sí"
                             false -> "Viga de apoyo: no"
                             null -> "¿Existe viga de apoyo?"
                         },
                         options = listOf("yes" to "Sí, existe viga", "no" to "No existe viga"),
                         enabled = !state.isSaving,
-                        onSelect = { forecastBeam = it == "yes" }
+                        onSelect = { viewModel.onSurveyBeam(it == "yes") }
                     )
                 }
+                SoluxSubmitButton(
+                    text = "Guardar levantamiento técnico",
+                    onClick = viewModel::saveSurvey,
+                    enabled = state.canSaveSurvey && state.surveyDirty && !state.isSurveySaving,
+                    isLoading = state.isSurveySaving,
+                    leadingIcon = Icons.Filled.Save
+                )
                 SoluxSubmitButton(
                     text = "Calcular materiales previstos",
                     onClick = {
                         runCatching {
                             ConsumableForecastCalculator.calculate(
-                                ConsumableForecastInput(forecastPanels.toInt(), requireNotNull(forecastRoof), forecastBases.toInt(), requireNotNull(forecastWelding), forecastRoof == ForecastRoofType.ZINC && forecastBeam == true)
+                                ConsumableForecastInput(state.surveyPanels.toInt(), requireNotNull(forecastRoof), state.surveyBases.toInt(), requireNotNull(state.surveyWelding), forecastRoof == ForecastRoofType.ZINC && state.surveyBeam == true)
                             )
                         }.onSuccess {
                             generatedMaterials = it
                             generatedProductIds = emptyMap()
                         }
                     },
-                    enabled = !state.isSaving && forecastPanels.toIntOrNull()?.let { it > 0 } == true && forecastBases.toIntOrNull()?.let { it > 0 } == true && forecastRoof != null && forecastWelding != null && (forecastRoof != ForecastRoofType.ZINC || forecastBeam != null)
+                    enabled = !state.isSaving && !state.surveyDirty && state.surveyPanels.toIntOrNull()?.let { it > 0 } == true && state.surveyBases.toIntOrNull()?.let { it > 0 } == true && forecastRoof != null && state.surveyWelding != null && (forecastRoof != ForecastRoofType.ZINC || state.surveyBeam != null)
                 )
                 generatedMaterials.forEach { material ->
                     ForecastMaterialSuggestionRow(
