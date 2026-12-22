@@ -301,3 +301,17 @@ No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Andr
 - Validar permisos en backend, no únicamente en UI.
 - Probar límites de tarifas, descuentos, cantidades, redondeos, funcionamiento offline, reintentos y conflictos.
 - No cambiar reglas empresariales por inferencia técnica. Toda regla no definida debe quedar identificada y resolverse antes de automatizarla.
+
+
+## 7.5. Monedas y previsión cambiaria
+
+- Los consumibles adquiridos en el mercado interno se registran y presupuestan en CUP. Los precios de catálogo y costes unitarios de previsión conservan CUP como moneda de origen.
+- Mano de obra y demás factores cuyo precio se establezca en USD permanecen en USD. No convertir ni sobrescribir sus importes de origen.
+- La tasa de referencia es CUP por 1 USD, obtenida de Directorio Cubano (DIRECTORIO_CUBANO). Conversión CUP a USD: dividir por tasa. Conversión USD a CUP: multiplicar por tasa.
+- Cada informe de previsión/cotización captura tasa, fecha y fuente al generarse. El desglose presenta importe original y equivalente convertido; subtotales identifican moneda.
+- La tasa capturada es inmutable para ese documento. No reutilizarla como tasa de factura final.
+- La previsión es exclusivamente estimativa. No constituye precio final, factura, deuda, cargo ni compromiso de cobro.
+- El documento debe advertir que el importe final puede variar por consumo real, alcance y condiciones técnicas, además de variaciones cambiarias.
+- Recomendar facturar en USD los factores cuyo precio de origen sea USD para evitar incidencias por conversión.
+- La factura final se calcula al confirmar cierre, con cantidades y costes reales. Captura una tasa nueva vigente en ese momento, independiente de la previsión. La factura conserva importes de origen y equivalentes calculados con su propio snapshot.
+- Si no se obtiene una tasa válida y actual para generar un documento con equivalencias, no presentar equivalencias calculadas con una tasa antigua como actuales. No convertir usando tasa cero, nula ni implícita.
