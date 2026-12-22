@@ -15,6 +15,8 @@ import com.danielitocode.facturador.features.reservations.domain.entities.isFore
 import com.danielitocode.facturador.features.reservations.domain.entities.highestCostSupportProduct
 import com.danielitocode.facturador.features.reservations.domain.entities.obsoleteGeneratedForecastEstimates
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationTechnicalSurvey
+import com.danielitocode.facturador.features.reservations.data.repository.ReservationTechnicalSurveyRepository
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetJobMaterialsDataUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationWorkAccessUseCase
 import com.danielitocode.facturador.features.reservations.domain.usecases.ObserveBusinessEstimateUseCase
@@ -39,6 +41,14 @@ data class ConsumableEstimateEditorState(
     val canEdit: Boolean = false,
     val canEditPrices: Boolean = false,
     val canGenerateForecast: Boolean = false,
+    val canSaveSurvey: Boolean = false,
+    val surveyPanels: String = "",
+    val surveyBases: String = "",
+    val surveyRoof: String = "",
+    val surveyWelding: Boolean? = null,
+    val surveyBeam: Boolean? = null,
+    val surveyDirty: Boolean = false,
+    val isSurveySaving: Boolean = false,
     val products: List<com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct> = emptyList(),
     val estimates: List<ConsumableEstimate> = emptyList(),
     val laborFinalAmount: BigDecimal = BigDecimal.ZERO,
@@ -74,7 +84,8 @@ class ConsumableEstimateEditorViewModel(
     private val getSessionUser: GetSessionUserUseCase,
     private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val getReservation: GetReservationByIdUseCase,
-    private val hasJobActionPermission: HasJobActionPermissionUseCase
+    private val hasJobActionPermission: HasJobActionPermissionUseCase,
+    private val technicalSurveyRepository: ReservationTechnicalSurveyRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ConsumableEstimateEditorState())
     val uiState: StateFlow<ConsumableEstimateEditorState> = _uiState.asStateFlow()
@@ -104,6 +115,8 @@ class ConsumableEstimateEditorViewModel(
                     canGenerateForecast = canEdit &&
                         hasJobActionPermission("jobs.budget.write") &&
                         hasJobActionPermission("jobs.forecast.write"),
+                    canSaveSurvey = canEdit && hasJobActionPermission("jobs.budget.write") &&
+                        hasJobActionPermission("jobs.forecast.write"),
                     errorMessage = when {
                         !canRead || !hasJobActionPermission("jobs.read_team") -> "Permiso jobs.read_team requerido."
                         !canEdit && reservation?.status == ReservationStatus.IN_PROGRESS ->
@@ -132,6 +145,25 @@ class ConsumableEstimateEditorViewModel(
                     }
             }
 
+            runCatching { technicalSurveyRepository.get(reservationId) }
+                .onSuccess { survey ->
+                    if (survey != null) {
+                        _uiState.update {
+                            it.copy(
+                                surveyPanels = survey.panelCount.toString(),
+                                surveyBases = survey.baseCount.toString(),
+                                surveyRoof = survey.roofType,
+                                surveyWelding = survey.weldingRequired,
+                                surveyBeam = survey.supportBeam,
+                                surveyDirty = false
+                            )
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(errorMessage = error.message ?: "No se pudo cargar el levantamiento técnico.") }
+                }
+
             observeEstimate(reservationId).collectLatest { estimate ->
                 _uiState.update {
                     it.copy(
@@ -142,6 +174,57 @@ class ConsumableEstimateEditorViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun onSurveyPanels(value: String) = updateSurvey { it.copy(surveyPanels = value.filter(Char::isDigit)) }
+    fun onSurveyBases(value: String) = updateSurvey { it.copy(surveyBases = value.filter(Char::isDigit)) }
+    fun onSurveyRoof(value: String) = updateSurvey { it.copy(surveyRoof = value, surveyBeam = if (value == "ZINC") null else false) }
+    fun onSurveyWelding(value: Boolean) = updateSurvey { it.copy(surveyWelding = value) }
+    fun onSurveyBeam(value: Boolean) = updateSurvey { it.copy(surveyBeam = value) }
+
+    private fun updateSurvey(transform: (ConsumableEstimateEditorState) -> ConsumableEstimateEditorState) {
+        if (!_uiState.value.canSaveSurvey) return
+        _uiState.update { transform(it).copy(surveyDirty = true, errorMessage = null, successMessage = null) }
+    }
+
+    fun saveSurvey() {
+        val state = _uiState.value
+        val panels = state.surveyPanels.toIntOrNull()
+        val bases = state.surveyBases.toIntOrNull()
+        if (!state.canSaveSurvey || panels == null || panels <= 0 || bases == null || bases <= 0 ||
+            state.surveyRoof !in setOf("CONCRETE", "ZINC", "FIBERCEMENT", "OTHER") ||
+            state.surveyWelding == null ||
+            (state.surveyRoof == "ZINC" && state.surveyBeam == null)
+        ) {
+            _uiState.update { it.copy(errorMessage = "Completa datos válidos del levantamiento antes de guardar.") }
+            return
+        }
+        viewModelScope.launch {
+            if (!hasCurrentAccess("jobs.forecast.write")) {
+                denyMutation()
+                return@launch
+            }
+            _uiState.update { it.copy(isSurveySaving = true, errorMessage = null, successMessage = null) }
+            val survey = ReservationTechnicalSurvey(
+                reservationId = reservationId,
+                panelCount = panels,
+                baseCount = bases,
+                roofType = state.surveyRoof,
+                weldingRequired = state.surveyWelding,
+                supportBeam = if (state.surveyRoof == "ZINC") state.surveyBeam else null
+            )
+            runCatching { technicalSurveyRepository.save(survey) }
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(isSurveySaving = false, surveyDirty = false,
+                            successMessage = "Levantamiento técnico guardado. Reserva conserva su estado actual.")
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSurveySaving = false,
+                        errorMessage = error.message ?: "No se pudo guardar el levantamiento técnico.") }
+                }
         }
     }
 
