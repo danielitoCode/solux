@@ -345,7 +345,9 @@ private fun MaterialConsumptionSummary(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            state.preview!!.materials.forEach { line ->
+            val displayRate = state.closeout?.exchangeRate ?: state.currentExchangeRate
+        val displayRateAt = state.closeout?.exchangeRateAt ?: state.currentExchangeRateAt
+        state.preview!!.materials.forEach { line ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -358,12 +360,18 @@ private fun MaterialConsumptionSummary(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {\n                        Text("CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(line.lineTotal)}", style = MaterialTheme.typography.labelLarge)\n                        state.currentExchangeRate?.let { rate -> Text(money.format(line.lineTotal / rate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }\n                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(line.lineTotal)}", style = MaterialTheme.typography.labelLarge)
+                        displayRate?.let { rate -> Text(money.format(line.lineTotal / rate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
                 }
             }
         }
 
-        state.currentExchangeRate?.let { rate ->\n            Text("Tasa actual: $rate CUP/USD · ${state.currentExchangeRateAt ?: "sin fecha"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n        }\n        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        displayRate?.let { rate ->
+            Text("Tasa aplicada: $rate CUP/USD · ${displayRateAt ?: "sin fecha"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text("Material aportado por cliente (sin coste Solux)", style = MaterialTheme.typography.titleSmall)
         if (state.preview?.customerMaterials.isNullOrEmpty()) {
             Text(
