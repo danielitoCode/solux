@@ -81,8 +81,8 @@ fun ConsumableEstimateEditorPanel(
             if (state.canGenerateForecast) {
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoluxTextField(value = state.surveyPanels, onValueChange = viewModel::onSurveyPanels, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    SoluxTextField(value = state.surveyBases, onValueChange = viewModel::onSurveyBases, label = "Bases (soldadura/zinc/fibrocemento)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SoluxTextField(value = state.surveyPanels, onValueChange = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyPanels(it) }, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SoluxTextField(value = state.surveyBases, onValueChange = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyBases(it) }, label = "Bases (soldadura/zinc/fibrocemento)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
                 CatalogProductPicker(
                     selectedLabel = when (forecastRoof) {
@@ -94,7 +94,7 @@ fun ConsumableEstimateEditorPanel(
                     },
                     options = listOf(ForecastRoofType.CONCRETE.name to "Techo de concreto", ForecastRoofType.ZINC.name to "Techo de zinc", ForecastRoofType.FIBERCEMENT.name to "Techo de fibrocemento", ForecastRoofType.OTHER.name to "Otro techo"),
                     enabled = !state.isSaving,
-                    onSelect = viewModel::onSurveyRoof
+                    onSelect = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyRoof(it) }
                 )
                 CatalogProductPicker(
                     selectedLabel = when (state.surveyWelding) {
@@ -104,7 +104,7 @@ fun ConsumableEstimateEditorPanel(
                     },
                     options = listOf("yes" to "Sí, requiere soldadura", "no" to "No requiere soldadura"),
                     enabled = !state.isSaving,
-                    onSelect = { viewModel.onSurveyWelding(it == "yes") }
+                    onSelect = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyWelding(it == "yes") }
                 )
                 if (forecastRoof == ForecastRoofType.ZINC) {
                     CatalogProductPicker(
@@ -115,7 +115,7 @@ fun ConsumableEstimateEditorPanel(
                         },
                         options = listOf("yes" to "Sí, existe viga", "no" to "No existe viga"),
                         enabled = !state.isSaving,
-                        onSelect = { viewModel.onSurveyBeam(it == "yes") }
+                        onSelect = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyBeam(it == "yes") }
                     )
                 }
                 SoluxSubmitButton(
