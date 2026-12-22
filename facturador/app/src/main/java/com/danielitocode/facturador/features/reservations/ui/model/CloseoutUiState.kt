@@ -27,7 +27,7 @@ data class CloseoutUiState(
         get() = hasClosePermission && !isLoading && !isSaving && preview != null && !isClosed && status == ReservationStatus.IN_PROGRESS
     val canSubmitClose: Boolean get() = canClose && materialsConfirmed && currentExchangeRate?.let { it > 0.0 } == true && !currentExchangeRateAt.isNullOrBlank()
     val canGenerateInvoice: Boolean
-        get() = !isLoading && !isSaving && closeout?.materialsConfirmedAt != null && reservation != null && preview != null
+        get() = !isLoading && !isSaving && closeout?.materialsConfirmedAt != null && closeout.exchangeRate?.let { it > 0.0 } == true && closeout.exchangeRateAt != null && closeout.exchangeRateSource == "DIRECTORIO_CUBANO" && reservation != null && preview != null
 
     val laborChargeValue: Double get() = laborCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val otherChargeValue: Double get() = otherCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
