@@ -58,6 +58,7 @@ private val TopLevelSaver = Saver<AppDestination.TopLevel, String>(
             AppDestination.TopLevel.Finance -> "finance"
             AppDestination.TopLevel.Projects -> "projects"
             AppDestination.TopLevel.Catalog -> "catalog"
+            AppDestination.TopLevel.Consumables -> "consumables"
             AppDestination.TopLevel.Account -> "account"
         }
     },
@@ -66,6 +67,7 @@ private val TopLevelSaver = Saver<AppDestination.TopLevel, String>(
             "finance" -> AppDestination.TopLevel.Finance
             "projects" -> AppDestination.TopLevel.Projects
             "catalog" -> AppDestination.TopLevel.Catalog
+            "consumables" -> AppDestination.TopLevel.Consumables
             "account" -> AppDestination.TopLevel.Account
             else -> AppDestination.TopLevel.Jobs
         }
@@ -116,6 +118,9 @@ fun AppNavShell(
     val catalogBackStack = remember {
         mutableStateListOf<AppDestination>(AppDestination.TopLevel.Catalog)
     }
+    val consumablesBackStack = remember {
+        mutableStateListOf<AppDestination>(AppDestination.TopLevel.Consumables)
+    }
 
     AdaptiveNavigationChrome(
         selected = selectedTopLevel,
@@ -134,6 +139,9 @@ fun AppNavShell(
             }
             if (dest == AppDestination.TopLevel.Catalog && catalogBackStack.isEmpty()) {
                 catalogBackStack.add(AppDestination.TopLevel.Catalog)
+            }
+            if (dest == AppDestination.TopLevel.Consumables && consumablesBackStack.isEmpty()) {
+                consumablesBackStack.add(AppDestination.TopLevel.Consumables)
             }
         },
         modifier = modifier
@@ -182,6 +190,18 @@ fun AppNavShell(
                             )
                         } else {
                             ForbiddenPane("Catálogo")
+                        }
+                    }
+
+                    AppDestination.TopLevel.Consumables -> {
+                        if (hasFeature.canOpen(AppDestination.TopLevel.Consumables)) {
+                            ConsumablesNavHost(
+                                backStack = consumablesBackStack,
+                                currentUserId = currentUserId,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            ForbiddenPane("Consumibles")
                         }
                     }
 
@@ -396,17 +416,6 @@ private fun CatalogNavHost(
                         }
                         backStack.add(AppDestination.CatalogItemEditor(null))
                     },
-                    onOpenConsumables = {
-                        if (backStack.lastOrNull() != AppDestination.Consumables) {
-                            backStack.add(AppDestination.Consumables)
-                        }
-                    }
-                )
-            }
-            entry<AppDestination.Consumables>(metadata = ListDetailSceneStrategy.detailPane()) {
-                ConsumablesRoute(
-                    currentUserId = currentUserId,
-                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
                 )
             }
             entry<AppDestination.CatalogItemEditor>(
@@ -419,6 +428,24 @@ private fun CatalogNavHost(
                         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                     }
                 )
+            }
+        }
+    )
+}
+
+@Composable
+private fun ConsumablesNavHost(
+    backStack: SnapshotStateList<AppDestination>,
+    currentUserId: String,
+    modifier: Modifier = Modifier
+) {
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = {},
+        entryProvider = entryProvider {
+            entry<AppDestination.TopLevel.Consumables> {
+                ConsumablesRoute(currentUserId = currentUserId)
             }
         }
     )
