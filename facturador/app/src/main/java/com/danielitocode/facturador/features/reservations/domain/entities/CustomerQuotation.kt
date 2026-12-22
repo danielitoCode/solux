@@ -50,6 +50,7 @@ data class CustomerQuotation(
             put("schema_version", kotlinx.serialization.json.JsonPrimitive(1))
             put("reservation_id", kotlinx.serialization.json.JsonPrimitive(reservationId))
             put("labor_amount", kotlinx.serialization.json.JsonPrimitive(laborAmount.toPlainString()))
+            put("labor_currency", kotlinx.serialization.json.JsonPrimitive("USD"))
             put("exchange_rate", exchangeRate?.let { kotlinx.serialization.json.JsonPrimitive(it.toPlainString()) } ?: kotlinx.serialization.json.JsonNull)
             put("exchange_rate_at", exchangeRateAt?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
             put("exchange_rate_source", exchangeRateSource?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
