@@ -167,7 +167,8 @@ val reservationsModule = module {
             getWorkAccess = get(),
             getReservation = get(),
             hasJobActionPermission = get(),
-            technicalSurveyRepository = get()
+            technicalSurveyRepository = get(),
+            getFreshExchange = get()
         )
     }
     viewModel { (reservationId: String) ->
