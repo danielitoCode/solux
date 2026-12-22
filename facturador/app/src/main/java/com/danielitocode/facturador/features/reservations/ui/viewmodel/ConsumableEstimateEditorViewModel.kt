@@ -3,6 +3,7 @@ package com.danielitocode.facturador.features.reservations.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.exchange.domain.usecases.GetFreshExchangeUseCase
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
 import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
@@ -52,6 +53,8 @@ data class ConsumableEstimateEditorState(
     val products: List<com.danielitocode.facturador.features.reservations.domain.entities.ConsumableProduct> = emptyList(),
     val estimates: List<ConsumableEstimate> = emptyList(),
     val laborFinalAmount: BigDecimal = BigDecimal.ZERO,
+    val usdCupRate: BigDecimal? = null,
+    val exchangeRateAt: String? = null,
     val customerMaterials: List<CustomerProvidedMaterial> = emptyList(),
     val selectedProductId: String = "",
     val editingEstimateId: String? = null,
@@ -85,7 +88,8 @@ class ConsumableEstimateEditorViewModel(
     private val getWorkAccess: GetReservationWorkAccessUseCase,
     private val getReservation: GetReservationByIdUseCase,
     private val hasJobActionPermission: HasJobActionPermissionUseCase,
-    private val technicalSurveyRepository: ReservationTechnicalSurveyRepository
+    private val technicalSurveyRepository: ReservationTechnicalSurveyRepository,
+    private val getFreshExchange: GetFreshExchangeUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ConsumableEstimateEditorState())
     val uiState: StateFlow<ConsumableEstimateEditorState> = _uiState.asStateFlow()
@@ -93,6 +97,12 @@ class ConsumableEstimateEditorViewModel(
 
     init {
         viewModelScope.launch {
+            getFreshExchange().getOrNull()?.let { exchange ->
+                _uiState.update { it.copy(
+                    usdCupRate = BigDecimal.valueOf(exchange.usdReference.toDouble()),
+                    exchangeRateAt = exchange.updatedAt
+                ) }
+            }
             val user = getSessionUser().getOrNull()
             val access = getWorkAccess(reservationId).getOrNull()
             val reservation = getReservation(reservationId).getOrNull()
