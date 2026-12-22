@@ -23,7 +23,8 @@ class CustomerQuotationRepository(
                 quantity = item.getValue("quantity").jsonPrimitive.content.toBigDecimal(),
                 unit = item.getValue("unit").jsonPrimitive.content,
                 unitPrice = item.getValue("unit_price").jsonPrimitive.content.toBigDecimal(),
-                notes = item["notes"]?.jsonPrimitive?.content.orEmpty()
+                notes = item["notes"]?.jsonPrimitive?.content.orEmpty(),
+                currency = item["currency"]?.jsonPrimitive?.content ?: "USD"
             )
         }
         return CustomerQuotation(
@@ -32,6 +33,9 @@ class CustomerQuotationRepository(
             includesBreakdown = row["includes_breakdown"]?.jsonPrimitive?.content?.toBoolean() ?: false,
             laborAmount = data["labor_amount"]?.jsonPrimitive?.content?.toBigDecimal() ?: BigDecimal.ZERO,
             lines = lines,
+            exchangeRate = data["exchange_rate"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.content?.toBigDecimal(),
+            exchangeRateAt = data["exchange_rate_at"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.content,
+            exchangeRateSource = data["exchange_rate_source"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.content,
             updatedAt = row["updated_at"]?.jsonPrimitive?.content,
             sharedAt = row["shared_at"]?.let { if (it is JsonNull) null else it.jsonPrimitive.content },
             sharedVia = row["last_shared_via"]?.let { if (it is JsonNull) null else it.jsonPrimitive.content }
