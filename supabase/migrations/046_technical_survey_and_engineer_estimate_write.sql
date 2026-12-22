@@ -36,7 +36,16 @@ begin
     raise exception 'job_action_forbidden: jobs.forecast.write';
   end if;
   if p_reservation_id is null or p_survey_data is null
-     or jsonb_typeof(p_survey_data) <> 'object' then
+     or jsonb_typeof(p_survey_data) <> 'object'
+     or jsonb_typeof(p_survey_data->'panel_count') <> 'number'
+     or jsonb_typeof(p_survey_data->'base_count') <> 'number'
+     or (p_survey_data->>'panel_count')::integer <= 0
+     or (p_survey_data->>'base_count')::integer <= 0
+     or jsonb_typeof(p_survey_data->'roof_type') <> 'string'
+     or p_survey_data->>'roof_type' not in ('CONCRETE','ZINC','FIBERCEMENT','OTHER')
+     or jsonb_typeof(p_survey_data->'welding_required') <> 'boolean'
+     or (p_survey_data->>'roof_type' = 'ZINC'
+         and jsonb_typeof(p_survey_data->'support_beam') <> 'boolean') then
     raise exception 'invalid_technical_survey_payload';
   end if;
 
