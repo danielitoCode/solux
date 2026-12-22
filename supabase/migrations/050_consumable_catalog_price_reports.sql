@@ -81,6 +81,36 @@ where p.is_active = true
   and p.operational_role in ('engineer','operator')
 on conflict (user_id, feature_key) do nothing;
 
+
+-- Nuevos perfiles operativos reciben el módulo una vez; nunca se reactiva
+-- un grant revocado existente al cambiar de rol.
+create or replace function public.grant_consumables_feature_to_operational_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  if new.is_active = true
+     and new.operational_role in ('engineer','operator')
+     and not exists (
+       select 1 from public.user_permissions up
+       where up.user_id = new.id and up.feature_key = 'consumables'
+     ) then
+    insert into public.user_permissions(user_id, feature_key, can_read, can_write)
+    values (new.id, 'consumables', true, true)
+    on conflict (user_id, feature_key) do nothing;
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.grant_consumables_feature_to_operational_profile() from public, anon, authenticated;
+drop trigger if exists grant_consumables_feature_to_operational_profile on public.profiles;
+create trigger grant_consumables_feature_to_operational_profile
+after insert or update of operational_role, is_active on public.profiles
+for each row execute function public.grant_consumables_feature_to_operational_profile();
+
 revoke all on public.consumable_products from anon;
 revoke all on public.consumable_price_reports from anon;
 grant select, insert on public.consumable_price_reports to authenticated;
