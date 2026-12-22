@@ -110,7 +110,7 @@ class CustomerQuotationViewModel(
                     isLoading = false,
                     canWrite = canWrite,
                     canShare = canShare,
-                    hasPersistedQuotation = existing != null,
+                    hasPersistedQuotation = existing?.exchangeRate != null && existing.exchangeRateAt != null,
                     userId = user?.id.orEmpty(),
                     quotation = initialDraft,
                     recipient = initialDraft?.recipient ?: reservation?.customerEmail.orEmpty(),
