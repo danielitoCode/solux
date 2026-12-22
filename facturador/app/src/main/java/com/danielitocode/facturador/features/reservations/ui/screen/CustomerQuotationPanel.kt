@@ -47,6 +47,7 @@ fun CustomerQuotationPanel(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val money = NumberFormat.getCurrencyInstance(Locale("es", "US"))
+    if (!state.isLoading && !state.canWrite && !state.canShare) return
 
     SoluxPanelCard(
         title = "Cotización preliminar para cliente",
