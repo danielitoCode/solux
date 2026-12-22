@@ -65,6 +65,133 @@ class InvoicePdfGenerator {
         return output
     }
 
+
+    /** PDF de cotización preliminar. No requiere cierre ni snapshot de consumo real. */
+    fun generateQuotation(
+        filesDir: File,
+        reservation: Reservation,
+        quotation: com.danielitocode.facturador.features.reservations.domain.entities.CustomerQuotation,
+        userId: String,
+        branding: InvoiceBranding = InvoiceBranding()
+    ): File {
+        val output = File(
+            File(File(filesDir, "quotations"), safeName(userId)),
+            "Cotizacion_SOLUX_${safeName(reservation.trackingCode)}.pdf"
+        )
+        output.parentFile?.mkdirs()
+        val document = PdfDocument()
+        val width = 595
+        val height = 842
+        val margin = 42f
+        val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; color = 0xFF172033.toInt() }
+        val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = 0xFF667085.toInt() }
+        val bold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 11f
+            color = 0xFF172033.toInt()
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 20f
+            color = 0xFF172033.toInt()
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val currency = NumberFormat.getCurrencyInstance(Locale("es", "US"))
+        var pageNumber = 0
+        var page: PdfDocument.Page? = null
+        var canvas: Canvas? = null
+        var y = 52f
+        fun newPage() {
+            pageNumber++
+            page = document.startPage(PdfDocument.PageInfo.Builder(width, height, pageNumber).create())
+            canvas = page?.canvas
+            y = 52f
+        }
+        fun finishPage() {
+            page?.let(document::finishPage)
+            page = null
+            canvas = null
+        }
+        fun ensure(space: Float) {
+            if (y + space <= 770f) return
+            finishPage()
+            newPage()
+            canvas?.drawText("COTIZACIÓN PRELIMINAR · CONTINUACIÓN", margin, y, bold)
+            y += 24f
+        }
+        fun wrapped(value: String, maxWidth: Float = 500f) {
+            val c = canvas ?: return
+            var line = ""
+            value.split(Regex("\\s+")).forEach { word ->
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (body.measureText(candidate) <= maxWidth || line.isEmpty()) line = candidate
+                else {
+                    ensure(14f)
+                    canvas?.drawText(line, margin, y, body)
+                    y += 13f
+                    line = word
+                }
+            }
+            if (line.isNotEmpty()) {
+                ensure(14f)
+                canvas?.drawText(line, margin, y, body)
+                y += 13f
+            }
+        }
+        try {
+            newPage()
+            canvas?.drawText(branding.companyName, margin, y, title)
+            canvas?.drawText("COTIZACIÓN PRELIMINAR", 360f, y, bold)
+            y += 24f
+            canvas?.drawText(branding.tagline.ifBlank { "SERVICIOS TÉCNICOS" }, margin, y, muted)
+            y += 25f
+            canvas?.drawText("Cliente: ${reservation.customerName}", margin, y, body); y += 15f
+            canvas?.drawText("Referencia: ${reservation.trackingCode}", margin, y, body); y += 15f
+            canvas?.drawText("Servicio: ${reservation.serviceCategory}", margin, y, body); y += 15f
+            canvas?.drawText("Fecha: ${java.time.LocalDate.now()}", margin, y, body); y += 22f
+            canvas?.drawText("Importe total previsto", margin, y, bold)
+            val total = currency.format(quotation.total)
+            canvas?.drawText(total, 553f - bold.measureText(total), y, bold)
+            y += 24f
+            if (quotation.includesBreakdown) {
+                canvas?.drawText("DESGLOSE PREVISTO", margin, y, bold); y += 18f
+                quotation.lines.forEach { line ->
+                    ensure(36f)
+                    wrapped(line.description)
+                    val detail = "${line.quantity.stripTrailingZeros().toPlainString()} ${line.unit} × ${currency.format(line.unitPrice)}"
+                    canvas?.drawText(detail, margin + 8f, y, muted)
+                    val amount = currency.format(line.total)
+                    canvas?.drawText(amount, 553f - body.measureText(amount), y, body)
+                    y += 17f
+                    if (line.notes.isNotBlank()) { wrapped("Nota: ${line.notes}"); y += 3f }
+                }
+                ensure(20f)
+                canvas?.drawText("Materiales previstos", margin, y, body)
+                val materials = currency.format(quotation.materialsTotal)
+                canvas?.drawText(materials, 553f - body.measureText(materials), y, body)
+                y += 17f
+                canvas?.drawText("Mano de obra prevista", margin, y, body)
+                val labor = currency.format(quotation.laborAmount)
+                canvas?.drawText(labor, 553f - body.measureText(labor), y, body)
+                y += 22f
+            }
+            ensure(90f)
+            canvas?.drawText("CONDICIONES DE LA PREVISIÓN", margin, y, bold); y += 18f
+            wrapped("Esta cotización es preliminar y no constituye precio definitivo ni factura.")
+            wrapped("Cantidades, materiales, mano de obra y total pueden variar según demanda y consumo real, comportamiento de materiales, montaje, condiciones detectadas y exigencias técnicas del proceso.")
+            wrapped("El importe final se determinará según alcance ejecutado y consumos reales confirmados.")
+            y += 10f
+            if (quotation.recipient.isNotBlank()) {
+                wrapped("Destinatario: ${quotation.recipient}")
+            }
+            finishPage()
+            FileOutputStream(output).use { document.writeTo(it) }
+        } finally {
+            page?.let(document::finishPage)
+            document.close()
+        }
+        return output
+    }
+
     private fun money(value: Double): String =
         NumberFormat.getCurrencyInstance(Locale("es", "US")).format(value)
 
