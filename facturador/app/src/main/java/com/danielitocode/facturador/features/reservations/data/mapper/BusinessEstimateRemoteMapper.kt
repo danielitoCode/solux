@@ -54,8 +54,7 @@ fun JsonObject.toBusinessEstimateSnapshot(): RemoteBusinessEstimateSnapshot {
                 quantity = item.required("quantity"),
                 unit = item.required("unit"),
                 estimatedUnitCost = item.required("estimated_unit_cost"),
-                notes = item.optional("notes").orEmpty(),
-                currency = item.optional("currency") ?: "CUP"
+                notes = item.optional("notes").orEmpty()
             )
         }
     val customerMaterials = (this["customer_materials"] as? JsonArray ?: JsonArray(emptyList()))
