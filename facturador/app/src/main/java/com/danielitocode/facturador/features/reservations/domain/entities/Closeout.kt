@@ -45,7 +45,7 @@ data class CloseoutPreview(
         get() = materials.sumOf { it.lineTotal }
 
     val materialsChargeUsd: Double
-        get() = materialsCharge / requireNotNull(exchangeRate).also { require(it > 0.0) }
+        get() = exchangeRate?.takeIf { it > 0.0 }?.let { materialsCharge / it } ?: 0.0
 
     val laborCost: Double
         get() = labor
@@ -53,10 +53,10 @@ data class CloseoutPreview(
             .sumOf { it.agreedAmount }
 
     fun totalCharge(laborCharge: Double, otherCharge: Double): Double =
-        materialsChargeUsd + laborCharge.coerceAtLeast(0.0) + otherCharge.coerceAtLeast(0.0)
+        (if (exchangeRate != null && exchangeRate > 0.0) materialsChargeUsd else 0.0) + laborCharge.coerceAtLeast(0.0) + otherCharge.coerceAtLeast(0.0)
 
     fun margin(laborCharge: Double, otherCharge: Double): Double =
-        totalCharge(laborCharge, otherCharge) - (materialCost / requireNotNull(exchangeRate).also { require(it > 0.0) }) - laborCost
+        totalCharge(laborCharge, otherCharge) - (if (exchangeRate != null && exchangeRate > 0.0) materialCost / exchangeRate else 0.0) - laborCost
 }
 
 data class CloseJobInput(
