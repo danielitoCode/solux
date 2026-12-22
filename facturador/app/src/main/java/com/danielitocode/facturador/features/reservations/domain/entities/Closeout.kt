@@ -19,14 +19,22 @@ data class JobCloseout(
     val notes: String,
     val closedAt: String,
     val materialsConfirmedBy: String? = null,
-    val materialsConfirmedAt: String? = null
+    val materialsConfirmedAt: String? = null,
+    val materialCostUsd: Double = 0.0,
+    val materialsChargeUsd: Double = 0.0,
+    val exchangeRate: Double? = null,
+    val exchangeRateAt: String? = null,
+    val exchangeRateSource: String? = null
 )
 
 data class CloseoutPreview(
     val materials: List<ReservationMaterialLine>,
     val labor: List<JobLaborLine>,
     val closeout: JobCloseout?,
-    val customerMaterials: List<CustomerProvidedMaterial> = emptyList()
+    val customerMaterials: List<CustomerProvidedMaterial> = emptyList(),
+    val exchangeRate: Double? = closeout?.exchangeRate,
+    val exchangeRateAt: String? = closeout?.exchangeRateAt,
+    val exchangeRateSource: String? = closeout?.exchangeRateSource
 ) {
     val materialCost: Double
         get() = materials.sumOf {
@@ -36,16 +44,19 @@ data class CloseoutPreview(
     val materialsCharge: Double
         get() = materials.sumOf { it.lineTotal }
 
+    val materialsChargeUsd: Double
+        get() = materialsCharge / requireNotNull(exchangeRate).also { require(it > 0.0) }
+
     val laborCost: Double
         get() = labor
             .filter { it.status != "cancelled" }
             .sumOf { it.agreedAmount }
 
     fun totalCharge(laborCharge: Double, otherCharge: Double): Double =
-        materialsCharge + laborCharge.coerceAtLeast(0.0) + otherCharge.coerceAtLeast(0.0)
+        materialsChargeUsd + laborCharge.coerceAtLeast(0.0) + otherCharge.coerceAtLeast(0.0)
 
     fun margin(laborCharge: Double, otherCharge: Double): Double =
-        totalCharge(laborCharge, otherCharge) - materialCost - laborCost
+        totalCharge(laborCharge, otherCharge) - (materialCost / requireNotNull(exchangeRate).also { require(it > 0.0) }) - laborCost
 }
 
 data class CloseJobInput(
@@ -54,7 +65,10 @@ data class CloseJobInput(
     val otherCharge: Double,
     val notes: String,
     val operationKey: String,
-    val materialsConfirmed: Boolean
+    val materialsConfirmed: Boolean,
+    val exchangeRate: Double,
+    val exchangeRateAt: String,
+    val exchangeRateSource: String
 )
 
 /** Cancelación financiera atómica (RPC cancel_reservation_job). */
