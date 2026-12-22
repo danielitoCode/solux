@@ -129,6 +129,9 @@ class CustomerQuotationViewModel(
                         reservationId = reservationId,
                         recipient = current.recipient,
                         includesBreakdown = current.includesBreakdown,
+                        exchangeRate = previous?.exchangeRate,
+                        exchangeRateAt = previous?.exchangeRateAt,
+                        exchangeRateSource = previous?.exchangeRateSource,
                         laborAmount = if (laborWasEdited) {
                             current.laborAmount.toBigDecimalOrNull() ?: business.labor?.finalAmount ?: BigDecimal.ZERO
                         } else {
