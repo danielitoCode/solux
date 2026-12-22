@@ -22,6 +22,8 @@ data class CustomerQuotationUiState(
     val isSaving: Boolean = false,
     val canWrite: Boolean = false,
     val canShare: Boolean = false,
+    val hasPersistedQuotation: Boolean = false,
+    val userId: String = "",
     val quotation: CustomerQuotation? = null,
     val recipient: String = "",
     val includesBreakdown: Boolean = true,
@@ -50,8 +52,9 @@ class CustomerQuotationViewModel(
             val reservation = getReservation(reservationId).getOrNull()
             val allowedRole = user?.isActive == true &&
                 (user.role == UserRole.ADMIN || user.role == UserRole.ENGINEER)
-            val canWrite = allowedRole && hasJobActionPermission("jobs.quotation.write") &&
-                reservation?.status !in listOf(
+            val canWrite = allowedRole && reservation != null &&
+                hasJobActionPermission("jobs.quotation.write") &&
+                reservation.status !in listOf(
                     com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.COMPLETED,
                     com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CANCELLED
                 )
@@ -92,6 +95,8 @@ class CustomerQuotationViewModel(
                     isLoading = false,
                     canWrite = canWrite,
                     canShare = canShare,
+                    hasPersistedQuotation = existing != null,
+                    userId = user?.id.orEmpty(),
                     quotation = draft,
                     recipient = draft?.recipient ?: reservation?.customerEmail.orEmpty(),
                     includesBreakdown = draft?.includesBreakdown ?: true,
@@ -102,9 +107,9 @@ class CustomerQuotationViewModel(
         }
     }
 
-    fun onRecipient(value: String) = _uiState.update { it.copy(recipient = value) }
-    fun onBreakdown(value: Boolean) = _uiState.update { it.copy(includesBreakdown = value) }
-    fun onLaborAmount(value: String) = _uiState.update { it.copy(laborAmount = value) }
+    fun onRecipient(value: String) = _uiState.update { it.copy(recipient = value, hasPersistedQuotation = false, successMessage = null) }
+    fun onBreakdown(value: Boolean) = _uiState.update { it.copy(includesBreakdown = value, hasPersistedQuotation = false, successMessage = null) }
+    fun onLaborAmount(value: String) = _uiState.update { it.copy(laborAmount = value, hasPersistedQuotation = false, successMessage = null) }
 
     fun onLinePrice(index: Int, value: String) {
         val current = _uiState.value.quotation ?: return
@@ -113,7 +118,7 @@ class CustomerQuotationViewModel(
         val updated = current.lines.toMutableList()
         if (index !in updated.indices) return
         updated[index] = updated[index].copy(unitPrice = price)
-        _uiState.update { it.copy(quotation = current.copy(lines = updated)) }
+        _uiState.update { it.copy(quotation = current.copy(lines = updated), hasPersistedQuotation = false, successMessage = null) }
     }
 
     fun save(): CustomerQuotation? {
@@ -142,6 +147,7 @@ class CustomerQuotationViewModel(
                         it.copy(
                             isSaving = false,
                             quotation = quotation,
+                            hasPersistedQuotation = true,
                             successMessage = "Cotización guardada. Importe preliminar, no factura."
                         )
                     }
