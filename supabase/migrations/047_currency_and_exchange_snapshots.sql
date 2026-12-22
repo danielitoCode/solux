@@ -57,7 +57,7 @@ create or replace function public.sync_reservation_quotation_exchange_snapshot()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 declare
   v_rate text;
   v_at text;
@@ -70,7 +70,7 @@ begin
   if v_rate is null or v_at is null or v_source is null then
     raise exception 'quotation_exchange_snapshot_required';
   end if;
-  if v_rate !~ '^[0-9]+([.][0-9]+)? v_rate::numeric <= 0
+  if v_rate !~ '^[0-9]+([.][0-9]+)?$' or v_rate::numeric <= 0
      or v_source <> 'DIRECTORIO_CUBANO' then
     raise exception 'invalid_quotation_exchange_snapshot';
   end if;
@@ -80,7 +80,7 @@ begin
   new.exchange_rate_source := v_source;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists reservation_quotations_exchange_snapshot
   on public.reservation_quotations;
