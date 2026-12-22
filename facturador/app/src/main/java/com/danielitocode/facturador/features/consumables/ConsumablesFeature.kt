@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -55,7 +56,8 @@ data class ConsumableProductDto(
     @SerialName("default_cost") val defaultCost: Double = 0.0,
     @SerialName("default_markup_percent") val defaultMarkupPercent: Double = 0.0,
     val currency: String = "CUP",
-    @SerialName("is_active") val isActive: Boolean = true
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("is_support_material") val isSupportMaterial: Boolean = false
 )
 
 @Serializable
@@ -68,7 +70,8 @@ data class ConsumableProductInsert(
     @SerialName("default_cost") val defaultCost: Double,
     @SerialName("default_markup_percent") val defaultMarkupPercent: Double = 0.0,
     val currency: String = "CUP",
-    @SerialName("created_by") val createdBy: String
+    @SerialName("created_by") val createdBy: String,
+    @SerialName("is_support_material") val isSupportMaterial: Boolean = false
 )
 
 @Serializable
@@ -211,6 +214,7 @@ fun ConsumablesRoute(
     var unit by androidx.compose.runtime.remember { mutableStateOf("unidad") }
     var description by androidx.compose.runtime.remember { mutableStateOf("") }
     var cost by androidx.compose.runtime.remember { mutableStateOf("") }
+    var isSupportMaterial by androidx.compose.runtime.remember { mutableStateOf(false) }
     var reportProductId by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportProductName by androidx.compose.runtime.remember { mutableStateOf("") }
     var provider by androidx.compose.runtime.remember { mutableStateOf("") }
@@ -251,15 +255,20 @@ fun ConsumablesRoute(
         }
         OutlinedTextField(description, { description = it }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(cost, { cost = it }, label = { Text("Coste inicial (CUP)") }, modifier = Modifier.fillMaxWidth())
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Checkbox(checked = isSupportMaterial, onCheckedChange = { isSupportMaterial = it })
+            Text("Material de soporte")
+        }
         Button(
-            enabled = name.isNotBlank() && (cost.toDoubleOrNull()?.let { it >= 0.0 } == true) && !state.saving,
+            enabled = name.isNotBlank() && category.isNotBlank() && unit.isNotBlank() &&
+                (cost.toDoubleOrNull()?.let { it >= 0.0 } == true) && !state.saving,
             onClick = {
                 viewModel.createProduct(ConsumableProductInsert(
                     name = name.trim(), sku = sku.trim().ifBlank { null }, category = category.trim(),
                     unit = unit.trim(), description = description.trim(), defaultCost = cost.toDouble(),
-                    createdBy = currentUserId
+                    createdBy = currentUserId, isSupportMaterial = isSupportMaterial
                 ))
-                name = ""; sku = ""; description = ""; cost = ""
+                name = ""; sku = ""; description = ""; cost = ""; isSupportMaterial = false
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Guardar consumible") }
