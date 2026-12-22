@@ -112,7 +112,13 @@ Deno.serve(async (req) => {
     if (roleActionsError) return json(503, { error: "No se pudo cargar matriz del rol operativo" });
     defaultJobActions = (roleActions ?? []).map((item: { action_key: string }) => item.action_key);
   } else if (role === "admin") {
-    defaultJobActions = ["jobs.read_team", "jobs.create", "jobs.assign_engineer"];
+    defaultJobActions = [
+      "jobs.read_team",
+      "jobs.create",
+      "jobs.assign_engineer",
+      "jobs.quotation.write",
+      "jobs.quotation.share",
+    ];
   } else {
     defaultJobActions = ["jobs.read_team"];
   }
