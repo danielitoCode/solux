@@ -74,6 +74,14 @@ create policy "Operational team insert price reports"
     )
   );
 
+insert into public.user_permissions(user_id, feature_key, can_read, can_write, granted_by)
+select p.id, 'consumables', true, true, null
+from public.profiles p
+where p.is_active = true
+  and p.operational_role in ('engineer','operator')
+on conflict (user_id, feature_key) do update
+set can_read = true, can_write = true, revoked_at = null, expires_at = null;
+
 revoke all on public.consumable_price_reports from anon;
 grant select, insert on public.consumable_price_reports to authenticated;
 grant select, insert on public.consumable_products to authenticated;
