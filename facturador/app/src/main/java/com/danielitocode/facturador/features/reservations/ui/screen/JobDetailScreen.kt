@@ -355,6 +355,13 @@ private fun DetailContent(
             }
         }
 
+        // Cotización preliminar para cliente. No sustituye consumo real ni factura final.
+        if (!terminal) {
+            SoluxStaggered(index = 5, modifier = Modifier.fillMaxWidth()) {
+                CustomerQuotationPanel(reservation = job)
+            }
+        }
+
         // Estado
         SoluxStaggered(index = 5, modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
