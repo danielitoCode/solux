@@ -81,7 +81,7 @@ fun ConsumableEstimateEditorPanel(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (state.canGenerateForecast) {
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Paneles (N): " + state.surveyPanels.ifBlank { "Pendiente en presupuesto de mano de obra" }, style = MaterialTheme.typography.bodyMedium)
                     Text("N se toma del presupuesto de mano de obra. Bases y materiales se calculan desde ese mismo valor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -122,12 +122,13 @@ fun ConsumableEstimateEditorPanel(
                 SoluxSubmitButton(
                     text = "Guardar levantamiento técnico",
                     onClick = viewModel::saveSurvey,
-                    enabled = state.canSaveSurvey && state.surveyDirty && !state.isSurveySaving,
+                    enabled = panelCount != null && state.canSaveSurvey && state.surveyDirty && !state.isSurveySaving,
                     isLoading = state.isSurveySaving,
                     leadingIcon = Icons.Filled.Save
                 )
                 Text(
-                    "Materiales calculados automáticamente desde N. Guarda el levantamiento para habilitar persistencia de previsión.",
+                    if (panelCount == null) "Primero guarda el presupuesto de mano de obra con N. Después completa y guarda levantamiento técnico."
+                    else "Materiales calculados automáticamente desde N. Guarda el levantamiento para habilitar persistencia de previsión.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
