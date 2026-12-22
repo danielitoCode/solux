@@ -315,3 +315,11 @@ No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Andr
 - Recomendar facturar en USD los factores cuyo precio de origen sea USD para evitar incidencias por conversión.
 - La factura final se calcula al confirmar cierre, con cantidades y costes reales. Captura una tasa nueva vigente en ese momento, independiente de la previsión. La factura conserva importes de origen y equivalentes calculados con su propio snapshot.
 - Si no se obtiene una tasa válida y actual para generar un documento con equivalencias, no presentar equivalencias calculadas con una tasa antigua como actuales. No convertir usando tasa cero, nula ni implícita.
+
+### Cierre financiero y moneda de factura
+
+- Al cerrar, Android debe consultar tasa de red DIRECTORIO_CUBANO y enviar valor CUP/USD, fecha y fuente a RPC transaccional. No se admite tasa local antigua ni cierre sin snapshot válido.
+- RPC conserva `material_cost` y `materials_charge` en CUP; persiste `material_cost_usd`, `materials_charge_usd` y snapshot cambiario. `total_charge`, margen, mano de obra, cargos adicionales y `financial_operations.amount` quedan en USD.
+- Conversión de consumos reales: `importe_CUP / exchange_rate`. Redondeo monetario a 2 decimales en servidor.
+- Snapshot de cierre es inmutable y se usa para reconstruir factura PDF en cualquier dispositivo. No consultar tasa nueva al regenerar factura.
+- Facturas de cierres históricos sin snapshot cambiario no deben inventar equivalencias ni reutilizar tasa de previsión; conservar PDF ya emitido si existe y bloquear reconstrucción si no existe.
