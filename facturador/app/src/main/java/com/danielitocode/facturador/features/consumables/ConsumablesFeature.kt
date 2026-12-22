@@ -171,9 +171,9 @@ fun ConsumablesRoute(
     var description by androidx.compose.runtime.remember { mutableStateOf("") }
     var cost by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportProductId by androidx.compose.runtime.remember { mutableStateOf("") }
+    var reportProductName by androidx.compose.runtime.remember { mutableStateOf("") }
     var provider by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportPrice by androidx.compose.runtime.remember { mutableStateOf("") }
-    var currency by androidx.compose.runtime.remember { mutableStateOf("CUP") }
     var evidenceUrl by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportNotes by androidx.compose.runtime.remember { mutableStateOf("") }
 
@@ -192,6 +192,9 @@ fun ConsumablesRoute(
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         Text("${item.category} · ${item.unit} · ${item.defaultCost} ${item.currency}")
                         item.sku?.let { Text("SKU: $it") }
+                        TextButton(onClick = { reportProductId = item.id; reportProductName = item.name }) {
+                            Text("Seleccionar para reporte")
+                        }
                     }
                 }
             }
@@ -220,21 +223,20 @@ fun ConsumablesRoute(
 
         Spacer(Modifier.height(12.dp))
         Text("Registrar reporte de precio", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(reportProductId, { reportProductId = it }, label = { Text("ID del consumible") }, modifier = Modifier.fillMaxWidth())
+        Text(if (reportProductName.isBlank()) "Selecciona consumible desde catálogo" else "Consumible: $reportProductName")
         OutlinedTextField(provider, { provider = it }, label = { Text("Proveedor") }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(reportPrice, { reportPrice = it }, label = { Text("Precio") }, modifier = Modifier.weight(1f))
-            OutlinedTextField(currency, { currency = it.uppercase() }, label = { Text("Moneda CUP/USD") }, modifier = Modifier.weight(1f))
+            OutlinedTextField(reportPrice, { reportPrice = it }, label = { Text("Precio (CUP)") }, modifier = Modifier.weight(1f))
         }
         OutlinedTextField(evidenceUrl, { evidenceUrl = it }, label = { Text("URL evidencia (opcional)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
         Button(
             enabled = reportProductId.isNotBlank() && provider.isNotBlank() && reportPrice.toDoubleOrNull() != null &&
-                currency in setOf("CUP", "USD") && !state.saving,
+                !state.saving,
             onClick = {
                 viewModel.createPriceReport(ConsumablePriceReportInsert(
                     productId = reportProductId.trim(), provider = provider.trim(),
-                    price = reportPrice.toDouble(), currency = currency,
+                    price = reportPrice.toDouble(), currency = "CUP",
                     evidenceUrl = evidenceUrl.trim().ifBlank { null }, notes = reportNotes.trim(),
                     reportedBy = currentUserId
                 ))
