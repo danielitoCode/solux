@@ -223,7 +223,7 @@ La variable maestra es el número de paneles `N`. Se introduce una sola vez en e
 
 ### 7.3. Cálculo, catálogo y ajustes
 
-Android calcula estas cantidades automáticamente desde `N`, las muestra en el formulario y permite vincular cada línea a un producto activo del catálogo. La generación no depende de un botón de cálculo independiente ni vuelve a solicitar `N`.
+Android calcula estas cantidades automáticamente desde `N` y las muestra siempre en el panel de previsión, incluso en modo de solo lectura para otros roles del equipo. La escritura y vinculación de productos quedan limitadas al Ingeniero responsable con permisos. La vista calculada no depende de guardar la previsión ni de un botón de cálculo independiente; tampoco vuelve a solicitar `N`. Para persistir una línea con coste, debe vincularse a un producto activo compatible del catálogo.
 
 El coste unitario se toma del catálogo al generar la previsión. Si no existe producto compatible, el Ingeniero debe seleccionar una equivalencia válida; nunca asignar precio inventado.
 
