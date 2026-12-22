@@ -35,26 +35,32 @@ begin
      or not public.has_job_action_permission('jobs.budget.write', p_reservation_id) then
     raise exception 'job_action_forbidden: jobs.forecast.write';
   end if;
-  if p_reservation_id is null or p_survey_data is null
+  -- Validar estructura y tipos antes de convertir valores numéricos.
+  if p_reservation_id is null
+     or p_survey_data is null
      or jsonb_typeof(p_survey_data) is distinct from 'object'
-     or not (p_survey_data ?& array['panel_count','base_count','roof_type','welding_required','support_beam'])
-     or jsonb_typeof(p_survey_data->'panel_count') is distinct from 'number'
+     or not (p_survey_data ?& array[
+       'panel_count','base_count','roof_type','welding_required','support_beam'
+     ]) then
+    raise exception 'invalid_technical_survey_payload';
+  end if;
+
+  if jsonb_typeof(p_survey_data->'panel_count') is distinct from 'number'
      or jsonb_typeof(p_survey_data->'base_count') is distinct from 'number'
-     or case when jsonb_typeof(p_survey_data->'panel_count') = 'number'
-          then (p_survey_data->>'panel_count')::numeric <= 0
-            or (p_survey_data->>'panel_count')::numeric <> trunc((p_survey_data->>'panel_count')::numeric)
-          else true end
-     or case when jsonb_typeof(p_survey_data->'base_count') = 'number'
-          then (p_survey_data->>'base_count')::numeric <= 0
-            or (p_survey_data->>'base_count')::numeric <> trunc((p_survey_data->>'base_count')::numeric)
-          else true end
      or jsonb_typeof(p_survey_data->'roof_type') is distinct from 'string'
+     or jsonb_typeof(p_survey_data->'welding_required') is distinct from 'boolean' then
+    raise exception 'invalid_technical_survey_payload';
+  end if;
+
+  if (p_survey_data->>'panel_count')::numeric <= 0
+     or (p_survey_data->>'panel_count')::numeric <> trunc((p_survey_data->>'panel_count')::numeric)
+     or (p_survey_data->>'base_count')::numeric <= 0
+     or (p_survey_data->>'base_count')::numeric <> trunc((p_survey_data->>'base_count')::numeric)
      or p_survey_data->>'roof_type' not in ('CONCRETE','ZINC','FIBERCEMENT','OTHER')
-     or jsonb_typeof(p_survey_data->'welding_required') is distinct from 'boolean'
      or (p_survey_data->>'roof_type' = 'ZINC'
          and jsonb_typeof(p_survey_data->'support_beam') is distinct from 'boolean')
      or (p_survey_data->>'roof_type' <> 'ZINC'
-         and p_survey_data->'support_beam' <> 'null'::jsonb) then
+         and p_survey_data->'support_beam' is distinct from 'null'::jsonb) then
     raise exception 'invalid_technical_survey_payload';
   end if;
 
@@ -63,8 +69,8 @@ begin
   where id = p_reservation_id
   for update;
   if not found then raise exception 'reservation_not_found'; end if;
-  if v_status not in ('pending', 'confirmed') then
-    raise exception 'technical_survey_locked_after_start';
+  if v_status in ('completed', 'cancelled') then
+    raise exception 'technical_survey_locked_after_completion';
   end if;
 
   insert into public.reservation_technical_surveys(
