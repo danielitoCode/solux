@@ -337,6 +337,8 @@ private fun MaterialConsumptionSummary(
     money: NumberFormat
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val displayRate = state.closeout?.exchangeRate ?: state.currentExchangeRate
+        val displayRateAt = state.closeout?.exchangeRateAt ?: state.currentExchangeRateAt
         Text("Consumo real de Solux", style = MaterialTheme.typography.titleSmall)
         if (state.preview?.materials.isNullOrEmpty()) {
             Text(
@@ -345,9 +347,7 @@ private fun MaterialConsumptionSummary(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            val displayRate = state.closeout?.exchangeRate ?: state.currentExchangeRate
-        val displayRateAt = state.closeout?.exchangeRateAt ?: state.currentExchangeRateAt
-        state.preview!!.materials.forEach { line ->
+            state.preview!!.materials.forEach { line ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
