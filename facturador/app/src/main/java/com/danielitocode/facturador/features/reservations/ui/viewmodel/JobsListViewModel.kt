@@ -20,7 +20,6 @@ class JobsListViewModel(
     val uiState: StateFlow<JobsListUiState> = _uiState.asStateFlow()
 
     init {
-        _uiState.update { it.copy(canCreateReservation = hasJobActionPermission("jobs.create")) }
         load()
     }
 
@@ -32,6 +31,7 @@ class JobsListViewModel(
             }
             _uiState.update {
                 it.copy(
+                    canCreateReservation = hasJobActionPermission("jobs.create"),
                     isLoading = !isRefresh && it.items.isEmpty(),
                     isRefreshing = isRefresh,
                     errorMessage = null
