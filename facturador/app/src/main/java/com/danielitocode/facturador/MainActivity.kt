@@ -122,6 +122,7 @@ private fun AuthGate(
                     userDisplayName = state.user?.fullName.orEmpty().ifBlank {
                         state.user?.email.orEmpty()
                     },
+                    currentUserId = state.user?.id.orEmpty(),
                     onLogout = viewModel::logout
                 )
             }
