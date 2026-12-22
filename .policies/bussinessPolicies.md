@@ -75,14 +75,12 @@ Todos los importes de esta sección están expresados en USD.
 
 Tarifa por panel según cantidad total instalada:
 
-- De 1 a 10 paneles: **20 USD por panel**.
-- Más de 10 paneles: **15 USD por panel para todos los paneles**, no únicamente para los paneles que excedan de 10.
-
-La tarifa reducida se aplica al conjunto completo cuando la cantidad total supera 10.
+- **20 USD por panel**, sin tramo de volumen.
+- La cantidad maestra `N` se introduce una sola vez en el presupuesto de mano de obra y se reutiliza en levantamiento y previsión de materiales.
 
 ### 4.2. Montaje de bases
 
-- **5 USD por panel instalado.**
+- **10 USD por panel** para fabricación de bases.
 - Este importe se suma a la mano de obra de montaje de paneles.
 
 ### 4.3. Recargo por condiciones del techo
@@ -152,8 +150,8 @@ El catálogo debe permitir identificar productos que sean materiales de soporte.
 El levantamiento técnico es independiente de la previsión calculada y de la cotización. Sus datos deben guardarse en `public.reservation_technical_surveys`, vinculados por `reservation_id`, como objeto JSON estructurado. No deben conservarse únicamente en estado temporal de la pantalla Android.
 
 El formulario actual incluye, como mínimo:
-- Número de paneles.
-- Número de bases.
+- Número de paneles `N`, tomado del presupuesto de mano de obra.
+- La cantidad de bases para las fórmulas de previsión es `N`; no se solicita como dato independiente.
 - Tipo de techo.
 - Requiere soldadura.
 - Existencia de viga de apoyo cuando el tipo de techo lo requiera.
@@ -199,39 +197,43 @@ Mientras el trabajo esté en `pending` o `confirmed`, el Ingeniero responsable p
 
 Los materiales previstos no se convierten automáticamente en consumo real. Solo consumos confirmados se incorporan al cierre y al cálculo final. Los materiales aportados por el cliente no se imputan como coste de Solux.
 
-## 7. Reglas de previsión de bases y materiales
+## 7. Reglas vigentes de previsión de materiales
 
-Las cantidades siguientes son referencias automáticas iniciales. La previsión corresponde a un único tipo de techo por trabajo. El Ingeniero indica número de paneles y si el trabajo requiere soldadura; la necesidad de vigas de apoyo se indica cuando corresponda. La previsión sigue siendo editable.
+La variable maestra es el número de paneles `N`. Se introduce una sola vez en el presupuesto de mano de obra. El levantamiento y las previsiones reutilizan ese valor; no solicitan cantidades duplicadas. La cantidad de bases para estas fórmulas es `N`.
 
-### 7.1. Materiales base por paneles (1–3)
+### 7.1. Mano de obra y fabricación de bases
 
-- Expansores para techo de concreto: 4 para 1 panel; 6 para 2 paneles; para 3 o más paneles, 2 por panel.
-- Tornillos base de 8 mm: fórmula de 12 × (número de paneles + 1).
-- Material de soporte: 4 m para 1 panel; 8 m para 2 paneles; desde el tercer panel, sumar 3 m por cada panel adicional. Por tanto, 3 paneles requieren 11 m.
-- Si el trabajo requiere soldadura: 3 varillas por base.
-- Techo de zinc: sumar 8 tornillos de 8 mm por base cuando exista viga de apoyo.
-- Techo de fibrocemento: sumar 8 tornillos de 8 mm y 1 m de angular tipo L por base.
+- Mano de obra de montaje: **20 USD × N**.
+- Fabricación de bases: **10 USD × N**.
+- No aplicar tarifas por volumen ni extrapolar tramos no confirmados.
 
-### 7.2. Más de tres paneles
+### 7.2. Materiales consumibles
 
-Primero se calcula el resultado completo de materiales correspondiente a 3 paneles, incluidas las reglas del tipo de techo, soldadura y soporte. Ese resultado completo se duplica una sola vez. Después se agregan los incrementos correspondientes a cada panel que exceda de tres:
+- Expansores: **2 × N + 2** unidades.
+- Tornillos de panel: **4 × N** unidades.
+- Tornillos de bases: cantidades confirmadas:
+  - N=1: 16 unidades.
+  - N=2: 20 unidades.
+  - N=3: 28 unidades.
+  - N=4: 32 unidades.
+  - N=5: 40 unidades.
+- Para N mayor que 5, la cantidad de tornillos de bases queda sin definir. No extrapolar ni generar cantidad automática; requiere ajuste manual confirmado.
+- Material de soporte: **4 m × N**.
+- Discos de corte: redondear hacia arriba **metros de soporte / 3**.
 
-- Expansores: 2 por cada panel adicional.
-- Tornillos base: 12 por cada panel adicional.
-- Material de soporte: 3 m por cada panel adicional.
+### 7.3. Cálculo, catálogo y ajustes
 
-Los materiales adicionales por techo (zinc o fibrocemento) y las varillas de soldadura forman parte del resultado base completo y, por tanto, también quedan duplicados. No se vuelven a sumar por cada panel adicional.
+Android calcula estas cantidades automáticamente desde `N`, las muestra en el formulario y permite vincular cada línea a un producto activo del catálogo. La generación no depende de un botón de cálculo independiente ni vuelve a solicitar `N`.
 
-### 7.3. Catálogo y costes
+El coste unitario se toma del catálogo al generar la previsión. Si no existe producto compatible, el Ingeniero debe seleccionar una equivalencia válida; nunca asignar precio inventado.
 
-Cada material calculado debe vincularse a un producto específico del catálogo de consumibles. El coste unitario corresponde al precio vigente del producto al generar la previsión. Para soporte se muestra una línea genérica cuya valoración utiliza el mayor coste unitario entre productos del catálogo marcados como material de soporte. El Ingeniero puede ajustar manualmente productos y cantidades.
+Cada línea conserva cantidad calculada y cantidad final. Un ajuste manual no sobrescribe el cálculo original. Registrar autor, fecha y motivo del ajuste. Al cambiar `N`, recalcular cantidad calculada y conservar el ajuste manual hasta que el Ingeniero lo retire o actualice explícitamente.
 
-### 7.4. Alcance de la previsión
+### 7.4. Alcance
 
-La puesta a tierra queda fuera de esta previsión automática. Sus materiales se calculan posteriormente durante el registro de consumo real.
+Estas reglas sustituyen fórmulas previas de expansores, tornillos y soporte. No aplicar reglas de tipo de techo, soldadura ni multiplicadores por paneles adicionales a estos cálculos, salvo nueva decisión de negocio documentada.
 
-La previsión no determina consumo real ni genera cargos. Los ajustes manuales del Ingeniero deben conservar autoría e historial. El Operador puede registrar necesidades adicionales como consumibles del trabajo cuando este esté en curso, sin modificar la previsión inicial.
-
+La previsión no determina consumo real ni genera cargos. Los materiales aportados por el cliente no se imputan como coste Solux. El Operador registra necesidades adicionales como consumo real durante ejecución, sin modificar previsión inicial.
 ## 8. Consumo real y trazabilidad
 
 La previsión y el consumo real son registros distintos.
