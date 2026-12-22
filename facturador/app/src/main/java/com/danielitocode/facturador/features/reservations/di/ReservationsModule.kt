@@ -217,6 +217,7 @@ val reservationsModule = module {
             getSessionUser = get(),
             getWorkAccess = get(),
             hasJobActionPermission = get(),
+            getFreshExchange = get(),
             onClosed = onClosed
         )
     }
