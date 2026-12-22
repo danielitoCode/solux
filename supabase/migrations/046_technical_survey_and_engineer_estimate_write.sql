@@ -40,10 +40,14 @@ begin
      or not (p_survey_data ?& array['panel_count','base_count','roof_type','welding_required','support_beam'])
      or jsonb_typeof(p_survey_data->'panel_count') is distinct from 'number'
      or jsonb_typeof(p_survey_data->'base_count') is distinct from 'number'
-     or (p_survey_data->>'panel_count')::numeric <= 0
-     or (p_survey_data->>'panel_count')::numeric <> trunc((p_survey_data->>'panel_count')::numeric)
-     or (p_survey_data->>'base_count')::numeric <= 0
-     or (p_survey_data->>'base_count')::numeric <> trunc((p_survey_data->>'base_count')::numeric)
+     or case when jsonb_typeof(p_survey_data->'panel_count') = 'number'
+          then (p_survey_data->>'panel_count')::numeric <= 0
+            or (p_survey_data->>'panel_count')::numeric <> trunc((p_survey_data->>'panel_count')::numeric)
+          else true end
+     or case when jsonb_typeof(p_survey_data->'base_count') = 'number'
+          then (p_survey_data->>'base_count')::numeric <= 0
+            or (p_survey_data->>'base_count')::numeric <> trunc((p_survey_data->>'base_count')::numeric)
+          else true end
      or jsonb_typeof(p_survey_data->'roof_type') is distinct from 'string'
      or p_survey_data->>'roof_type' not in ('CONCRETE','ZINC','FIBERCEMENT','OTHER')
      or jsonb_typeof(p_survey_data->'welding_required') is distinct from 'boolean'
