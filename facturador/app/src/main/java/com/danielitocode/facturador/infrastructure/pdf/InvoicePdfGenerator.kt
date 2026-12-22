@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.danielitocode.facturador.features.reservations.domain.entities.CloseoutPreview
+import com.danielitocode.facturador.features.reservations.domain.entities.JobCloseout
 import com.danielitocode.facturador.features.reservations.domain.entities.CustomerProvidedMaterial
 import com.danielitocode.facturador.features.reservations.domain.entities.JobLaborLine
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
@@ -214,7 +215,8 @@ class InvoicePdfGenerator {
 
     private inner class InvoicePage(
         private val document: PdfDocument,
-        private val branding: InvoiceBranding
+        private val branding: InvoiceBranding,
+        private val closeout: JobCloseout
     ) {
         private val width = 595
         private val height = 842
@@ -272,7 +274,10 @@ class InvoicePdfGenerator {
             val bottom1 = metaBlock(col1, "CLIENTE", listOf(reservation.customerName, reservation.customerEmail, reservation.customerPhone), 160f, top)
             val bottom2 = metaBlock(col2, "FACTURA / TRABAJO", listOf(closeoutId.take(8).uppercase(Locale.US), reservation.trackingCode, reservation.serviceCategory, reservation.address), 155f, top)
             val bottom3 = metaBlock(col3, "FECHA DE EMISIÓN", listOf(formatDate(closedAt), "Referencia:", reservation.id), 155f, top)
-            y = maxOf(bottom1, bottom2, bottom3) + 10f\n            ensure(30f)\n            drawWrapped("Tasa de cierre: ${closeout.exchangeRate} CUP/USD · ${closeout.exchangeRateAt} · ${closeout.exchangeRateSource}", left, y + 10f, right - left, muted, 11f)\n            y += 23f
+            y = maxOf(bottom1, bottom2, bottom3) + 10f
+            ensure(30f)
+            drawWrapped("Tasa de cierre: ${closeout.exchangeRate} CUP/USD · ${closeout.exchangeRateAt} · ${closeout.exchangeRateSource}", left, y + 10f, right - left, muted, 11f)
+            y += 23f
         }
 
         private fun metaBlock(x: Float, label: String, values: List<String>, maxWidth: Float, top: Float): Float {
@@ -327,7 +332,13 @@ class InvoicePdfGenerator {
             }
             lines.forEach { item ->
                 val description = if (item.notes.isBlank()) "Material: ${item.productName}" else "Material: ${item.productName} · ${item.notes}"
-                val rate = requireNotNull(closeout.exchangeRate)\n                val unitUsd = item.unitCost / rate\n                val totalUsd = item.lineTotal / rate\n                billRow(description, "${formatQty(item.quantity)} ${item.unit}", "CUP ${moneyNumber(item.unitCost)}", "CUP ${moneyNumber(item.lineTotal)}")\n                ensure(18f)\n                (canvas ?: return).drawText("Equivalente USD: ${money(totalUsd)} · unitario ${money(unitUsd)}", left + 8f, y + 10f, muted)\n                y += 15f
+                val rate = requireNotNull(closeout.exchangeRate)
+                val unitUsd = item.unitCost / rate
+                val totalUsd = item.lineTotal / rate
+                billRow(description, "${formatQty(item.quantity)} ${item.unit}", "CUP ${moneyNumber(item.unitCost)}", "CUP ${moneyNumber(item.lineTotal)}")
+                ensure(18f)
+                (canvas ?: return).drawText("Equivalente USD: ${money(totalUsd)} · unitario ${money(unitUsd)}", left + 8f, y + 10f, muted)
+                y += 15f
             }
         }
 
@@ -465,7 +476,10 @@ class InvoicePdfGenerator {
             value.take(10)
         }
 
-        private fun moneyNumber(value: Double): String =\n            NumberFormat.getNumberInstance(Locale("es", "CU")).format(value)\n\n        private fun formatQty(value: Double): String =
+        private fun moneyNumber(value: Double): String =
+            NumberFormat.getNumberInstance(Locale("es", "CU")).format(value)
+
+        private fun formatQty(value: Double): String =
             NumberFormat.getNumberInstance(Locale.US).format(value)
     }
 }
