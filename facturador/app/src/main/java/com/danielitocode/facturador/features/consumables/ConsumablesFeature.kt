@@ -57,7 +57,10 @@ data class ConsumableProductDto(
     @SerialName("default_markup_percent") val defaultMarkupPercent: Double = 0.0,
     val currency: String = "CUP",
     @SerialName("is_active") val isActive: Boolean = true,
-    @SerialName("is_support_material") val isSupportMaterial: Boolean = false
+    @SerialName("is_support_material") val isSupportMaterial: Boolean = false,
+    @SerialName("created_by") val createdBy: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = ""
 )
 
 @Serializable
@@ -84,7 +87,8 @@ data class ConsumablePriceReportDto(
     @SerialName("observed_at") val observedAt: String,
     @SerialName("evidence_url") val evidenceUrl: String? = null,
     val notes: String = "",
-    @SerialName("reported_by") val reportedBy: String
+    @SerialName("reported_by") val reportedBy: String,
+    @SerialName("created_at") val createdAt: String = ""
 )
 
 @Serializable
