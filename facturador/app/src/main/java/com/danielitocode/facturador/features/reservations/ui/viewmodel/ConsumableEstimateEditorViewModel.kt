@@ -172,9 +172,9 @@ class ConsumableEstimateEditorViewModel(
                         laborFinalAmount = estimate.labor?.finalAmount ?: BigDecimal.ZERO,
                         surveyPanels = estimate.labor?.panelCount?.toString() ?: it.surveyPanels,
                         surveyBases = estimate.labor?.panelCount?.toString() ?: it.surveyBases,
-                        surveyDirty = estimate.labor?.panelCount?.let { count ->
+                        surveyDirty = it.surveyDirty || (estimate.labor?.panelCount?.let { count ->
                             it.surveyRoof.isBlank() || it.surveyPanels != count.toString()
-                        } ?: it.surveyDirty,
+                        } ?: false),
                         customerMaterials = estimate.customerProvidedMaterials
                     )
                 }
