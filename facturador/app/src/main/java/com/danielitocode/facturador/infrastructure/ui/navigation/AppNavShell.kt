@@ -37,6 +37,7 @@ import com.danielitocode.facturador.features.auth.domain.usecases.HasFeatureUseC
 import com.danielitocode.facturador.features.auth.domain.usecases.ObservePermissionRevisionUseCase
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogEditorRoute
 import com.danielitocode.facturador.features.catalog.ui.screen.CatalogListRoute
+import com.danielitocode.facturador.features.consumables.ConsumablesRoute
 import com.danielitocode.facturador.features.finance.ui.screen.ChargeDetailRoute
 import com.danielitocode.facturador.features.finance.ui.screen.FinanceListRoute
 import com.danielitocode.facturador.features.finance.ui.screen.InvoiceHistoryRoute
@@ -74,6 +75,7 @@ private val TopLevelSaver = Saver<AppDestination.TopLevel, String>(
 @Composable
 fun AppNavShell(
     userDisplayName: String,
+    currentUserId: String,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     hasFeature: HasFeatureUseCase = koinInject(),
@@ -175,6 +177,7 @@ fun AppNavShell(
                         if (hasFeature.canOpen(AppDestination.TopLevel.Catalog)) {
                             CatalogNavHost(
                                 backStack = catalogBackStack,
+                                currentUserId = currentUserId,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
@@ -361,6 +364,7 @@ private fun ProjectsNavHost(
 @Composable
 private fun CatalogNavHost(
     backStack: SnapshotStateList<AppDestination>,
+    currentUserId: String,
     modifier: Modifier = Modifier
 ) {
     val listDetailStrategy = rememberListDetailSceneStrategy<AppDestination>()
@@ -391,7 +395,18 @@ private fun CatalogNavHost(
                             backStack.removeAt(backStack.lastIndex)
                         }
                         backStack.add(AppDestination.CatalogItemEditor(null))
+                    },
+                    onOpenConsumables = {
+                        if (backStack.lastOrNull() != AppDestination.Consumables) {
+                            backStack.add(AppDestination.Consumables)
+                        }
                     }
+                )
+            }
+            entry<AppDestination.Consumables>(metadata = ListDetailSceneStrategy.detailPane()) {
+                ConsumablesRoute(
+                    currentUserId = currentUserId,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
                 )
             }
             entry<AppDestination.CatalogItemEditor>(
