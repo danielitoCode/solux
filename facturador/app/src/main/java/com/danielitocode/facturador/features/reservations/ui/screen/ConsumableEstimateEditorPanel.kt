@@ -60,7 +60,8 @@ fun ConsumableEstimateEditorPanel(
     viewModel: ConsumableEstimateEditorViewModel = koinViewModel(parameters = { parametersOf(reservationId) })
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
+    val money = remember { NumberFormat.getNumberInstance(Locale("es", "CU")) }
+    val usdMoney = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
     val forecastRoof = state.surveyRoof.takeIf { it.isNotBlank() }
         ?.let { runCatching { ForecastRoofType.valueOf(it) }.getOrNull() }
     val panelCount = state.surveyPanels.toIntOrNull()?.takeIf { it > 0 }
@@ -203,7 +204,7 @@ fun ConsumableEstimateEditorPanel(
             }
 
             Text(
-                text = "Consumibles previstos",
+                text = "Consumibles previstos · CUP",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -227,7 +228,7 @@ fun ConsumableEstimateEditorPanel(
                     SoluxTextField(
                         value = state.estimatedUnitCost,
                         onValueChange = viewModel::onUnitCostChange,
-                        label = "Costo unitario estimado",
+                        label = "Costo unitario estimado (CUP)",
                         modifier = Modifier.weight(1f),
                         enabled = !state.isSaving,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -290,15 +291,17 @@ fun ConsumableEstimateEditorPanel(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 EstimateTotalRow(
                     label = "Mano de obra",
-                    amount = money.format(state.laborFinalAmount)
+                    amount = usdMoney.format(state.laborFinalAmount)
                 )
                 EstimateTotalRow(
                     label = "Consumibles previstos",
-                    amount = money.format(state.estimatedTotal)
+                    amount = "CUP ${money.format(state.estimatedTotal)}"
                 )
                 EstimateTotalRow(
                     label = "Presupuesto estimado combinado",
-                    amount = money.format(state.combinedEstimatedTotal)
+                    amount = state.usdCupRate?.let { rate ->
+                        "USD ${usdMoney.format(state.laborFinalAmount.add(state.estimatedTotal.divide(rate, 2, java.math.RoundingMode.HALF_UP)))} · CUP ${money.format(state.laborFinalAmount.multiply(rate).add(state.estimatedTotal))}"
+                    } ?: "Tasa USD/CUP no disponible"
                 )
             }
 
@@ -453,7 +456,7 @@ private fun ForecastMaterialSuggestionRow(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("${label}: ${material.quantity.toPlainString()} ${material.unit}", style = MaterialTheme.typography.bodyMedium)
         CatalogProductPicker(
-            selectedLabel = selected?.let { "${it.name} · ${money.format(it.defaultCost)}/${it.unit}" },
+            selectedLabel = selected?.let { "${it.name} · CUP ${money.format(it.defaultCost)}/${it.unit}" },
             options = options.map { it.id to "${it.name} · ${it.unit}" },
             enabled = enabled,
             onSelect = onSelect
@@ -527,12 +530,12 @@ private fun ConsumableEstimateRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(estimate.description, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = "${estimate.quantity.toPlainString()} ${estimate.unit} × ${money.format(estimate.estimatedUnitCost)}",
+                    text = "${estimate.quantity.toPlainString()} ${estimate.unit} × CUP ${money.format(estimate.estimatedUnitCost)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Estimado: ${money.format(estimate.estimatedTotalCost)}",
+                    text = "Estimado: CUP ${money.format(estimate.estimatedTotalCost)}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
