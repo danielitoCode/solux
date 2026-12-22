@@ -191,8 +191,7 @@ class ConsumableEstimateEditorViewModel(
     fun saveSurvey() {
         val state = _uiState.value
         val panels = state.surveyPanels.toIntOrNull()
-        val bases = state.surveyBases.toIntOrNull()
-        if (!state.canSaveSurvey || panels == null || panels <= 0 || bases == null || bases <= 0 ||
+        if (!state.canSaveSurvey || panels == null || panels <= 0 ||
             state.surveyRoof !in setOf("CONCRETE", "ZINC", "FIBERCEMENT", "OTHER") ||
             state.surveyWelding == null ||
             (state.surveyRoof == "ZINC" && state.surveyBeam == null)
