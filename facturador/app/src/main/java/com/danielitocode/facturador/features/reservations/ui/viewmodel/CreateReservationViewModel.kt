@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.time.LocalDate
 
 data class CreateReservationUiState(
     val customerName: String = "",
@@ -46,6 +47,11 @@ class CreateReservationViewModel(
     fun save(onCreated: (String) -> Unit) {
         val form = _uiState.value
         if (form.isSaving) return
+        val validDate = runCatching { LocalDate.parse(form.preferredDate.trim()) }.isSuccess
+        if (!validDate) {
+            _uiState.update { it.copy(errorMessage = "Fecha inválida. Usa formato AAAA-MM-DD.") }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null) }
             val result = createReservation(
