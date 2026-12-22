@@ -128,7 +128,7 @@ class JobCloseoutViewModel(
                 notes = state.notes,
                 materialsConfirmed = state.materialsConfirmed,
                 exchangeRate = exchange.usdReference,
-                exchangeRateAt = exchange.updatedAt,
+                exchangeRateAt = java.time.Instant.now().toString(),
                 exchangeRateSource = exchange.source
             ).onSuccess { write ->
                 _uiState.update {
