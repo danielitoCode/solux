@@ -82,6 +82,7 @@ where p.is_active = true
 on conflict (user_id, feature_key) do update
 set can_read = true, can_write = true, revoked_at = null, expires_at = null;
 
+revoke all on public.consumable_products from anon;
 revoke all on public.consumable_price_reports from anon;
 grant select, insert on public.consumable_price_reports to authenticated;
 grant select, insert on public.consumable_products to authenticated;
