@@ -38,10 +38,10 @@ class CreateReservationUseCase(
     private val hasJobActionPermission: HasJobActionPermissionUseCase
 ) {
     suspend operator fun invoke(input: CreateReservationInput): Result<SyncWrite<Reservation>> {
-        val admin = getSessionUser().getOrNull()?.let {
-            it.isActive && it.role == UserRole.ADMIN
-        } == true
-        if (!admin || !hasJobActionPermission("jobs.create")) {
+        val user = getSessionUser().getOrNull()
+        val allowedRole = user?.isActive == true &&
+            user.role in setOf(UserRole.ADMIN, UserRole.ENGINEER)
+        if (!allowedRole || !hasJobActionPermission("jobs.create")) {
             return Result.failure(IllegalAccessException("Permiso jobs.create requerido para crear trabajos."))
         }
         return repository.create(input)
