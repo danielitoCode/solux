@@ -37,7 +37,7 @@ class InvoicePdfGenerator {
         output.parentFile?.mkdirs()
         val document = PdfDocument()
         try {
-            val page = InvoicePage(document, branding)
+            val page = InvoicePage(document, branding, closeout)
             page.header(reservation, closeout.id, closeout.closedAt)
             page.section("Detalle de mano de obra registrada")
             page.laborTable(preview.labor.filter { it.status != "cancelled" })
@@ -272,7 +272,7 @@ class InvoicePdfGenerator {
             val bottom1 = metaBlock(col1, "CLIENTE", listOf(reservation.customerName, reservation.customerEmail, reservation.customerPhone), 160f, top)
             val bottom2 = metaBlock(col2, "FACTURA / TRABAJO", listOf(closeoutId.take(8).uppercase(Locale.US), reservation.trackingCode, reservation.serviceCategory, reservation.address), 155f, top)
             val bottom3 = metaBlock(col3, "FECHA DE EMISIÓN", listOf(formatDate(closedAt), "Referencia:", reservation.id), 155f, top)
-            y = maxOf(bottom1, bottom2, bottom3) + 10f
+            y = maxOf(bottom1, bottom2, bottom3) + 10f\n            ensure(30f)\n            drawWrapped("Tasa de cierre: ${closeout.exchangeRate} CUP/USD · ${closeout.exchangeRateAt} · ${closeout.exchangeRateSource}", left, y + 10f, right - left, muted, 11f)\n            y += 23f
         }
 
         private fun metaBlock(x: Float, label: String, values: List<String>, maxWidth: Float, top: Float): Float {
@@ -327,7 +327,7 @@ class InvoicePdfGenerator {
             }
             lines.forEach { item ->
                 val description = if (item.notes.isBlank()) "Material: ${item.productName}" else "Material: ${item.productName} · ${item.notes}"
-                billRow(description, "${formatQty(item.quantity)} ${item.unit}", money(item.unitCost), money(item.lineTotal))
+                val rate = requireNotNull(closeout.exchangeRate)\n                val unitUsd = item.unitCost / rate\n                val totalUsd = item.lineTotal / rate\n                billRow(description, "${formatQty(item.quantity)} ${item.unit}", "CUP ${moneyNumber(item.unitCost)}", "CUP ${moneyNumber(item.lineTotal)}")\n                ensure(18f)\n                (canvas ?: return).drawText("Equivalente USD: ${money(totalUsd)} · unitario ${money(unitUsd)}", left + 8f, y + 10f, muted)\n                y += 15f
             }
         }
 
@@ -379,7 +379,7 @@ class InvoicePdfGenerator {
             (canvas ?: return).drawText("Estado de pago: Consultar Finanzas", left, y, bold)
             y += 14f
             drawWrapped(
-                "Esta factura acredita el cargo registrado, no el pago. Los pagos se registran en Finanzas.",
+                "Importes de consumibles expresados en CUP y equivalencia USD calculada con tasa congelada al cierre. Mano de obra y cargos adicionales facturados en USD. Esta factura acredita el cargo registrado, no el pago. Los pagos se registran en Finanzas.",
                 left, y, right - left, muted, 12f
             )
             finishPage()
@@ -465,7 +465,7 @@ class InvoicePdfGenerator {
             value.take(10)
         }
 
-        private fun formatQty(value: Double): String =
+        private fun moneyNumber(value: Double): String =\n            NumberFormat.getNumberInstance(Locale("es", "CU")).format(value)\n\n        private fun formatQty(value: Double): String =
             NumberFormat.getNumberInstance(Locale.US).format(value)
     }
 }
