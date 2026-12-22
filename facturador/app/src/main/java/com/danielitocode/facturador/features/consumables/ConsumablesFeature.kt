@@ -36,6 +36,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
 
 @Serializable
 data class ConsumableProductDto(
@@ -103,6 +104,14 @@ class ConsumablesRepository(
         return client.from("consumable_products").insert(row) { select() }.decodeSingle()
     }
 
+    suspend fun priceReports(productId: String): List<ConsumablePriceReportDto> {
+        clientProvider.assertConfigured()
+        return client.from("consumable_price_reports").select {
+            filter { eq("product_id", productId) }
+            order("observed_at", Order.DESCENDING)
+        }.decodeList()
+    }
+
     suspend fun createPriceReport(row: ConsumablePriceReportInsert): ConsumablePriceReportDto {
         clientProvider.assertConfigured()
         return client.from("consumable_price_reports").insert(row) { select() }.decodeSingle()
@@ -111,6 +120,7 @@ class ConsumablesRepository(
 
 data class ConsumablesUiState(
     val products: List<ConsumableProductDto> = emptyList(),
+    val reports: List<ConsumablePriceReportDto> = emptyList(),
     val loading: Boolean = false,
     val saving: Boolean = false,
     val message: String? = null
@@ -142,11 +152,19 @@ class ConsumablesViewModel(
         }
     }
 
+    fun loadPriceReports(productId: String) {
+        viewModelScope.launch {
+            runCatching { repository.priceReports(productId) }
+                .onSuccess { rows -> mutableState.update { it.copy(reports = rows) } }
+                .onFailure { e -> mutableState.update { it.copy(message = e.message ?: "No se pudo cargar historial") } }
+        }
+    }
+
     fun createPriceReport(row: ConsumablePriceReportInsert) {
         viewModelScope.launch {
             mutableState.update { it.copy(saving = true, message = null) }
             runCatching { repository.createPriceReport(row) }
-                .onSuccess { mutableState.update { it.copy(saving = false, message = "Reporte de precio registrado") } }
+                .onSuccess { report -> mutableState.update { it.copy(reports = listOf(report) + it.reports, saving = false, message = "Reporte de precio registrado") } }
                 .onFailure { e -> mutableState.update { it.copy(saving = false, message = e.message ?: "No se pudo registrar el reporte") } }
         }
     }
@@ -192,7 +210,7 @@ fun ConsumablesRoute(
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         Text("${item.category} · ${item.unit} · ${item.defaultCost} ${item.currency}")
                         item.sku?.let { Text("SKU: $it") }
-                        TextButton(onClick = { reportProductId = item.id; reportProductName = item.name }) {
+                        TextButton(onClick = { reportProductId = item.id; reportProductName = item.name; viewModel.loadPriceReports(item.id) }) {
                             Text("Seleccionar para reporte")
                         }
                     }
@@ -209,7 +227,7 @@ fun ConsumablesRoute(
         OutlinedTextField(description, { description = it }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(cost, { cost = it }, label = { Text("Coste inicial (CUP)") }, modifier = Modifier.fillMaxWidth())
         Button(
-            enabled = name.isNotBlank() && cost.toDoubleOrNull() != null && !state.saving,
+            enabled = name.isNotBlank() && (cost.toDoubleOrNull()?.let { it >= 0.0 } == true) && !state.saving,
             onClick = {
                 viewModel.createProduct(ConsumableProductInsert(
                     name = name.trim(), sku = sku.trim().ifBlank { null }, category = category.trim(),
@@ -231,7 +249,7 @@ fun ConsumablesRoute(
         OutlinedTextField(evidenceUrl, { evidenceUrl = it }, label = { Text("URL evidencia (opcional)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
         Button(
-            enabled = reportProductId.isNotBlank() && provider.isNotBlank() && reportPrice.toDoubleOrNull() != null &&
+            enabled = reportProductId.isNotBlank() && provider.isNotBlank() && (reportPrice.toDoubleOrNull()?.let { it > 0.0 } == true) &&
                 !state.saving,
             onClick = {
                 viewModel.createPriceReport(ConsumablePriceReportInsert(
@@ -244,5 +262,12 @@ fun ConsumablesRoute(
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Guardar reporte") }
+        if (state.reports.isNotEmpty()) {
+            Text("Historial de precios", style = MaterialTheme.typography.titleSmall)
+            state.reports.forEach { report ->
+                Text("${report.provider}: ${report.price} CUP · ${report.observedAt}")
+                if (report.notes.isNotBlank()) Text(report.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
