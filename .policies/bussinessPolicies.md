@@ -315,3 +315,13 @@ No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Andr
 - Recomendar facturar en USD los factores cuyo precio de origen sea USD para evitar incidencias por conversión.
 - La factura final se calcula al confirmar cierre, con cantidades y costes reales. Captura una tasa nueva vigente en ese momento, independiente de la previsión. La factura conserva importes de origen y equivalentes calculados con su propio snapshot.
 - Si no se obtiene una tasa válida y actual para generar un documento con equivalencias, no presentar equivalencias calculadas con una tasa antigua como actuales. No convertir usando tasa cero, nula ni implícita.
+
+## 13. Catálogo de consumibles y reportes de precios
+
+- Administrador, Ingeniero y Operador pueden consultar el catálogo de consumibles desde Android.
+- Los tres roles pueden registrar nuevos consumibles. Cada registro conserva nombre, SKU opcional, categoría, unidad, descripción, coste inicial en CUP, estado y autor.
+- Consumibles y reportes de precios del mercado interno se expresan exclusivamente en CUP. No aceptar USD en estos registros.
+- Los tres roles pueden registrar reportes de precio asociados a un consumible concreto. Cada reporte conserva proveedor, precio, moneda CUP, fecha de observación, autor, notas y evidencia opcional.
+- Los reportes son históricos y append-only: registrar un nuevo precio no sobrescribe reportes anteriores.
+- El coste de catálogo y el reporte de precio son datos distintos. Registrar un reporte no modifica automáticamente el coste base del consumible ni previsiones ya guardadas.
+- Backend aplica permisos mediante RLS. La interfaz Android no sustituye autorización backend.
