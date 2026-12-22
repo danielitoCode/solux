@@ -7,7 +7,8 @@ data class JobsListUiState(
     val isLoading: Boolean = true,
     val items: List<Reservation> = emptyList(),
     val errorMessage: String? = null,
-    val isRefreshing: Boolean = false
+    val isRefreshing: Boolean = false,
+    val canCreateReservation: Boolean = false
 )
 
 data class JobDetailUiState(
