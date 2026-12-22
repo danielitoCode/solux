@@ -27,11 +27,21 @@ data class CustomerQuotation(
     val sharedAt: String? = null,
     val sharedVia: String? = null
 ) {
-    val materialsTotal: BigDecimal
-        get() = lines.fold(BigDecimal.ZERO) { total, line -> total.add(line.total) }
+    val materialsTotalCup: BigDecimal
+        get() = lines.filter { it.currency == "CUP" }.fold(BigDecimal.ZERO) { total, line -> total.add(line.total) }
 
     val materialsTotalUsd: BigDecimal
-        get() = exchangeRate?.takeIf { it > BigDecimal.ZERO }?.let { materialsTotal.divide(it, 2, java.math.RoundingMode.HALF_UP) } ?: BigDecimal.ZERO
+        get() {
+            val usdLines = lines.filter { it.currency == "USD" }
+                .fold(BigDecimal.ZERO) { total, line -> total.add(line.total) }
+            val cupInUsd = exchangeRate?.takeIf { it > BigDecimal.ZERO }?.let {
+                materialsTotalCup.divide(it, 2, java.math.RoundingMode.HALF_UP)
+            } ?: BigDecimal.ZERO
+            return usdLines.add(cupInUsd)
+        }
+
+    val materialsTotal: BigDecimal
+        get() = materialsTotalCup
 
     val total: BigDecimal get() = laborAmount.add(materialsTotalUsd)
 
