@@ -103,6 +103,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun JobsListRoute(
     onOpenJob: (String) -> Unit,
+    onCreateReservation: () -> Unit,
     viewModel: JobsListViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,8 +112,10 @@ fun JobsListRoute(
         isRefreshing = state.isRefreshing,
         items = state.items,
         errorMessage = state.errorMessage,
+        canCreateReservation = state.canCreateReservation,
         onRefresh = viewModel::refresh,
-        onOpenJob = onOpenJob
+        onOpenJob = onOpenJob,
+        onCreateReservation = onCreateReservation
     )
 }
 
@@ -125,8 +128,10 @@ fun JobsListScreen(
     isRefreshing: Boolean,
     items: List<Reservation>,
     errorMessage: String?,
+    canCreateReservation: Boolean,
     onRefresh: () -> Unit,
     onOpenJob: (String) -> Unit,
+    onCreateReservation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -163,6 +168,11 @@ fun JobsListScreen(
                     }
                 },
                 actions = {
+                    if (canCreateReservation) {
+                        TextButton(onClick = onCreateReservation) {
+                            Text("Nueva reserva")
+                        }
+                    }
                     RefreshButton(
                         isRefreshing = isRefreshing,
                         enabled = !isLoading && !isRefreshing,
