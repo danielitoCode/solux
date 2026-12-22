@@ -140,6 +140,9 @@ class ReservationWorkRemoteDataSource(
                 put("p_other_charge", input.otherCharge)
                 if (input.notes != null) put("p_notes", input.notes) else put("p_notes", JsonNull)
                 put("p_confirm_materials", input.materialsConfirmed)
+                put("p_exchange_rate", input.exchangeRate)
+                put("p_exchange_rate_at", input.exchangeRateAt)
+                put("p_exchange_rate_source", input.exchangeRateSource)
             }
         )
     }
