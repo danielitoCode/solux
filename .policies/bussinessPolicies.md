@@ -160,7 +160,7 @@ El formulario actual incluye, como mínimo:
 
 Los campos deben cargarse al reabrir la reserva y permitir guardar cambios sin generar previsión ni modificar el estado. La generación de previsión consume los datos guardados del levantamiento; no debe depender de valores temporales que se pierdan al cerrar la pantalla.
 
-El levantamiento puede guardarse parcialmente mientras la reserva esté en `pending` o `confirmed`. Requiere Ingeniero responsable y permisos `jobs.forecast.write` y `jobs.budget.write`. Al iniciar ejecución (`in_progress`) queda bloqueado para edición como levantamiento previo; necesidades posteriores se registran en consumo real. Reservas `completed` y `cancelled` son inmutables.
+El levantamiento puede guardarse y actualizarse mientras la reserva esté en `pending` o `confirmed`, una vez completos los campos obligatorios del formulario. Requiere Ingeniero responsable y permisos `jobs.forecast.write` y `jobs.budget.write`. Al iniciar ejecución (`in_progress`) queda bloqueado para edición como levantamiento previo; necesidades posteriores se registran en consumo real. Reservas `completed` y `cancelled` son inmutables.
 
 La tabla permite lectura de equipo; escritura exclusivamente mediante RPC con validación de permisos, asignación y estado. Guardar el levantamiento no confirma la reserva, no crea cargos y no registra consumo real.
 
