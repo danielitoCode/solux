@@ -199,7 +199,7 @@ private fun CloseoutPanelContent(
                     TotalsGrid(
                         items = listOf(
                             "Costo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(c.materialCost)}",
-                            "Venta materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(c.materialsCharge)} · ${money.format(c.materialsChargeUsd)}",
+                            "Venta materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(c.materialsCharge)} · ${c.exchangeRate?.let { money.format(c.materialsChargeUsd) } ?: "equivalencia histórica no disponible"}",
                             "Costo mano de obra" to money.format(c.laborCost),
                             "Cargo final (USD)" to money.format(c.totalCharge),
                             "Margen estimado (USD)" to money.format(c.estimatedMargin)
