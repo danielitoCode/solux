@@ -13,6 +13,7 @@ fun AppDestination.TopLevel.requiredFeature(): FeatureKey? = when (this) {
     AppDestination.TopLevel.Finance -> FeatureKey.FINANCE
     AppDestination.TopLevel.Projects -> FeatureKey.PROJECTS
     AppDestination.TopLevel.Catalog -> FeatureKey.CATALOG
+    AppDestination.TopLevel.Consumables -> FeatureKey.CONSUMABLES
     AppDestination.TopLevel.Account -> null
 }
 
