@@ -10,7 +10,10 @@ insert into public.job_action_permissions(user_id, action_key, grant_reason)
 select p.id, 'jobs.create', 'Habilitación de creación de reservas para Ingenieros'
 from public.profiles p
 where p.is_active = true
-  and p.operational_role = 'engineer'
+  and (
+    p.operational_role = 'engineer'
+    or (p.role = 'admin' and p.operational_role is null)
+  )
   and not exists (
     select 1 from public.job_action_permissions g
     where g.user_id = p.id
