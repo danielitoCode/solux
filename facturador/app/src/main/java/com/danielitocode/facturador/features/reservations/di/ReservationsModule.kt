@@ -4,6 +4,9 @@ import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUser
 import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.CustomerQuotationRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.repository.CustomerQuotationRepository
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.CustomerQuotationViewModel
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationWorkRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.repository.ReservationRepositoryImpl
 import com.danielitocode.facturador.features.reservations.data.repository.BusinessEstimateRepositoryImpl
@@ -57,6 +60,8 @@ import org.koin.dsl.module
 val reservationsModule = module {
     single { ReservationRemoteDataSource(clientProvider = get()) }
     single { BusinessEstimateRemoteDataSource(clientProvider = get()) }
+    single { CustomerQuotationRemoteDataSource(clientProvider = get()) }
+    single { CustomerQuotationRepository(remote = get()) }
     single { ReservationWorkRemoteDataSource(clientProvider = get()) }
 
     single { get<FacturadorDatabase>().reservationCacheDao() }
@@ -121,6 +126,16 @@ val reservationsModule = module {
     factory { CancelJobFinancialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
 
     viewModel { JobsListViewModel(getIncomingJobs = get(), hasJobActionPermission = get()) }
+    viewModel { (reservationId: String) ->
+        CustomerQuotationViewModel(
+            reservationId = reservationId,
+            repository = get(),
+            getEstimate = get(),
+            getReservation = get(),
+            getSessionUser = get(),
+            hasJobActionPermission = get()
+        )
+    }
     viewModel { (reservationId: String) ->
         LaborEstimateEditorViewModel(
             reservationId = reservationId,
