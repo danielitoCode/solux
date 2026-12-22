@@ -31,10 +31,16 @@ class CloseJobUseCase(
         laborCharge: Double,
         otherCharge: Double,
         notes: String,
-        materialsConfirmed: Boolean
+        materialsConfirmed: Boolean,
+        exchangeRate: Double,
+        exchangeRateAt: String,
+        exchangeRateSource: String
     ): Result<SyncWrite<Unit>> = runCatching {
         requireAssignedEngineer(getSessionUser, hasJobActionPermission, getWorkAccess, reservationId, "jobs.close")
         require(materialsConfirmed) { "Debes confirmar consumo real de materiales antes del cierre." }
+        require(exchangeRate.isFinite() && exchangeRate > 0.0 && exchangeRateAt.isNotBlank() && exchangeRateSource == "DIRECTORIO_CUBANO") {
+            "Tasa USD/CUP de cierre inválida. Actualiza la tasa antes de cerrar."
+        }
         require(laborCharge >= 0.0 && otherCharge >= 0.0) {
             "Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos."
         }
@@ -46,7 +52,10 @@ class CloseJobUseCase(
                 otherCharge = otherCharge,
                 notes = notes.trim(),
                 operationKey = UUID.randomUUID().toString(),
-                materialsConfirmed = materialsConfirmed
+                materialsConfirmed = materialsConfirmed,
+                exchangeRate = exchangeRate,
+                exchangeRateAt = exchangeRateAt,
+                exchangeRateSource = exchangeRateSource
             )
         ).getOrThrow()
     }
