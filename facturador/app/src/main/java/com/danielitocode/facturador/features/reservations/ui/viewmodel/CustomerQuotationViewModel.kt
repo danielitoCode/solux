@@ -1,0 +1,174 @@
+package com.danielitocode.facturador.features.reservations.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.danielitocode.facturador.features.auth.domain.entities.UserRole
+import com.danielitocode.facturador.features.auth.domain.usecases.GetSessionUserUseCase
+import com.danielitocode.facturador.features.auth.domain.usecases.HasJobActionPermissionUseCase
+import com.danielitocode.facturador.features.reservations.data.repository.CustomerQuotationRepository
+import com.danielitocode.facturador.features.reservations.domain.entities.CustomerQuotation
+import com.danielitocode.facturador.features.reservations.domain.entities.CustomerQuotationLine
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetBusinessEstimateUseCase
+import com.danielitocode.facturador.features.reservations.domain.usecases.GetReservationByIdUseCase
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+
+data class CustomerQuotationUiState(
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val canWrite: Boolean = false,
+    val canShare: Boolean = false,
+    val quotation: CustomerQuotation? = null,
+    val recipient: String = "",
+    val includesBreakdown: Boolean = true,
+    val laborAmount: String = "0",
+    val errorMessage: String? = null,
+    val successMessage: String? = null
+)
+
+class CustomerQuotationViewModel(
+    private val reservationId: String,
+    private val repository: CustomerQuotationRepository,
+    private val getEstimate: GetBusinessEstimateUseCase,
+    private val getReservation: GetReservationByIdUseCase,
+    private val getSessionUser: GetSessionUserUseCase,
+    private val hasJobActionPermission: HasJobActionPermissionUseCase
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(CustomerQuotationUiState())
+    val uiState: StateFlow<CustomerQuotationUiState> = _uiState.asStateFlow()
+
+    init { load() }
+
+    fun load() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val user = getSessionUser().getOrNull()
+            val reservation = getReservation(reservationId).getOrNull()
+            val allowedRole = user?.isActive == true &&
+                (user.role == UserRole.ADMIN || user.role == UserRole.ENGINEER)
+            val canWrite = allowedRole && hasJobActionPermission("jobs.quotation.write") &&
+                reservation?.status !in listOf(
+                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.COMPLETED,
+                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CANCELLED
+                )
+            val canShare = allowedRole && hasJobActionPermission("jobs.quotation.share")
+            if (!allowedRole || (!canWrite && !canShare)) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        canWrite = false,
+                        canShare = false,
+                        errorMessage = "Cotización disponible únicamente para Admin o Engineer con permisos."
+                    )
+                }
+                return@launch
+            }
+            val existing = runCatching { repository.get(reservationId) }.getOrNull()
+            val estimate = getEstimate(reservationId).getOrNull()
+            val draft = existing ?: estimate?.let { business ->
+                CustomerQuotation(
+                    reservationId = reservationId,
+                    recipient = reservation?.customerEmail.orEmpty(),
+                    includesBreakdown = true,
+                    laborAmount = business.labor?.finalAmount ?: BigDecimal.ZERO,
+                    lines = business.consumables.map { line ->
+                        CustomerQuotationLine(
+                            productId = line.productId,
+                            description = line.description,
+                            quantity = line.quantity,
+                            unit = line.unit,
+                            unitPrice = line.estimatedUnitCost,
+                            notes = line.notes
+                        )
+                    }
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    canWrite = canWrite,
+                    canShare = canShare,
+                    quotation = draft,
+                    recipient = draft?.recipient ?: reservation?.customerEmail.orEmpty(),
+                    includesBreakdown = draft?.includesBreakdown ?: true,
+                    laborAmount = draft?.laborAmount?.toPlainString() ?: "0",
+                    errorMessage = if (draft == null) "No se pudo cargar la previsión de negocio." else null
+                )
+            }
+        }
+    }
+
+    fun onRecipient(value: String) = _uiState.update { it.copy(recipient = value) }
+    fun onBreakdown(value: Boolean) = _uiState.update { it.copy(includesBreakdown = value) }
+    fun onLaborAmount(value: String) = _uiState.update { it.copy(laborAmount = value) }
+
+    fun onLinePrice(index: Int, value: String) {
+        val current = _uiState.value.quotation ?: return
+        val price = value.toBigDecimalOrNull() ?: return
+        if (price < BigDecimal.ZERO) return
+        val updated = current.lines.toMutableList()
+        if (index !in updated.indices) return
+        updated[index] = updated[index].copy(unitPrice = price)
+        _uiState.update { it.copy(quotation = current.copy(lines = updated)) }
+    }
+
+    fun save(): CustomerQuotation? {
+        val state = _uiState.value
+        if (!state.canWrite || state.isSaving) return null
+        val current = state.quotation ?: return null
+        val labor = state.laborAmount.toBigDecimalOrNull()
+        if (labor == null || labor < BigDecimal.ZERO) {
+            _uiState.update { it.copy(errorMessage = "Importe de mano de obra inválido.") }
+            return null
+        }
+        val quotation = current.copy(
+            recipient = state.recipient.trim(),
+            includesBreakdown = state.includesBreakdown,
+            laborAmount = labor
+        )
+        viewModelScope.launch {
+            if (!hasJobActionPermission("jobs.quotation.write")) {
+                _uiState.update { it.copy(errorMessage = "Permiso jobs.quotation.write requerido.") }
+                return@launch
+            }
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+            runCatching { repository.save(quotation) }
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            quotation = quotation,
+                            successMessage = "Cotización guardada. Importe preliminar, no factura."
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isSaving = false, errorMessage = error.message ?: "No se pudo guardar la cotización.")
+                    }
+                }
+        }
+        return quotation
+    }
+
+    fun recordShare(channel: String) {
+        val state = _uiState.value
+        if (!state.canShare || !hasJobActionPermission("jobs.quotation.share")) {
+            _uiState.update { it.copy(errorMessage = "Permiso jobs.quotation.share requerido.") }
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repository.recordShare(reservationId, channel, state.recipient.trim()) }
+                .onSuccess {
+                    _uiState.update { it.copy(successMessage = "Distribución registrada: $channel.") }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(errorMessage = error.message ?: "No se pudo registrar distribución.") }
+                }
+        }
+    }
+}
