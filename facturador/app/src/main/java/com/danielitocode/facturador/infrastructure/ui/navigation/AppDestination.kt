@@ -19,6 +19,9 @@ sealed interface AppDestination : NavKey {
         data object Catalog : TopLevel
 
         @Serializable
+        data object Consumables : TopLevel
+
+        @Serializable
         data object Account : TopLevel
     }
 
@@ -49,5 +52,6 @@ val TopLevelDestinations: List<AppDestination.TopLevel> = listOf(
     AppDestination.TopLevel.Finance,
     AppDestination.TopLevel.Projects,
     AppDestination.TopLevel.Catalog,
+    AppDestination.TopLevel.Consumables,
     AppDestination.TopLevel.Account
 )
