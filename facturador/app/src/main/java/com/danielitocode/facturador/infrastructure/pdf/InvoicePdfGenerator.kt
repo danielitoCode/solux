@@ -67,7 +67,7 @@ class InvoicePdfGenerator {
     }
 
 
-    /** PDF de cotización preliminar. No requiere cierre ni snapshot de consumo real. */
+    /** PDF de cotización preliminar con jerarquía visual y lenguaje orientado al cliente. */
     fun generateQuotation(
         filesDir: File,
         reservation: Reservation,
@@ -75,6 +75,12 @@ class InvoicePdfGenerator {
         userId: String,
         branding: InvoiceBranding = InvoiceBranding()
     ): File {
+        val rate = requireNotNull(quotation.exchangeRate?.takeIf { it > java.math.BigDecimal.ZERO }) {
+            "La cotización requiere una tasa USD/CUP vigente."
+        }
+        require(!quotation.exchangeRateAt.isNullOrBlank() && quotation.exchangeRateSource == "DIRECTORIO_CUBANO") {
+            "La cotización requiere fecha y fuente de tasa válidas."
+        }
         val output = File(
             File(File(filesDir, "quotations"), safeName(userId)),
             "Cotizacion_SOLUX_${safeName(reservation.trackingCode)}.pdf"
@@ -83,121 +89,236 @@ class InvoicePdfGenerator {
         val document = PdfDocument()
         val width = 595
         val height = 842
-        val margin = 42f
-        val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; color = 0xFF172033.toInt() }
-        val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = 0xFF667085.toInt() }
-        val bold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 11f
-            color = 0xFF172033.toInt()
+        val left = 42f
+        val right = 553f
+        val navy = 0xFF17324D.toInt()
+        val green = 0xFF1C7F33.toInt()
+        val gold = 0xFFF EBA13.toInt()
+        val ink = 0xFF253447.toInt()
+        val mutedColor = 0xFF667085.toInt()
+        val lineColor = 0xFFE4E9EF.toInt()
+        val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 9.5f
+            color = ink
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 8f
+            color = mutedColor
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 7.5f
+            color = mutedColor
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = 0.06f
+        }
+        val semibold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 10f
+            color = navy
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 20f
-            color = 0xFF172033.toInt()
+            textSize = 21f
+            color = navy
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val sectionTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 10f
+            color = navy
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 17f
+            color = navy
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         val currency = NumberFormat.getCurrencyInstance(Locale("es", "US"))
         var pageNumber = 0
         var page: PdfDocument.Page? = null
         var canvas: Canvas? = null
-        var y = 52f
+        var y = 48f
+
         fun newPage() {
             pageNumber++
             page = document.startPage(PdfDocument.PageInfo.Builder(width, height, pageNumber).create())
             canvas = page?.canvas
-            y = 52f
+            y = 48f
         }
         fun finishPage() {
             page?.let(document::finishPage)
             page = null
             canvas = null
         }
+        fun rule(color: Int = lineColor, stroke: Float = 0.8f) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; strokeWidth = stroke }
+            canvas?.drawLine(left, y, right, y, p)
+            y += 1f
+        }
         fun ensure(space: Float) {
             if (y + space <= 770f) return
             finishPage()
             newPage()
-            canvas?.drawText("COTIZACIÓN PRELIMINAR · CONTINUACIÓN", margin, y, bold)
-            y += 24f
+            canvas?.drawText("COTIZACIÓN PRELIMINAR · CONTINUACIÓN", left, y, sectionTitle)
+            y += 22f
         }
-        fun wrapped(value: String, maxWidth: Float = 500f) {
-            val c = canvas ?: return
-            var line = ""
-            value.split(Regex("\\s+")).forEach { word ->
-                val candidate = if (line.isEmpty()) word else "$line $word"
-                if (body.measureText(candidate) <= maxWidth || line.isEmpty()) line = candidate
+        fun wrapped(value: String, x: Float = left, maxWidth: Float = right - left, paint: Paint = body, lineHeight: Float = 13f) {
+            var current = ""
+            value.trim().split(Regex("\\s+")).filter(String::isNotBlank).forEach { word ->
+                val candidate = if (current.isEmpty()) word else "$current $word"
+                if (paint.measureText(candidate) <= maxWidth || current.isEmpty()) current = candidate
                 else {
-                    ensure(14f)
-                    canvas?.drawText(line, margin, y, body)
-                    y += 13f
-                    line = word
+                    ensure(lineHeight + 2f)
+                    canvas?.drawText(current, x, y, paint)
+                    y += lineHeight
+                    current = word
                 }
             }
-            if (line.isNotEmpty()) {
-                ensure(14f)
-                canvas?.drawText(line, margin, y, body)
-                y += 13f
+            if (current.isNotEmpty()) {
+                ensure(lineHeight + 2f)
+                canvas?.drawText(current, x, y, paint)
+                y += lineHeight
             }
         }
+        fun section(text: String) {
+            ensure(34f)
+            y += 8f
+            canvas?.drawRoundRect(left, y - 11f, left + 4f, y + 3f, 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = green })
+            canvas?.drawText(text.uppercase(Locale("es", "ES")), left + 12f, y, sectionTitle)
+            y += 12f
+        }
+        fun meta(labelText: String, value: String, x: Float, top: Float, widthValue: Float) {
+            val c = canvas ?: return
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF6F8FA.toInt() }
+            c.drawRoundRect(x, top, x + widthValue, top + 48f, 7f, 7f, bg)
+            c.drawText(labelText.uppercase(Locale("es", "ES")), x + 10f, top + 15f, label)
+            var text = value
+            while (body.measureText(text) > widthValue - 20f && text.length > 8) text = text.dropLast(1)
+            c.drawText(text, x + 10f, top + 34f, semibold)
+        }
+
         try {
             newPage()
-            canvas?.drawText(branding.companyName, margin, y, title)
-            canvas?.drawText("COTIZACIÓN PRELIMINAR", 360f, y, bold)
-            y += 24f
-            canvas?.drawText(branding.tagline.ifBlank { "SERVICIOS TÉCNICOS" }, margin, y, muted)
+            val logo = branding.logoFile?.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.absolutePath) }
+            if (logo != null) {
+                val maxLogo = 58f
+                val scale = minOf(maxLogo / logo.width.coerceAtLeast(1), maxLogo / logo.height.coerceAtLeast(1))
+                val w = logo.width * scale
+                val h = logo.height * scale
+                canvas?.drawBitmap(logo, null, android.graphics.RectF(left, y - 8f, left + w, y - 8f + h), null)
+                logo.recycle()
+            }
+            val brandX = if (branding.logoFile?.isFile == true) left + 68f else left
+            val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 15f
+                color = navy
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                letterSpacing = 0.04f
+            }
+            canvas?.drawText(branding.companyName.uppercase(Locale("es", "ES")), brandX, y + 12f, brandPaint)
+            canvas?.drawText(branding.tagline.ifBlank { "SERVICIOS TÉCNICOS" }, brandX, y + 27f, muted)
+            val documentLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 8f
+                color = green
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                letterSpacing = 0.08f
+            }
+            canvas?.drawText("PROPUESTA ECONÓMICA", 553f - documentLabel.measureText("PROPUESTA ECONÓMICA"), y + 4f, documentLabel)
+            canvas?.drawText("PRELIMINAR", 553f - title.measureText("PRELIMINAR"), y + 28f, title)
+            y += 72f
+            rule(navy, 1.5f)
+            y += 17f
+            canvas?.drawText("Preparada para", left, y, label)
+            y += 18f
+            canvas?.drawText(reservation.customerName.ifBlank { quotation.recipient.ifBlank { "Cliente" } }, left, y, title)
             y += 25f
-            canvas?.drawText("Cliente: ${reservation.customerName}", margin, y, body); y += 15f
-            canvas?.drawText("Referencia: ${reservation.trackingCode}", margin, y, body); y += 15f
-            canvas?.drawText("Servicio: ${reservation.serviceCategory}", margin, y, body); y += 15f
-            canvas?.drawText("Fecha: ${java.time.LocalDate.now()}", margin, y, body); y += 22f
-            canvas?.drawText("Importe total previsto", margin, y, bold)
-            val total = currency.format(quotation.total)
-            canvas?.drawText(total, 553f - bold.measureText(total), y, bold)
-            y += 15f
-            val rate = quotation.exchangeRate ?: error("La cotización requiere una tasa USD/CUP vigente.")
-            require(rate > java.math.BigDecimal.ZERO && quotation.exchangeRateAt != null && quotation.exchangeRateSource == "DIRECTORIO_CUBANO")
-            wrapped("Equivalente informativo: CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(quotation.total.multiply(rate))}")
-            wrapped("Tasa aplicada: ${rate.toPlainString()} CUP/USD · ${quotation.exchangeRateAt} · ${quotation.exchangeRateSource}")
-            y += 8f
+            val gap = 10f
+            val cardWidth = (right - left - gap * 2f) / 3f
+            meta("Referencia", reservation.trackingCode, left, y, cardWidth)
+            meta("Servicio", reservation.serviceCategory, left + cardWidth + gap, y, cardWidth)
+            meta("Fecha de emisión", java.time.LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), left + (cardWidth + gap) * 2f, y, cardWidth)
+            y += 63f
+
+            val totalText = currency.format(quotation.total)
+            val totalBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF0F6F1.toInt() }
+            canvas?.drawRoundRect(left, y, right, y + 76f, 9f, 9f, totalBg)
+            canvas?.drawText("INVERSIÓN TOTAL PREVISTA", left + 16f, y + 22f, label)
+            canvas?.drawText(totalText, left + 16f, y + 51f, amountPaint)
+            val cupTotal = quotation.total.multiply(rate)
+            val cupText = "Equivalente informativo: CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(cupTotal)}"
+            canvas?.drawText(cupText, right - 16f - muted.measureText(cupText), y + 48f, muted)
+            y += 91f
+
             if (quotation.includesBreakdown) {
-                canvas?.drawText("DESGLOSE PREVISTO", margin, y, bold); y += 18f
+                section("Desglose de materiales y servicios")
+                val tableTop = y
+                canvas?.drawRect(left, tableTop - 3f, right, tableTop + 19f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF2F4F7.toInt() })
+                canvas?.drawText("CONCEPTO", left + 8f, tableTop + 11f, label)
+                canvas?.drawText("CANTIDAD", 335f, tableTop + 11f, label)
+                canvas?.drawText("PRECIO UNITARIO", 405f, tableTop + 11f, label)
+                canvas?.drawText("IMPORTE", 553f - label.measureText("IMPORTE") - 8f, tableTop + 11f, label)
+                y += 28f
                 quotation.lines.forEach { line ->
-                    ensure(36f)
-                    wrapped(line.description)
-                    val originalAmount = if (line.currency == "CUP") "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(line.total)}" else currency.format(line.total)
-                    val equivalent = if (line.currency == "CUP") " · ${currency.format(line.total.divide(rate, 2, java.math.RoundingMode.HALF_UP))}" else ""
-                    val detail = "${line.quantity.stripTrailingZeros().toPlainString()} ${line.unit} × ${line.currency} ${line.unitPrice.toPlainString()}$equivalent"
-                    canvas?.drawText(detail, margin + 8f, y, muted)
-                    val amount = originalAmount
-                    canvas?.drawText(amount, 553f - body.measureText(amount), y, body)
-                    y += 17f
-                    if (line.notes.isNotBlank()) { wrapped("Nota: ${line.notes}"); y += 3f }
+                    val description = line.description.ifBlank { "Material / servicio" }
+                    val internalNote = line.notes.trim().startsWith("auto_forecast:", ignoreCase = true)
+                    val customerNote = line.notes.trim().takeUnless { it.isBlank() || internalNote }
+                    val quantity = "${line.quantity.stripTrailingZeros().toPlainString()} ${line.unit}"
+                    val unitPrice = "${line.currency} ${NumberFormat.getNumberInstance(Locale("es", "US")).format(line.unitPrice)}"
+                    val lineAmount = if (line.currency == "CUP") "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(line.total)}" else currency.format(line.total)
+                    val descLines = description.split(Regex("\\s+")).chunked(6).map { it.joinToString(" ") }
+                    val rowHeight = maxOf(29f, descLines.size * 11f + if (customerNote != null) 12f else 0f)
+                    ensure(rowHeight + 3f)
+                    descLines.forEachIndexed { index, text ->
+                        canvas?.drawText(text.take(43), left + 8f, y + 10f + index * 11f, body)
+                    }
+                    if (customerNote != null) {
+                        canvas?.drawText(customerNote.take(48), left + 8f, y + rowHeight - 3f, muted)
+                    }
+                    canvas?.drawText(quantity, 395f - body.measureText(quantity), y + 10f, body)
+                    canvas?.drawText(unitPrice, 486f - body.measureText(unitPrice), y + 10f, body)
+                    canvas?.drawText(lineAmount, right - 8f - body.measureText(lineAmount), y + 10f, semibold)
+                    y += rowHeight
+                    rule()
                 }
-                ensure(20f)
-                canvas?.drawText("Materiales previstos", margin, y, body)
-                val materials = "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(quotation.materialsTotalCup)}"
-                canvas?.drawText(materials, 553f - body.measureText(materials), y, body)
-                y += 15f
-                val materialsUsd = currency.format(quotation.materialsTotalUsd)
-                canvas?.drawText("Equivalente materiales: $materialsUsd", margin, y, muted)
-                y += 17f
-                canvas?.drawText("Mano de obra prevista", margin, y, body)
+                y += 8f
+                val cupMaterials = "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(quotation.materialsTotalCup)}"
+                canvas?.drawText("Subtotal de materiales (CUP)", left, y + 10f, body)
+                canvas?.drawText(cupMaterials, right - body.measureText(cupMaterials), y + 10f, semibold)
+                y += 18f
+                val usdMaterials = currency.format(quotation.materialsTotalUsd)
+                canvas?.drawText("Equivalente de materiales (USD)", left, y + 10f, muted)
+                canvas?.drawText(usdMaterials, right - muted.measureText(usdMaterials), y + 10f, muted)
+                y += 25f
+                canvas?.drawText("Mano de obra prevista (USD)", left, y + 10f, body)
                 val labor = currency.format(quotation.laborAmount)
-                canvas?.drawText(labor, 553f - body.measureText(labor), y, body)
-                y += 15f
+                canvas?.drawText(labor, right - semibold.measureText(labor), y + 10f, semibold)
+                y += 18f
                 val laborCup = "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(quotation.laborAmount.multiply(rate))}"
-                canvas?.drawText("Equivalente mano de obra: $laborCup", margin, y, muted)
-                y += 22f
+                canvas?.drawText("Equivalente informativo de mano de obra", left, y + 10f, muted)
+                canvas?.drawText(laborCup, right - muted.measureText(laborCup), y + 10f, muted)
+                y += 26f
             }
-            ensure(90f)
-            canvas?.drawText("CONDICIONES DE LA PREVISIÓN", margin, y, bold); y += 18f
-            wrapped("Esta cotización es preliminar y no constituye precio definitivo ni factura.")
-            wrapped("Cantidades, materiales, mano de obra y total pueden variar según demanda y consumo real, comportamiento de materiales, montaje, condiciones detectadas y exigencias técnicas del proceso.")
-            wrapped("El importe final se determinará al cerrar el trabajo según alcance ejecutado, consumos reales confirmados y tasa USD/CUP vigente en la fecha de cierre. La tasa de esta previsión no se reutiliza para facturar.")
-            wrapped("Se recomienda facturar en USD los factores cuyo precio de origen esté fijado en USD para evitar incidencias cambiarias.")
-            y += 10f
+
+            section("Tasa de cambio aplicada")
+            wrapped("1 USD = ${rate.toPlainString()} CUP", left, right - left, semibold, 13f)
+            wrapped("Fuente: Directorio Cubano · Fecha de referencia: ${quotation.exchangeRateAt}", left, right - left, muted, 12f)
+            y += 7f
+
+            section("Alcance y condiciones")
+            wrapped("Este documento presenta una previsión económica inicial. No constituye precio definitivo ni factura.")
+            wrapped("Importes y cantidades pueden variar según consumo real, disponibilidad y comportamiento de materiales, condiciones detectadas durante el montaje y exigencias técnicas del proceso.")
+            wrapped("El importe final se determinará al concluir el trabajo, con materiales realmente consumidos y confirmados, mano de obra ejecutada y tasa USD/CUP vigente en la fecha de cierre.")
+            wrapped("La tasa mostrada corresponde a esta previsión y no se reutiliza para calcular la factura final.")
             if (quotation.recipient.isNotBlank()) {
-                wrapped("Destinatario: ${quotation.recipient}")
+                y += 5f
+                wrapped("Destinatario: ${quotation.recipient}", left, right - left, muted, 12f)
             }
+            ensure(32f)
+            y += 12f
+            rule(navy, 1f)
+            y += 13f
+            val footerText = listOf(branding.email, branding.phone, branding.address).filter(String::isNotBlank).joinToString("  ·  ")
+            if (footerText.isNotBlank()) wrapped(footerText, left, right - left, muted, 11f)
             finishPage()
             FileOutputStream(output).use { document.writeTo(it) }
         } finally {
