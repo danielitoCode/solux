@@ -384,7 +384,10 @@ class InvoicePdfGenerator {
             (canvas ?: return).drawText(label, 350f, y + 16f, labelPaint)
             val amount = NumberFormat.getCurrencyInstance(Locale("es", "US")).format(value)
             (canvas ?: return).drawText(amount, right - amountPaint.measureText(amount), y + 18f, amountPaint)
-            y += 38f
+            y += 22f
+            val cupEquivalent = "Equivalente informativo: CUP ${moneyNumber(value * requireNotNull(closeout.exchangeRate))}"
+            (canvas ?: return).drawText(cupEquivalent, left, y + 12f, muted)
+            y += 20f
             line(2f)
         }
 
