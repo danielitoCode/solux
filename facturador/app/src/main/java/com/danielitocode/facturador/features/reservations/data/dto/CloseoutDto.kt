@@ -26,6 +26,11 @@ data class JobCloseoutDto(
     @SerialName("closed_at") val closedAt: String = "",
     @SerialName("materials_confirmed_by") val materialsConfirmedBy: String? = null,
     @SerialName("materials_confirmed_at") val materialsConfirmedAt: String? = null,
+    @SerialName("material_cost_usd") val materialCostUsd: Double = 0.0,
+    @SerialName("materials_charge_usd") val materialsChargeUsd: Double = 0.0,
+    @SerialName("exchange_rate") val exchangeRate: Double? = null,
+    @SerialName("exchange_rate_at") val exchangeRateAt: String? = null,
+    @SerialName("exchange_rate_source") val exchangeRateSource: String? = null,
     @SerialName("material_consumption_snapshot")
     val materialConsumptionSnapshot: List<CloseoutMaterialLineDto> = emptyList(),
     @SerialName("customer_materials_snapshot")
