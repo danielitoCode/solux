@@ -30,19 +30,19 @@ data class CustomerQuotation(
 
     fun toJson(): kotlinx.serialization.json.JsonObject =
         kotlinx.serialization.json.buildJsonObject {
-            put("schema_version", 1)
-            put("reservation_id", reservationId)
-            put("labor_amount", laborAmount.toPlainString())
+            put("schema_version", kotlinx.serialization.json.JsonPrimitive(1))
+            put("reservation_id", kotlinx.serialization.json.JsonPrimitive(reservationId))
+            put("labor_amount", kotlinx.serialization.json.JsonPrimitive(laborAmount.toPlainString()))
             put("lines", kotlinx.serialization.json.buildJsonArray {
                 lines.forEach { line ->
                     add(kotlinx.serialization.json.buildJsonObject {
                         put("product_id", line.productId?.let { kotlinx.serialization.json.JsonPrimitive(it) }
                             ?: kotlinx.serialization.json.JsonNull)
-                        put("description", line.description)
-                        put("quantity", line.quantity.toPlainString())
-                        put("unit", line.unit)
-                        put("unit_price", line.unitPrice.toPlainString())
-                        put("notes", line.notes)
+                        put("description", kotlinx.serialization.json.JsonPrimitive(line.description))
+                        put("quantity", kotlinx.serialization.json.JsonPrimitive(line.quantity.toPlainString()))
+                        put("unit", kotlinx.serialization.json.JsonPrimitive(line.unit))
+                        put("unit_price", kotlinx.serialization.json.JsonPrimitive(line.unitPrice.toPlainString()))
+                        put("notes", kotlinx.serialization.json.JsonPrimitive(line.notes))
                     })
                 }
             })
