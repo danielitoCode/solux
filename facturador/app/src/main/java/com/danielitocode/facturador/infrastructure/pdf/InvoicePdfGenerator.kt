@@ -49,6 +49,7 @@ class InvoicePdfGenerator {
             page.laborTable(preview.labor.filter { it.status != "cancelled" })
             page.section("Detalle facturado")
             page.materialTable(preview.materials)
+            page.materialSubtotal(closeout.materialsCharge, closeout.materialsChargeUsd)
             if (closeout.laborCharge > 0.0) {
                 page.billRow("Mano de obra", "1", money(closeout.laborCharge), money(closeout.laborCharge))
             }
@@ -345,6 +346,18 @@ class InvoicePdfGenerator {
                 (canvas ?: return).drawText("Equivalente USD: ${money(totalUsd)} · unitario ${money(unitUsd)}", left + 8f, y + 10f, muted)
                 y += 15f
             }
+        }
+
+        fun materialSubtotal(amountCup: Double, amountUsd: Double) {
+            ensure(28f)
+            val label = "Subtotal consumibles"
+            val cup = "CUP ${moneyNumber(amountCup)}"
+            (canvas ?: return).drawText(label, left + 8f, y + 12f, bold)
+            (canvas ?: return).drawText(cup, 380f - body.measureText(cup), y + 12f, body)
+            val usd = money(amountUsd)
+            (canvas ?: return).drawText(usd, right - body.measureText(usd), y + 12f, bold)
+            y += 22f
+            line()
         }
 
         fun billRow(description: String, quantity: String, unitPrice: String, amount: String) {
