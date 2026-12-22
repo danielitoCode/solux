@@ -39,6 +39,7 @@ val TopLevelNavItems: List<TopLevelNavItem> = listOf(
     TopLevelNavItem(AppDestination.TopLevel.Finance, "Finanzas", Icons.Filled.Payments),
     TopLevelNavItem(AppDestination.TopLevel.Projects, "Proyectos", Icons.Filled.Folder),
     TopLevelNavItem(AppDestination.TopLevel.Catalog, "Catálogo", Icons.Filled.Inventory2),
+    TopLevelNavItem(AppDestination.TopLevel.Consumables, "Consumibles", Icons.Filled.Inventory2),
     TopLevelNavItem(AppDestination.TopLevel.Account, "Cuenta", Icons.Filled.AccountCircle)
 )
 
@@ -114,5 +115,6 @@ fun AppDestination.TopLevel.title(): String = when (this) {
     AppDestination.TopLevel.Finance -> "Finanzas"
     AppDestination.TopLevel.Projects -> "Proyectos"
     AppDestination.TopLevel.Catalog -> "Catálogo"
+    AppDestination.TopLevel.Consumables -> "Consumibles"
     AppDestination.TopLevel.Account -> "Cuenta"
 }
