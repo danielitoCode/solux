@@ -53,4 +53,39 @@ comment on column public.reservation_consumable_estimates.currency is
 comment on column public.consumable_products.currency is
   'Moneda de origen del catálogo de consumibles. Política vigente: CUP.';
 
+create or replace function public.sync_reservation_quotation_exchange_snapshot()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+declare
+  v_rate text;
+  v_at text;
+  v_source text;
+begin
+  v_rate := new.quotation_data->>'exchange_rate';
+  v_at := new.quotation_data->>'exchange_rate_at';
+  v_source := new.quotation_data->>'exchange_rate_source';
+
+  if v_rate is null or v_at is null or v_source is null then
+    raise exception 'quotation_exchange_snapshot_required';
+  end if;
+  if v_rate !~ '^[0-9]+([.][0-9]+)? or v_rate::numeric <= 0
+     or v_source <> 'DIRECTORIO_CUBANO' then
+    raise exception 'invalid_quotation_exchange_snapshot';
+  end if;
+
+  new.exchange_rate := v_rate::numeric;
+  new.exchange_rate_at := v_at::timestamptz;
+  new.exchange_rate_source := v_source;
+  return new;
+end;
+$;
+
+drop trigger if exists reservation_quotations_exchange_snapshot
+  on public.reservation_quotations;
+create trigger reservation_quotations_exchange_snapshot
+before insert or update of quotation_data on public.reservation_quotations
+for each row execute function public.sync_reservation_quotation_exchange_snapshot();
+
 commit;
