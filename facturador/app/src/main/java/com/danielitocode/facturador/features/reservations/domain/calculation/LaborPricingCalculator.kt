@@ -12,7 +12,6 @@ object LaborPricingCalculator {
     private val ZERO = BigDecimal.ZERO
     private val ONE_HUNDRED = BigDecimal("100")
     private val PANEL_RATE_STANDARD = BigDecimal("20")
-    private val PANEL_RATE_VOLUME = BigDecimal("20")
     private val BASE_RATE = BigDecimal("10")
     private val GROUNDING_RATE = BigDecimal("10")
 
