@@ -4,6 +4,7 @@ import android.app.Application
 import com.danielitocode.facturador.di.appModule
 import com.danielitocode.facturador.features.auth.di.authModule
 import com.danielitocode.facturador.features.catalog.di.catalogModule
+import com.danielitocode.facturador.features.consumables.consumablesModule
 import com.danielitocode.facturador.features.exchange.di.exchangeModule
 import com.danielitocode.facturador.features.finance.di.financeModule
 import com.danielitocode.facturador.features.projects.di.projectsModule
@@ -25,6 +26,7 @@ class FacturadorApp : Application() {
                 reservationsModule,
                 financeModule,
                 catalogModule,
+                consumablesModule,
                 projectsModule,
                 exchangeModule
             )
