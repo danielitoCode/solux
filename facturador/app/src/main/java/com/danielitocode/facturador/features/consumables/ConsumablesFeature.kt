@@ -1,5 +1,9 @@
 package com.danielitocode.facturador.features.consumables
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +39,8 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
+import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUploader
+import com.danielitocode.facturador.infrastructure.media.ImageCompressor
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 
@@ -127,7 +133,9 @@ data class ConsumablesUiState(
 )
 
 class ConsumablesViewModel(
-    private val repository: ConsumablesRepository
+    private val repository: ConsumablesRepository,
+    private val imageCompressor: ImageCompressor,
+    private val cloudinaryUploader: CloudinaryUploader
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ConsumablesUiState(loading = true))
     val state = mutableState.asStateFlow()
@@ -152,6 +160,22 @@ class ConsumablesViewModel(
         }
     }
 
+    fun uploadEvidence(uri: Uri, onUploaded: (String) -> Unit) {
+        viewModelScope.launch {
+            imageCompressor.compressUri(uri)
+                .mapCatching { compressed ->
+                    cloudinaryUploader.uploadImage(
+                        bytes = compressed.bytes,
+                        fileName = compressed.fileName,
+                        mimeType = compressed.mimeType,
+                        folder = "solux/consumable-price-reports"
+                    ).getOrThrow()
+                }
+                .onSuccess { onUploaded(it.secureUrl) }
+                .onFailure { error -> mutableState.update { it.copy(message = error.message ?: "No se pudo subir evidencia") } }
+        }
+    }
+
     fun loadPriceReports(productId: String) {
         viewModelScope.launch {
             runCatching { repository.priceReports(productId) }
@@ -172,7 +196,7 @@ class ConsumablesViewModel(
 
 val consumablesModule = module {
     single { ConsumablesRepository(clientProvider = get()) }
-    viewModel { ConsumablesViewModel(repository = get()) }
+    viewModel { ConsumablesViewModel(repository = get(), imageCompressor = get(), cloudinaryUploader = get()) }
 }
 
 @Composable
@@ -193,6 +217,9 @@ fun ConsumablesRoute(
     var reportPrice by androidx.compose.runtime.remember { mutableStateOf("") }
     var evidenceUrl by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportNotes by androidx.compose.runtime.remember { mutableStateOf("") }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.uploadEvidence(uri) { evidenceUrl = it }
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -244,7 +271,10 @@ fun ConsumablesRoute(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(reportPrice, { reportPrice = it }, label = { Text("Precio (CUP)") }, modifier = Modifier.weight(1f))
         }
-        OutlinedTextField(evidenceUrl, { evidenceUrl = it }, label = { Text("URL evidencia (opcional)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(evidenceUrl, { evidenceUrl = it }, label = { Text("URL documento/evidencia (opcional)") }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+            Text("Adjuntar foto")
+        }
         OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
         Button(
             enabled = reportProductId.isNotBlank() && provider.isNotBlank() && (reportPrice.toDoubleOrNull()?.let { it > 0.0 } == true) &&
