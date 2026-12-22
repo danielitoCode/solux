@@ -12,8 +12,8 @@ object LaborPricingCalculator {
     private val ZERO = BigDecimal.ZERO
     private val ONE_HUNDRED = BigDecimal("100")
     private val PANEL_RATE_STANDARD = BigDecimal("20")
-    private val PANEL_RATE_VOLUME = BigDecimal("15")
-    private val BASE_RATE = BigDecimal("5")
+    private val PANEL_RATE_VOLUME = BigDecimal("20")
+    private val BASE_RATE = BigDecimal("10")
     private val GROUNDING_RATE = BigDecimal("10")
 
     data class Breakdown(
@@ -53,7 +53,7 @@ object LaborPricingCalculator {
         }
         require(discountAmount >= ZERO) { "discountAmount no puede ser negativo." }
 
-        val panelRate = if (panelCount > 10) PANEL_RATE_VOLUME else PANEL_RATE_STANDARD
+        val panelRate = PANEL_RATE_STANDARD
         val panelAmount = money(panelRate.multiply(BigDecimal(panelCount)))
         val baseAmount = money(BASE_RATE.multiply(BigDecimal(panelCount)))
         val roofBase = panelAmount.add(baseAmount)
