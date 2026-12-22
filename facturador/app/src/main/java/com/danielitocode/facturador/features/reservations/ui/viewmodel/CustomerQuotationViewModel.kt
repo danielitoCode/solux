@@ -132,6 +132,9 @@ class CustomerQuotationViewModel(
                         exchangeRate = previous?.exchangeRate,
                         exchangeRateAt = previous?.exchangeRateAt,
                         exchangeRateSource = previous?.exchangeRateSource,
+                        updatedAt = previous?.updatedAt,
+                        sharedAt = previous?.sharedAt,
+                        sharedVia = previous?.sharedVia,
                         laborAmount = if (laborWasEdited) {
                             current.laborAmount.toBigDecimalOrNull() ?: business.labor?.finalAmount ?: BigDecimal.ZERO
                         } else {
