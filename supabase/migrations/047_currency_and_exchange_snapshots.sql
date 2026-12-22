@@ -70,9 +70,54 @@ begin
   if v_rate is null or v_at is null or v_source is null then
     raise exception 'quotation_exchange_snapshot_required';
   end if;
-  if v_rate !~ '^[0-9]+([.][0-9]+)?$' or v_rate::numeric <= 0
+  if v_rate !~ '^[0-9]+([.][0-9]+)?
+
+  new.exchange_rate := v_rate::numeric;
+  new.exchange_rate_at := v_at::timestamptz;
+  new.exchange_rate_source := v_source;
+  return new;
+end;
+$$;
+
+drop trigger if exists reservation_quotations_exchange_snapshot
+  on public.reservation_quotations;
+create trigger reservation_quotations_exchange_snapshot
+before insert or update of quotation_data on public.reservation_quotations
+for each row execute function public.sync_reservation_quotation_exchange_snapshot();
+
+commit;
+ or v_rate::numeric <= 0
      or v_source <> 'DIRECTORIO_CUBANO' then
     raise exception 'invalid_quotation_exchange_snapshot';
+  end if;
+
+  new.exchange_rate := v_rate::numeric;
+  new.exchange_rate_at := v_at::timestamptz;
+  new.exchange_rate_source := v_source;
+  return new;
+end;
+$;
+
+drop trigger if exists reservation_quotations_exchange_snapshot
+  on public.reservation_quotations;
+create trigger reservation_quotations_exchange_snapshot
+before insert or update of quotation_data on public.reservation_quotations
+for each row execute function public.sync_reservation_quotation_exchange_snapshot();
+
+commit;
+ or v_rate::numeric <= 0
+     or v_source <> 'DIRECTORIO_CUBANO'
+     or new.quotation_data->>'labor_currency' <> 'USD'
+     or jsonb_typeof(new.quotation_data->'lines') <> 'array' then
+    raise exception 'invalid_quotation_exchange_snapshot';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(new.quotation_data->'lines') line
+    where coalesce(line->>'currency', 'CUP') <> 'CUP'
+  ) then
+    raise exception 'quotation_consumables_must_be_CUP';
   end if;
 
   new.exchange_rate := v_rate::numeric;
