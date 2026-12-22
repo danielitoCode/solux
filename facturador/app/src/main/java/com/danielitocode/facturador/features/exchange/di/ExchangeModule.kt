@@ -6,6 +6,7 @@ import com.danielitocode.facturador.features.exchange.data.repository.ExchangeOf
 import com.danielitocode.facturador.features.exchange.domain.repository.ExchangeRepository
 import com.danielitocode.facturador.features.exchange.domain.usecases.GetCachedTodayExchangeUseCase
 import com.danielitocode.facturador.features.exchange.domain.usecases.GetTodayExchangeUseCase
+import com.danielitocode.facturador.features.exchange.domain.usecases.GetFreshExchangeUseCase
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
@@ -40,5 +41,6 @@ val exchangeModule = module {
         )
     }
     factory { GetTodayExchangeUseCase(repository = get()) }
+    factory { GetFreshExchangeUseCase(repository = get()) }
     factory { GetCachedTodayExchangeUseCase(repository = get()) }
 }
