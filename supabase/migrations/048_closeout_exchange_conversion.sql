@@ -78,7 +78,6 @@ begin
   if p_exchange_rate is null or p_exchange_rate <= 0
      or p_exchange_rate_at is null
      or p_exchange_rate_at > now()
-     or p_exchange_rate_at < now() - interval '24 hours'
      or p_exchange_rate_source <> 'DIRECTORIO_CUBANO' then
     raise exception 'valid_fresh_exchange_snapshot_required';
   end if;

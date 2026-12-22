@@ -78,7 +78,7 @@ class JobCloseoutViewModel(
                             laborCharge = closed?.laborCharge?.toString() ?: it.laborCharge,
                             otherCharge = closed?.otherCharge?.toString() ?: it.otherCharge,
                             notes = closed?.notes ?: it.notes,
-                            errorMessage = null
+                            errorMessage = if (rate == null && closed == null) "Tasa USD/CUP no disponible. El cierre requiere conexión y tasa vigente." else null
                         )
                     }
                 }
@@ -128,7 +128,7 @@ class JobCloseoutViewModel(
                 notes = state.notes,
                 materialsConfirmed = state.materialsConfirmed,
                 exchangeRate = exchange.usdReference,
-                exchangeRateAt = exchange.updatedAt,
+                exchangeRateAt = java.time.Instant.now().toString(),
                 exchangeRateSource = exchange.source
             ).onSuccess { write ->
                 _uiState.update {

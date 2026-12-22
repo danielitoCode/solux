@@ -55,12 +55,17 @@ class InvoicePdfInstrumentedTest {
                 laborCost = 50.0,
                 laborCharge = 60.0,
                 otherCharge = 4.0,
-                totalCharge = 70.0,
+                totalCharge = 64.02,
                 estimatedMargin = 14.0,
                 notes = "Prueba instrumentada",
                 closedAt = "2026-12-13T12:00:00Z",
                 materialsConfirmedBy = "engineer-e2e",
-                materialsConfirmedAt = "2026-12-13T11:59:00Z"
+                materialsConfirmedAt = "2026-12-13T11:59:00Z",
+                materialCostUsd = 0.02,
+                materialsChargeUsd = 0.02,
+                exchangeRate = 300.0,
+                exchangeRateAt = "2026-12-13T11:58:00Z",
+                exchangeRateSource = "DIRECTORIO_CUBANO"
             )
         )
 

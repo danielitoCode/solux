@@ -43,7 +43,12 @@ class InvoiceSnapshotCacheTest {
                 notes = "Cargo adicional",
                 closedAt = "2026-12-13T12:00:00Z",
                 materialsConfirmedBy = "engineer-1",
-                materialsConfirmedAt = "2026-12-13T11:59:00Z"
+                materialsConfirmedAt = "2026-12-13T11:59:00Z",
+                materialCostUsd = 0.03,
+                materialsChargeUsd = 0.04,
+                exchangeRate = 300.0,
+                exchangeRateAt = "2026-12-13T11:58:00Z",
+                exchangeRateSource = "DIRECTORIO_CUBANO"
             ),
             customerMaterials = listOf(
                 CustomerProvidedMaterial(
@@ -72,6 +77,8 @@ class InvoiceSnapshotCacheTest {
         assertEquals("Instalación", restored.labor.single().roleDescription)
         assertEquals(BigDecimal("2.50"), restored.customerMaterials.single().quantity)
         assertNotNull(restored.closeout?.materialsConfirmedAt)
+        assertEquals(300.0, restored.closeout?.exchangeRate ?: 0.0, 0.0)
+        assertEquals("DIRECTORIO_CUBANO", restored.closeout?.exchangeRateSource)
     }
 
     @Test
@@ -104,7 +111,12 @@ class InvoiceSnapshotCacheTest {
                 estimatedMargin = 10.0,
                 notes = "",
                 closedAt = "2026-12-13T12:00:00Z",
-                materialsConfirmedAt = "2026-12-13T11:59:00Z"
+                materialsConfirmedAt = "2026-12-13T11:59:00Z",
+                materialCostUsd = 0.0,
+                materialsChargeUsd = 0.0,
+                exchangeRate = 300.0,
+                exchangeRateAt = "2026-12-13T11:58:00Z",
+                exchangeRateSource = "DIRECTORIO_CUBANO"
             )
         )
         val entity = InvoiceSnapshotEntity(
