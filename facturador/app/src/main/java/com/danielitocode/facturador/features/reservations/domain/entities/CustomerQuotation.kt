@@ -8,7 +8,8 @@ data class CustomerQuotationLine(
     val quantity: BigDecimal,
     val unit: String,
     val unitPrice: BigDecimal,
-    val notes: String = ""
+    val notes: String = "",
+    val currency: String = "CUP"
 ) {
     val total: BigDecimal get() = quantity.multiply(unitPrice)
 }
@@ -19,6 +20,9 @@ data class CustomerQuotation(
     val includesBreakdown: Boolean,
     val laborAmount: BigDecimal,
     val lines: List<CustomerQuotationLine>,
+    val exchangeRate: BigDecimal? = null,
+    val exchangeRateAt: String? = null,
+    val exchangeRateSource: String? = null,
     val updatedAt: String? = null,
     val sharedAt: String? = null,
     val sharedVia: String? = null
@@ -26,13 +30,19 @@ data class CustomerQuotation(
     val materialsTotal: BigDecimal
         get() = lines.fold(BigDecimal.ZERO) { total, line -> total.add(line.total) }
 
-    val total: BigDecimal get() = laborAmount.add(materialsTotal)
+    val materialsTotalUsd: BigDecimal
+        get() = exchangeRate?.takeIf { it > BigDecimal.ZERO }?.let { materialsTotal.divide(it, 2, java.math.RoundingMode.HALF_UP) } ?: BigDecimal.ZERO
+
+    val total: BigDecimal get() = laborAmount.add(materialsTotalUsd)
 
     fun toJson(): kotlinx.serialization.json.JsonObject =
         kotlinx.serialization.json.buildJsonObject {
             put("schema_version", kotlinx.serialization.json.JsonPrimitive(1))
             put("reservation_id", kotlinx.serialization.json.JsonPrimitive(reservationId))
             put("labor_amount", kotlinx.serialization.json.JsonPrimitive(laborAmount.toPlainString()))
+            put("exchange_rate", exchangeRate?.let { kotlinx.serialization.json.JsonPrimitive(it.toPlainString()) } ?: kotlinx.serialization.json.JsonNull)
+            put("exchange_rate_at", exchangeRateAt?.let(::kotlinx.serialization.json.JsonPrimitive) ?: kotlinx.serialization.json.JsonNull)
+            put("exchange_rate_source", exchangeRateSource?.let(::kotlinx.serialization.json.JsonPrimitive) ?: kotlinx.serialization.json.JsonNull)
             put("lines", kotlinx.serialization.json.buildJsonArray {
                 lines.forEach { line ->
                     add(kotlinx.serialization.json.buildJsonObject {
@@ -42,6 +52,7 @@ data class CustomerQuotation(
                         put("quantity", kotlinx.serialization.json.JsonPrimitive(line.quantity.toPlainString()))
                         put("unit", kotlinx.serialization.json.JsonPrimitive(line.unit))
                         put("unit_price", kotlinx.serialization.json.JsonPrimitive(line.unitPrice.toPlainString()))
+                        put("currency", kotlinx.serialization.json.JsonPrimitive(line.currency))
                         put("notes", kotlinx.serialization.json.JsonPrimitive(line.notes))
                     })
                 }
