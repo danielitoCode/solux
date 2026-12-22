@@ -6,7 +6,7 @@
 
 ## 1. Principio operativo y coherencia entre plataformas
 
-Android `facturador/` es herramienta operativa principal: creación y gestión de trabajos, previsiones, registro de consumos y cierre, incluso sin conexión.
+Android `facturador/` es herramienta operativa principal: creación y gestión de reservas/trabajos, previsiones, cotizaciones, registro de consumos y cierre, incluso sin conexión.
 
 Back office web cumple función administrativa secundaria: control de cuentas, soporte, consulta y resumen de datos operativos. También debe respetar estas políticas cuando gestione o corrija trabajos. No debe introducir reglas alternativas ni producir resultados incompatibles con Android.
 
@@ -16,14 +16,14 @@ Ambas plataformas deben compartir las mismas reglas de negocio, cálculos, lími
 
 Android utiliza exactamente tres roles operativos: **Administrador**, **Ingeniero** y **Operador**.
 
-- **Administrador (`admin` operativo):** consulta todos los trabajos y sus datos operativos; crea trabajos, administra usuarios, asigna y reasigna al Ingeniero responsable y supervisa el equipo. No obtiene permiso automático para modificar mano de obra, precios, presupuestos, consumos, estados ni cierres.
-- **Ingeniero (`ingeniero`):** consulta todos los trabajos y sus datos operativos. Es responsable único de los trabajos que tiene asignados. En esos trabajos modifica mano de obra, precios y presupuesto no consumible; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de sus trabajos.
-- **Operador (`operador`):** consulta todos los trabajos y sus datos operativos. En trabajos donde está asignado por el Ingeniero responsable puede añadir, retirar y modificar consumibles y cantidades. No modifica precios, mano de obra, previsión inicial, estados ni cierre.
+- **Administrador (`admin` operativo):** consulta todos los trabajos y sus datos operativos; crea reservas/trabajos, administra usuarios, asigna y reasigna al Ingeniero responsable y supervisa el equipo. Puede generar, modificar y compartir cotizaciones previstas. No obtiene permiso automático para modificar mano de obra, precios, presupuestos, consumos, estados ni cierres fuera de las acciones concedidas expresamente en esta política.
+- **Ingeniero (`ingeniero`):** consulta todos los trabajos y sus datos operativos. Es responsable único de los trabajos que tiene asignados. En esos trabajos modifica mano de obra, precios y previsión; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de sus trabajos. Puede generar, modificar y compartir cotizaciones previstas sin aprobación previa de Admin.
+- **Operador (`operador`):** consulta todos los trabajos y sus datos operativos. En trabajos donde está asignado por el Ingeniero responsable puede añadir, retirar y modificar consumibles y cantidades reales. No modifica precios, mano de obra, previsión inicial ni cotización, estados ni cierre.
 - Cada trabajo tiene como máximo un Ingeniero responsable y puede tener varios operadores asignados.
 - Solo el Administrador puede asignar o reasignar al Ingeniero. Solo el Ingeniero responsable puede asignar o retirar operadores.
-- **Visibilidad compartida:** todos los usuarios operativos autenticados del mismo equipo pueden consultar todos los trabajos, estén o no asignados, incluidos datos de cliente, adjuntos, importes, previsiones, consumos e historial de trabajos activos, completados o cancelados. La asignación limita las acciones de escritura, no la lectura.
+- **Visibilidad compartida:** todos los usuarios operativos autenticados del mismo equipo pueden consultar todos los trabajos, estén o no asignados, incluidos datos de cliente, adjuntos, importes, previsiones, cotizaciones, consumos e historial de trabajos activos, completados o cancelados. La asignación limita las acciones de escritura, no la lectura.
 - La visibilidad compartida no incluye credenciales, tokens, sesiones ni datos privados de autenticación de otros usuarios.
-- Las restricciones de escritura se aplican por acción y contexto: el Ingeniero solo opera trabajos bajo su responsabilidad; el Operador solo registra consumibles en trabajos donde está asignado; el Administrador mantiene funciones administrativas sin permisos operativos implícitos.
+- Las restricciones de escritura se aplican por acción y contexto: el Ingeniero solo opera trabajos bajo su responsabilidad; el Operador solo registra consumibles reales en trabajos donde está asignado; el Administrador mantiene funciones administrativas y permisos de cotización explícitos, sin permisos operativos implícitos.
 - Las asignaciones, reasignaciones, altas y bajas deben conservar actor, destinatario, fecha e historial.
 - Los permisos se validan en backend mediante RPC y RLS, además de la interfaz. Ocultar controles no constituye control de acceso suficiente.
 - Los roles globales `admin`, `support` y `sales` del back office se conservan separados del rol operativo Android. El rol global `admin` permite administración y consulta global, pero no concede por sí mismo permisos de modificación operativa. `support` y `sales` mantienen lectura administrativa global y no reciben permisos operativos por defecto. La identidad global no sustituye los grants operativos.
@@ -34,11 +34,12 @@ Android utiliza exactamente tres roles operativos: **Administrador**, **Ingenier
 | Acción | Administrador | Ingeniero responsable | Operador asignado |
 |---|---|---|---|
 | Consultar cualquier trabajo y todos sus datos operativos | Sí | Sí | Sí |
-| Crear trabajo | Sí | No | No |
+| Crear reserva/trabajo | Sí | No | No |
 | Asignar o reasignar Ingeniero | Sí | No | No |
 | Asignar o retirar Operadores | No | Sí, en sus trabajos | No |
-| Modificar mano de obra, precios y presupuesto no consumible | No | Sí, en sus trabajos | No |
+| Modificar mano de obra y precios | No | Sí, en sus trabajos | No |
 | Crear o modificar previsión inicial | No | Sí, en sus trabajos | No |
+| Generar, modificar y compartir cotización prevista | Sí, sin aprobación | Sí, sin aprobación, en sus trabajos | No |
 | Registrar, modificar o retirar consumibles reales | No | No | Sí, en trabajos asignados |
 | Cambiar estado, cerrar o cancelar trabajo | No | Sí, en sus trabajos | No |
 | Subir, reemplazar o retirar adjuntos | No | Sí, en sus trabajos | Sí, en trabajos asignados |
@@ -46,8 +47,7 @@ Android utiliza exactamente tres roles operativos: **Administrador**, **Ingenier
 
 Los permisos de lectura son de equipo y no dependen de asignación. Los permisos de escritura requieren rol, acción y contexto válidos. No existen permisos operativos implícitos por ser Administrador. Cualquier futura excepción de corrección administrativa requiere grant explícito, actor, motivo e historial; esta política no concede ese grant a ningún rol por defecto.
 
-Claves de permiso por acción: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.cancel`, `jobs.attachments.write`. `jobs.admin_correction` permanece fuera del catálogo y denegado por defecto. La migración 042 incorpora catálogo, grants persistentes con expiración/revocación, historial y validación por rol, asignación y estado. La aplicación remota y pruebas de aceptación siguen pendientes; detalle en `.policies/backendPermissionMapping.md`.
-
+Claves de permiso por acción: `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.quotation.write`, `jobs.quotation.share`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, `jobs.cancel`, `jobs.attachments.write`. `jobs.admin_correction` permanece fuera del catálogo y denegado por defecto. Los grants de cotización deben autorizar explícitamente a Admin y al Ingeniero responsable; no conceden permisos de consumo, cierre ni otras escrituras. La migración 042 incorpora catálogo, grants persistentes con expiración/revocación, historial y validación por rol, asignación y estado. La aplicación remota y pruebas de aceptación siguen pendientes; detalle en `.policies/backendPermissionMapping.md`.
 
 ## 3. Estados y cierre del trabajo
 
@@ -59,7 +59,9 @@ Estados de trabajo existentes:
 - `completed`
 - `cancelled`
 
-Solo el Ingeniero responsable puede cambiar estados y ejecutar el cierre. El Administrador gestiona asignaciones, no estados. Deben conservarse las transiciones válidas y las protecciones de integridad existentes.
+La entidad `public.reservations` representa tanto la solicitud como el trabajo operativo; no existe conversión a una entidad `jobs` independiente. Una reserva creada durante visita técnica permanece `pending` mientras se prepara y comparte la cotización prevista y se espera decisión del cliente.
+
+Solo el Ingeniero responsable puede cambiar estados y ejecutar el cierre. El Administrador gestiona asignaciones y cotizaciones, no estados. Deben conservarse las transiciones válidas y las protecciones de integridad existentes.
 
 El cierre confirma trabajo realizado y registra el cargo final. **Cerrar un trabajo no significa que el cliente haya pagado.** Cargo registrado y pago recibido son datos distintos y deben mantenerse separados.
 
@@ -126,26 +128,57 @@ El precio final de mano de obra no debe quedar por debajo del **80% de su coste 
 
 El límite se calcula sobre el coste de mano de obra calculado, no sobre el coste de materiales.
 
-## 6. Previsión inicial de consumibles y presupuesto
+## 6. Previsión inicial y cotización prevista para cliente
 
-La previsión se prepara al convertir una reserva en trabajo, después de la visita e inspección del Ingeniero responsable. La reserva creada por el cliente no requiere previsión. El Ingeniero puede crear el trabajo sin previsión y completarla posteriormente.
+La previsión inicial se prepara durante o después de la visita técnica, sobre la reserva/trabajo existente en `public.reservations`. No se crea una entidad `jobs` adicional ni se convierte la reserva en otro registro. Admin o Ingeniero responsable pueden iniciar la preparación según sus permisos; el Operador no crea ni modifica la previsión inicial.
 
-La previsión es una estimación editable para informar al cliente y planificar el trabajo. Incluye:
+La previsión sirve para planificar y comunicar al cliente un coste preliminar. Debe distinguirse de consumo real, cargo definitivo y factura final. La reserva permanece en `pending` mientras se prepara y comparte la cotización y se espera la decisión del cliente.
+
+La previsión incluye:
 
 - Mano de obra estimada y su desglose.
 - Consumibles estimados, cantidades y coste unitario tomado del catálogo al generar la previsión.
+- Subtotal por producto/material.
 - Responsable de aportar cada material: Solux o cliente, definido individualmente por material.
 - Ajustes manuales justificados según condiciones reales.
-
-El presupuesto mostrado suma mano de obra y consumibles estimados, pero presenta ambos importes por separado. La previsión no representa consumo real, cargo definitivo ni factura final.
+- Coste total previsto y precio preliminar al cliente, calculado según reglas comerciales.
 
 Cada material previsto debe estar vinculado a un producto concreto del catálogo. Si no existe equivalente, el Ingeniero puede seleccionar manualmente un producto. El Ingeniero puede modificar cualquier cantidad prevista.
 
 El catálogo debe permitir identificar productos que sean materiales de soporte. Para calcular la línea genérica de soporte, se utiliza el coste unitario más alto entre productos de soporte elegibles del catálogo. La previsión muestra una línea genérica, por ejemplo «Material de soporte: 8 m», sin seleccionar anticipadamente si será angular, pulling, viga u otro soporte equivalente. Si no hay productos de soporte elegibles, el Ingeniero debe resolver la selección manualmente; no se debe inventar un coste.
 
-El Ingeniero responsable concibe la previsión inicial. El Operador puede comunicar necesidades o cambios al Ingeniero, pero no crea ni modifica previsión inicial. Una vez iniciado el trabajo, el Operador puede registrar los consumibles adicionales o cambios necesarios en el registro de consumibles del trabajo, sujeto a permisos vigentes. Esos registros pertenecen al consumo real y pueden afectar al cálculo final.
+### 6.1. Cotización compartible
 
-Mientras el trabajo esté en `pending` o `confirmed`, el Ingeniero responsable puede corregir criterios y previsión del mismo trabajo sin cancelarlo ni crear otro. Una vez que el trabajo está en `in_progress`, no se modifica su previsión inicial por cambios sustanciales de alcance; las necesidades adicionales se registran en consumibles del trabajo.
+La cotización prevista es un documento preliminar para el cliente. No constituye precio definitivo, compromiso de precio ni factura.
+
+Contenido mínimo:
+
+- Identificación de cliente y reserva/trabajo.
+- Materiales consumibles previstos, con descripción de producto, cantidad estimada, precio unitario y subtotal por producto.
+- Mano de obra estimada.
+- Coste total previsto y precio preliminar al cliente.
+
+El documento debe permitir incluir u omitir el desglose detallado de materiales y mano de obra según lo solicitado por el cliente durante la concepción inicial. El importe total previsto siempre debe aparecer. Si el cliente solicita el desglose, se incluyen las líneas, cantidades, precios unitarios y subtotales de materiales, además del detalle de mano de obra.
+
+La cotización debe incluir una advertencia visible y explícita: importes, cantidades y alcance son estimados y pueden cambiar según demanda y consumo real de materiales, comportamiento de materiales durante el montaje, complejidad del montaje, condiciones detectadas y exigencias técnicas del proceso. El documento no debe presentar la estimación como precio definitivo.
+
+La cotización se genera como PDF desde Android y puede compartirse desde el sistema mediante email, WhatsApp, Messenger y Telegram, usando los destinos disponibles en el dispositivo. El sistema debe permitir generar y compartir el documento; no se presupone que cada plataforma tenga una API de envío integrada ni que el envío haya ocurrido sin confirmación del proveedor.
+
+Admin e Ingeniero responsable pueden generar, modificar y compartir cotizaciones directamente, sin aprobación previa. El Operador no tiene estos permisos.
+
+Registrar como mínimo autor, fecha de generación/actualización y destinatario o destino de cada acción de compartir cuando esté disponible. La cotización vigente debe permanecer vinculada a `reservation_id`.
+
+### 6.2. Sustitución de cotización
+
+Cuando una cotización se modifica, el sistema genera una nueva versión y sustituye la anterior. Se conserva únicamente la versión vigente; las versiones anteriores y sus documentos dejan de estar disponibles en el sistema. No implementar historial de versiones anteriores ni restauración de una cotización sustituida.
+
+La sustitución de cotización no debe borrar ni alterar la previsión y los registros operativos subyacentes, consumos reales, mano de obra registrada, cierres o facturas. La cotización vigente debe reflejar los datos estimados actuales.
+
+### 6.3. Separación de previsión y ejecución
+
+El Ingeniero responsable concibe y modifica la previsión inicial. El Operador puede comunicar necesidades o cambios al Ingeniero, pero no crea ni modifica previsión inicial. Una vez iniciado el trabajo, el Operador puede registrar los consumibles adicionales o cambios necesarios en el registro de consumibles del trabajo, sujeto a permisos vigentes. Esos registros pertenecen al consumo real y pueden afectar al cálculo final.
+
+Mientras el trabajo esté en `pending` o `confirmed`, el Ingeniero responsable puede corregir criterios y previsión del mismo trabajo sin cancelarlo ni crear otro. Una vez que el trabajo está en `in_progress`, no se modifica su previsión inicial por cambios sustanciales de alcance; las necesidades adicionales se registran en consumibles del trabajo. Si se actualiza la cotización, se sustituye el documento vigente según 6.2.
 
 Los materiales previstos no se convierten automáticamente en consumo real. Solo consumos confirmados se incorporan al cierre y al cálculo final. Los materiales aportados por el cliente no se imputan como coste de Solux.
 
@@ -217,34 +250,34 @@ La factura final:
 
 ### 9.3. Consistencia visual
 
-El PDF Android debe respetar el formato de factura emitido por el back office web. Los documentos pueden tener contenido distinto según sean reporte parcial o factura final, pero deben mantener identidad visual y criterios comunes.
+El PDF Android debe respetar el formato de factura emitido por el back office web. Los documentos pueden tener contenido distinto según sean cotización prevista, reporte parcial o factura final, pero deben mantener identidad visual y criterios comunes.
 
 ## 10. Funcionamiento sin conexión y sincronización
 
 Las operaciones de Android deben poder continuar sin conexión:
 
-- Crear y guardar trabajos localmente.
-- Preparar y editar previsiones.
+- Crear y guardar reservas/trabajos localmente.
+- Preparar y editar previsiones y cotizaciones.
 - Registrar consumos y materiales aportados por el cliente.
-- Generar y conservar reportes PDF locales.
+- Generar y conservar documentos PDF locales.
 - Generar documentos disponibles para compartir sin conexión.
 - Encolar operaciones pendientes y sincronizarlas al recuperar conectividad.
 
-La sincronización debe preservar identificadores, orden lógico, autoría e idempotencia. Los reintentos no deben crear trabajos, consumos ni cargos duplicados. Los conflictos deben detectarse y resolverse sin sobrescribir silenciosamente datos confirmados.
+La sincronización debe preservar identificadores, orden lógico, autoría e idempotencia. Los reintentos no deben crear trabajos, consumos ni cargos duplicados. Los conflictos deben detectarse y resolverse sin sobrescribir silenciosamente datos confirmados. Para cotizaciones, aplicar la regla de sustitución de 6.2; no conservar versiones anteriores.
 
 La factura final solo puede considerarse confirmada cuando exista un cierre válido. Si el cierre está pendiente de sincronización, el documento local debe identificarse como pendiente/no confirmado y no presentarse como factura final confirmada.
 
 ## 11. Responsabilidad del back office
 
-El back office es principalmente administrativo: cuentas, soporte, supervisión y resúmenes operativos. El Administrador puede consultar todos los trabajos y gestionar asignaciones, pero no obtiene permisos operativos de modificación. Los usuarios legacy support y sales conservan lectura administrativa global cuando no tienen rol operativo; no pueden modificar trabajos. Las modificaciones operativas corresponden al Ingeniero responsable o, para consumibles y cantidades, a Operadores asignados. Toda plataforma debe respetar las mismas políticas de tarifas, descuentos, previsiones, consumos, cierre y semántica financiera.
+El back office es principalmente administrativo: cuentas, soporte, supervisión y resúmenes operativos. El Administrador puede consultar todos los trabajos y gestionar asignaciones y cotizaciones previstas según permisos explícitos, pero no obtiene permisos operativos de modificación por defecto. Los usuarios legacy support y sales conservan lectura administrativa global cuando no tienen rol operativo; no pueden modificar trabajos. Las modificaciones operativas corresponden al Ingeniero responsable o, para consumibles reales y cantidades, a Operadores asignados. Toda plataforma debe respetar las mismas políticas de tarifas, descuentos, previsiones, cotizaciones, consumos, cierre y semántica financiera.
 
 No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Android. Las correcciones administrativas deben conservar autoría, motivo e historial.
 
 ## 12. Criterios de implementación
 
 - Mantener una única definición funcional de cada regla para Android y web.
-- Separar previsión, consumo real, cierre, cargo y pago.
-- Persistir desglose de cálculos y valores aplicados para poder explicar y reproducir presupuestos y cierres.
+- Separar previsión, cotización prevista, consumo real, cierre, cargo y pago.
+- Persistir desglose de cálculos y valores aplicados para poder explicar y reproducir presupuestos y cierres. Para cotización, conservar solo el documento vigente y sus metadatos; no conservar versiones sustituidas.
 - Versionar las reglas de tarifas y materiales. Un trabajo debe conservar la versión y los valores utilizados al presupuestarlo; cambios futuros de tarifas no deben alterar silenciosamente trabajos existentes.
 - Validar permisos en backend, no únicamente en UI.
 - Probar límites de tarifas, descuentos, cantidades, redondeos, funcionamiento offline, reintentos y conflictos.
