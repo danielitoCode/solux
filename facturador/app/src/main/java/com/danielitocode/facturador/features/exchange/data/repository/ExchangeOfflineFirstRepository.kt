@@ -28,6 +28,12 @@ class ExchangeOfflineFirstRepository(
         }
     }
 
+    override suspend fun getFresh(): CupExchange {
+        val domain = net.getExchangeToday().toDomain()
+        dao.insertExchange(domain.copy(id = TODAY_CACHE_ID).toLocalDto())
+        return domain
+    }
+
     override suspend fun getCachedToday(): CupExchange? {
         return dao.getExchangeById(TODAY_CACHE_ID)?.toDomain()
     }
