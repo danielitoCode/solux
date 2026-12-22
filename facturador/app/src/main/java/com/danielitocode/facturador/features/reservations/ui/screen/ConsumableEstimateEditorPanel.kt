@@ -63,8 +63,9 @@ fun ConsumableEstimateEditorPanel(
     val money = remember { NumberFormat.getCurrencyInstance(Locale("es", "US")) }
     val forecastRoof = state.surveyRoof.takeIf { it.isNotBlank() }
         ?.let { runCatching { ForecastRoofType.valueOf(it) }.getOrNull() }
-    var generatedMaterials by remember { mutableStateOf<List<ForecastMaterial>>(emptyList()) }
-    var generatedProductIds by remember { mutableStateOf<Map<ForecastMaterialType, String>>(emptyMap()) }
+    val panelCount = state.surveyPanels.toIntOrNull()?.takeIf { it > 0 }
+    val generatedMaterials = remember(panelCount) { panelCount?.let { ConsumableForecastCalculator.calculate(ConsumableForecastInput(panelCount = it)) }.orEmpty() }
+    var generatedProductIds by remember(panelCount) { mutableStateOf<Map<ForecastMaterialType, String>>(emptyMap()) }
 
     SoluxPanelCard(
         title = "Presupuesto de consumibles",
@@ -81,8 +82,8 @@ fun ConsumableEstimateEditorPanel(
             if (state.canGenerateForecast) {
                 Text("Generar previsión automática", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoluxTextField(value = state.surveyPanels, onValueChange = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyPanels(it) }, label = "Número de paneles", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    SoluxTextField(value = state.surveyBases, onValueChange = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyBases(it) }, label = "Bases (soldadura/zinc/fibrocemento)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SoluxTextField(value = state.surveyPanels, onValueChange = viewModel::onSurveyPanels, label = "Número de paneles (N)", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Text("N también determina cantidad de bases, mano de obra y materiales. No se vuelve a solicitar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 CatalogProductPicker(
                     selectedLabel = when (forecastRoof) {
@@ -94,7 +95,7 @@ fun ConsumableEstimateEditorPanel(
                     },
                     options = listOf(ForecastRoofType.CONCRETE.name to "Techo de concreto", ForecastRoofType.ZINC.name to "Techo de zinc", ForecastRoofType.FIBERCEMENT.name to "Techo de fibrocemento", ForecastRoofType.OTHER.name to "Otro techo"),
                     enabled = !state.isSaving,
-                    onSelect = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyRoof(it) }
+                    onSelect = viewModel::onSurveyRoof
                 )
                 CatalogProductPicker(
                     selectedLabel = when (state.surveyWelding) {
@@ -104,7 +105,7 @@ fun ConsumableEstimateEditorPanel(
                     },
                     options = listOf("yes" to "Sí, requiere soldadura", "no" to "No requiere soldadura"),
                     enabled = !state.isSaving,
-                    onSelect = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyWelding(it == "yes") }
+                    onSelect = { viewModel.onSurveyWelding(it == "yes") }
                 )
                 if (forecastRoof == ForecastRoofType.ZINC) {
                     CatalogProductPicker(
@@ -115,7 +116,7 @@ fun ConsumableEstimateEditorPanel(
                         },
                         options = listOf("yes" to "Sí, existe viga", "no" to "No existe viga"),
                         enabled = !state.isSaving,
-                        onSelect = { generatedMaterials = emptyList(); generatedProductIds = emptyMap(); viewModel.onSurveyBeam(it == "yes") }
+                        onSelect = { viewModel.onSurveyBeam(it == "yes") }
                     )
                 }
                 SoluxSubmitButton(
@@ -125,19 +126,10 @@ fun ConsumableEstimateEditorPanel(
                     isLoading = state.isSurveySaving,
                     leadingIcon = Icons.Filled.Save
                 )
-                SoluxSubmitButton(
-                    text = "Calcular materiales previstos",
-                    onClick = {
-                        runCatching {
-                            ConsumableForecastCalculator.calculate(
-                                ConsumableForecastInput(state.surveyPanels.toInt(), requireNotNull(forecastRoof), state.surveyBases.toInt(), requireNotNull(state.surveyWelding), forecastRoof == ForecastRoofType.ZINC && state.surveyBeam == true)
-                            )
-                        }.onSuccess {
-                            generatedMaterials = it
-                            generatedProductIds = emptyMap()
-                        }
-                    },
-                    enabled = !state.isSaving && !state.surveyDirty && state.surveyPanels.toIntOrNull()?.let { it > 0 } == true && state.surveyBases.toIntOrNull()?.let { it > 0 } == true && forecastRoof != null && state.surveyWelding != null && (forecastRoof != ForecastRoofType.ZINC || state.surveyBeam != null)
+                Text(
+                    "Materiales calculados automáticamente desde N. Guarda el levantamiento para habilitar persistencia de previsión.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 generatedMaterials.forEach { material ->
                     ForecastMaterialSuggestionRow(
@@ -150,6 +142,9 @@ fun ConsumableEstimateEditorPanel(
                             generatedProductIds = generatedProductIds + (material.type to productId)
                         }
                     )
+                }
+                if (panelCount != null && ConsumableForecastCalculator.requiresManualBaseScrews(panelCount)) {
+                    Text("Tornillos de bases: cantidad no definida para N=$panelCount. No se extrapola; agrega esa línea manualmente cuando confirmes cantidad.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 if (generatedMaterials.isNotEmpty()) {
                     val completeSelection = generatedMaterials.all { material ->
@@ -168,7 +163,7 @@ fun ConsumableEstimateEditorPanel(
                             }
                             if (selected.size == generatedMaterials.size) viewModel.replaceGeneratedForecast(selected)
                         },
-                        enabled = !state.isSaving && completeSelection,
+                        enabled = !state.isSaving && !state.surveyDirty && completeSelection,
                         isLoading = state.isSaving
                     )
                 }
@@ -417,11 +412,11 @@ private fun ForecastMaterialSuggestionRow(
     }
     val selected = options.firstOrNull { it.id == (selectedProductId ?: defaultProduct?.id) }
     val label = when (material.type) {
-        ForecastMaterialType.EXPANSER -> "Expansores de presión"
-        ForecastMaterialType.BASE_SCREW -> "Tornillos base 8 mm"
+        ForecastMaterialType.EXPANSER -> "Expansores"
+        ForecastMaterialType.PANEL_SCREW -> "Tornillos de panel"
+        ForecastMaterialType.BASE_SCREW -> "Tornillos de bases"
         ForecastMaterialType.SUPPORT -> "Material de soporte"
-        ForecastMaterialType.WELDING_ROD -> "Varillas de soldar"
-        ForecastMaterialType.FIBERCEMENT_L_ANGLE -> "Angular L fibrocemento"
+        ForecastMaterialType.CUTTING_DISC -> "Discos de corte"
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("${label}: ${material.quantity.toPlainString()} ${material.unit}", style = MaterialTheme.typography.bodyMedium)
