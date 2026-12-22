@@ -87,7 +87,7 @@ fun LaborEstimateEditorPanel(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     BreakdownRow("Montaje de paneles", result.panelInstallationAmount)
-                    BreakdownRow("Montaje de bases", result.baseInstallationAmount)
+                    BreakdownRow("Fabricación de bases", result.baseInstallationAmount)
                     BreakdownRow("Recargo", result.roofAdjustmentAmount)
                     BreakdownRow("Instalación de respaldo", result.backupInstallationAmount)
                     BreakdownRow("Puesta a tierra", result.groundingAmount)
