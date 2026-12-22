@@ -133,8 +133,7 @@ fun CustomerQuotationPanel(
                 isLoading = state.isSaving,
                 leadingIcon = Icons.Filled.PictureAsPdf
             )
-            val saved = state.successMessage?.startsWith("Cotización guardada") == true ||
-                quotation.updatedAt != null
+            val saved = state.hasPersistedQuotation
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
@@ -146,10 +145,10 @@ fun CustomerQuotationPanel(
                                 includesBreakdown = state.includesBreakdown,
                                 laborAmount = state.laborAmount.toBigDecimalOrNull() ?: quotation.laborAmount
                             ),
-                            userId = "current"
+                            userId = state.userId
                         )
-                        shareQuotation(context, file, "other")
-                        viewModel.recordShare("other")
+                        val channel = shareQuotation(context, file, "other")
+                        viewModel.recordShare(channel)
                     },
                     enabled = saved && state.canShare,
                     modifier = Modifier.weight(1f)
@@ -175,10 +174,10 @@ fun CustomerQuotationPanel(
                                     includesBreakdown = state.includesBreakdown,
                                     laborAmount = state.laborAmount.toBigDecimalOrNull() ?: quotation.laborAmount
                                 ),
-                                "current"
+                                state.userId
                             )
-                            shareQuotation(context, file, channel)
-                            viewModel.recordShare(channel)
+                            val deliveredChannel = shareQuotation(context, file, channel)
+                            viewModel.recordShare(deliveredChannel)
                         },
                         enabled = saved && state.canShare
                     ) { Text(label) }
@@ -189,7 +188,7 @@ fun CustomerQuotationPanel(
     }
 }
 
-private fun shareQuotation(context: android.content.Context, file: File, channel: String) {
+private fun shareQuotation(context: android.content.Context, file: File, channel: String): String {
     val uri = FileProvider.getUriForFile(
         context,
         "${context.packageName}.fileprovider",
@@ -221,10 +220,13 @@ private fun shareQuotation(context: android.content.Context, file: File, channel
                 "Compartir cotización"
             )
             context.startActivity(chooser)
+            return "other"
         } else {
             context.startActivity(Intent.createChooser(targeted, "Compartir cotización"))
+            return channel
         }
     } catch (_: ActivityNotFoundException) {
         context.startActivity(Intent.createChooser(targeted, "Compartir cotización"))
+        return "other"
     }
 }
