@@ -151,34 +151,48 @@ class InvoicePdfGenerator {
             canvas?.drawText("Importe total previsto", margin, y, bold)
             val total = currency.format(quotation.total)
             canvas?.drawText(total, 553f - bold.measureText(total), y, bold)
-            y += 24f
+            y += 15f
+            val rate = quotation.exchangeRate ?: error("La cotización requiere una tasa USD/CUP vigente.")
+            require(rate > java.math.BigDecimal.ZERO && quotation.exchangeRateAt != null && quotation.exchangeRateSource == "DIRECTORIO_CUBANO")
+            wrapped("Equivalente informativo: CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(quotation.total.multiply(rate))}")
+            wrapped("Tasa aplicada: ${rate.toPlainString()} CUP/USD · ${quotation.exchangeRateAt} · ${quotation.exchangeRateSource}")
+            y += 8f
             if (quotation.includesBreakdown) {
                 canvas?.drawText("DESGLOSE PREVISTO", margin, y, bold); y += 18f
                 quotation.lines.forEach { line ->
                     ensure(36f)
                     wrapped(line.description)
-                    val detail = "${line.quantity.stripTrailingZeros().toPlainString()} ${line.unit} × ${currency.format(line.unitPrice)}"
+                    val originalAmount = if (line.currency == "CUP") "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(line.total)}" else currency.format(line.total)
+                    val equivalent = if (line.currency == "CUP") " · ${currency.format(line.total.divide(rate, 2, java.math.RoundingMode.HALF_UP))}" else ""
+                    val detail = "${line.quantity.stripTrailingZeros().toPlainString()} ${line.unit} × ${line.currency} ${line.unitPrice.toPlainString()}$equivalent"
                     canvas?.drawText(detail, margin + 8f, y, muted)
-                    val amount = currency.format(line.total)
+                    val amount = originalAmount
                     canvas?.drawText(amount, 553f - body.measureText(amount), y, body)
                     y += 17f
                     if (line.notes.isNotBlank()) { wrapped("Nota: ${line.notes}"); y += 3f }
                 }
                 ensure(20f)
                 canvas?.drawText("Materiales previstos", margin, y, body)
-                val materials = currency.format(quotation.materialsTotal)
+                val materials = "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(quotation.materialsTotalCup)}"
                 canvas?.drawText(materials, 553f - body.measureText(materials), y, body)
+                y += 15f
+                val materialsUsd = currency.format(quotation.materialsTotalUsd)
+                canvas?.drawText("Equivalente materiales: $materialsUsd", margin, y, muted)
                 y += 17f
                 canvas?.drawText("Mano de obra prevista", margin, y, body)
                 val labor = currency.format(quotation.laborAmount)
                 canvas?.drawText(labor, 553f - body.measureText(labor), y, body)
+                y += 15f
+                val laborCup = "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(quotation.laborAmount.multiply(rate))}"
+                canvas?.drawText("Equivalente mano de obra: $laborCup", margin, y, muted)
                 y += 22f
             }
             ensure(90f)
             canvas?.drawText("CONDICIONES DE LA PREVISIÓN", margin, y, bold); y += 18f
             wrapped("Esta cotización es preliminar y no constituye precio definitivo ni factura.")
             wrapped("Cantidades, materiales, mano de obra y total pueden variar según demanda y consumo real, comportamiento de materiales, montaje, condiciones detectadas y exigencias técnicas del proceso.")
-            wrapped("El importe final se determinará según alcance ejecutado y consumos reales confirmados.")
+            wrapped("El importe final se determinará al cerrar el trabajo según alcance ejecutado, consumos reales confirmados y tasa USD/CUP vigente en la fecha de cierre. La tasa de esta previsión no se reutiliza para facturar.")
+            wrapped("Se recomienda facturar en USD los factores cuyo precio de origen esté fijado en USD para evitar incidencias cambiarias.")
             y += 10f
             if (quotation.recipient.isNotBlank()) {
                 wrapped("Destinatario: ${quotation.recipient}")
