@@ -60,7 +60,12 @@ class InvoicePdfInstrumentedTest {
                 notes = "Prueba instrumentada",
                 closedAt = "2026-12-13T12:00:00Z",
                 materialsConfirmedBy = "engineer-e2e",
-                materialsConfirmedAt = "2026-12-13T11:59:00Z"
+                materialsConfirmedAt = "2026-12-13T11:59:00Z",
+                materialCostUsd = 0.02,
+                materialsChargeUsd = 0.02,
+                exchangeRate = 300.0,
+                exchangeRateAt = "2026-12-13T11:58:00Z",
+                exchangeRateSource = "DIRECTORIO_CUBANO"
             )
         )
 
