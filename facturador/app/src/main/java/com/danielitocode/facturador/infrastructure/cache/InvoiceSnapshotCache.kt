@@ -101,7 +101,12 @@ private data class CloseoutSnapshotDto(
     val notes: String,
     val closedAt: String,
     val materialsConfirmedBy: String?,
-    val materialsConfirmedAt: String?
+    val materialsConfirmedAt: String?,
+    val materialCostUsd: Double = 0.0,
+    val materialsChargeUsd: Double = 0.0,
+    val exchangeRate: Double? = null,
+    val exchangeRateAt: String? = null,
+    val exchangeRateSource: String? = null
 )
 
 @Serializable
@@ -177,7 +182,12 @@ fun CloseoutPreview.toInvoiceSnapshotJson(reservation: Reservation? = null): Str
                 notes = confirmedCloseout.notes,
                 closedAt = confirmedCloseout.closedAt,
                 materialsConfirmedBy = confirmedCloseout.materialsConfirmedBy,
-                materialsConfirmedAt = confirmedCloseout.materialsConfirmedAt
+                materialsConfirmedAt = confirmedCloseout.materialsConfirmedAt,
+                materialCostUsd = confirmedCloseout.materialCostUsd,
+                materialsChargeUsd = confirmedCloseout.materialsChargeUsd,
+                exchangeRate = confirmedCloseout.exchangeRate,
+                exchangeRateAt = confirmedCloseout.exchangeRateAt,
+                exchangeRateSource = confirmedCloseout.exchangeRateSource
             ),
             materials = materials.map {
                 MaterialSnapshotDto(
@@ -283,7 +293,12 @@ fun InvoiceSnapshotEntity.toCloseoutPreview(): CloseoutPreview {
             notes = c.notes,
             closedAt = c.closedAt,
             materialsConfirmedBy = c.materialsConfirmedBy,
-            materialsConfirmedAt = c.materialsConfirmedAt
+            materialsConfirmedAt = c.materialsConfirmedAt,
+            materialCostUsd = c.materialCostUsd,
+            materialsChargeUsd = c.materialsChargeUsd,
+            exchangeRate = c.exchangeRate,
+            exchangeRateAt = c.exchangeRateAt,
+            exchangeRateSource = c.exchangeRateSource
         ),
         customerMaterials = snapshot.customerMaterials.map {
             CustomerProvidedMaterial(
