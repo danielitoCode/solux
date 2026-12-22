@@ -55,6 +55,7 @@ import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobMateri
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.LaborEstimateEditorViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.ConsumableEstimateEditorViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListViewModel
+import com.danielitocode.facturador.features.reservations.ui.viewmodel.CreateReservationViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.WorkAssignmentViewModel
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import org.koin.core.module.dsl.viewModel
@@ -131,6 +132,7 @@ val reservationsModule = module {
     factory { CancelJobFinancialUseCase(repository = get(), getSessionUser = get(), getWorkAccess = get(), hasJobActionPermission = get()) }
 
     viewModel { JobsListViewModel(getIncomingJobs = get(), hasJobActionPermission = get()) }
+    viewModel { CreateReservationViewModel(createReservation = get()) }
     viewModel { (reservationId: String) ->
         CustomerQuotationViewModel(
             reservationId = reservationId,
