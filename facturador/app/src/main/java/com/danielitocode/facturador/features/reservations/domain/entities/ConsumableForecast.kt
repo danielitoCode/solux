@@ -40,7 +40,7 @@ object ConsumableForecastCalculator {
 }
 
 fun highestCostSupportProduct(products: List<ConsumableProduct>): ConsumableProduct? =
-    products.asSequence().filter { it.isActive && it.isSupportMaterial }.maxByOrNull { it.defaultCost }
+    products.asSequence().filter { it.isActive && it.isSupportMaterial }.maxByOrNull { it.forecastReferencePrice }
 
 fun isForecastUnitCompatible(forecastUnit: String, catalogUnit: String): Boolean {
     fun normalize(value: String): String = when (value.trim().lowercase()) {
