@@ -11,6 +11,7 @@ data class ConsumableProductDto(
     val category: String = "",
     val unit: String = "u",
     @SerialName("default_cost") val defaultCost: Double = 0.0,
+    @SerialName("max_reported_price") val maxReportedPrice: Double = 0.0,
     @SerialName("default_markup_percent") val defaultMarkupPercent: Double = 0.0,
     @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("is_support_material") val isSupportMaterial: Boolean = false
