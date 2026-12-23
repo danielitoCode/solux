@@ -86,6 +86,24 @@ end;
 $$;
 
 reset role;
+update public.profiles
+set role='sales', operational_role=null
+where id=:'sales_simulation_uid';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'sales_simulation_uid', true);
+select set_config('request.jwt.claims', jsonb_build_object('sub', :'sales_simulation_uid', 'role', 'authenticated')::text, true);
+do $
+begin
+  if public.current_user_role() <> 'sales' or public.current_operational_role() is not null then
+    raise exception 'Sales backoffice fixture no simula role/operational_role esperados';
+  end if;
+  if not exists(select 1 from public.employees) then raise exception 'Sales backoffice no lee empleados o fixture vacío'; end if;
+  if not exists(select 1 from public.financial_settings) then raise exception 'Sales backoffice no lee configuración financiera o fixture vacío'; end if;
+  perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
+end;
+$;
+
+reset role;
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 select set_config('request.jwt.claims',jsonb_build_object('role','anon')::text,true);
