@@ -1,0 +1,83 @@
+# Validación RLS financiera en Supabase staging
+
+## Alcance
+
+Migración 051:
+- Admin y Support/Sales sin rol operativo: lectura financiera global.
+- Engineer/Operator: lectura de operaciones, mano de obra, movimientos y cierres vinculados a trabajos accesibles.
+- Engineer/Operator: sin lectura de empleados, configuración ni resumen global.
+- Anon: sin lectura financiera.
+- Sin escritura directa de operaciones financieras.
+- Nuevo resumen servidor por moneda de origen; no convierte ni mezcla CUP/USD.
+
+No cambia RPC de escritura ni permisos de cotizaciones. La lectura de reservation_quotations sigue limitada por RLS de reserva; escritura y distribución siguen validadas por jobs.quotation.write/share.
+
+## Aplicar migración
+
+Verificar historial remoto: migraciones 049 y 050 deben estar aplicadas antes de 051. Migración 048 se considera aplicada según confirmación del responsable.
+
+Desde raíz del repo, con Supabase CLI enlazado al proyecto staging:
+
+```powershell
+supabase migration list
+supabase db push --linked
+```
+
+Alternativa: ejecutar archivo 051 completo desde SQL Editor de staging. No ejecutar contra producción.
+
+## Preparar fixtures
+
+Usar perfiles activos de staging:
+- Admin, operational_role NULL.
+- Sales backoffice, operational_role NULL.
+- Engineer asignado a una reserva.
+- Operator asignado a esa misma reserva.
+- Otra reserva no asignada a ambos.
+
+Seleccionar tres operaciones:
+- linked_operation_id: operación ligada a reserva compartida.
+- other_linked_operation_id: operación ligada a otra reserva.
+- unlinked_operation_id: operación con reservation_id NULL.
+
+Consultar perfiles y operaciones:
+
+```sql
+select id, role, operational_role from public.profiles where is_active order by role, operational_role;
+select id, reservation_id, operation_type, currency from public.financial_operations where status='posted' order by occurred_at desc;
+```
+
+## Ejecutar pruebas automatizadas
+
+Conectar psql como usuario postgres de staging. Pasar UUID reales; no guardar URL ni credenciales en repo.
+
+```powershell
+psql $env:SUPABASE_DB_URL `
+  -v admin_uid="UUID_ADMIN" `
+  -v sales_uid="UUID_SALES_BACKOFFICE" `
+  -v engineer_uid="UUID_ENGINEER" `
+  -v operator_uid="UUID_OPERATOR" `
+  -v linked_operation_id="UUID_OPERACION_TRABAJO_COMPARTIDO" `
+  -v other_linked_operation_id="UUID_OPERACION_OTRO_TRABAJO" `
+  -v unlinked_operation_id="UUID_OPERACION_GLOBAL" `
+  -f supabase/tests/finance_rls_staging.sql
+```
+
+El script simula JWT con claims locales, prueba lectura permitida/denegada y revierte transacción. Engineer y Operator deben estar asignados a la reserva de linked_operation_id.
+
+## Verificación posterior
+
+```sql
+select tablename, policyname, cmd, roles, qual, with_check
+from pg_policies
+where schemaname='public'
+  and tablename in ('financial_settings','employees','financial_operations','inventory_movements','job_labor','job_closeouts')
+order by tablename, policyname;
+
+select * from public.get_financial_summary_by_currency(date_trunc('month',now()),now()) order by currency;
+```
+
+Resultado esperado: políticas scoped y filas CUP/USD independientes. Admin y Sales backoffice pueden ejecutar informe; Engineer/Operator reciben forbidden.
+
+## Estado de ejecución
+
+Migración y script quedan versionados. Esta sesión no dispone de conexión SQL al proyecto Supabase; no se afirma aplicación ni validación remota hasta ejecutar los pasos anteriores.

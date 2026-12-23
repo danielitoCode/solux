@@ -1,0 +1,88 @@
+-- psql como postgres. IDs de fixtures se suministran con -v.
+\set ON_ERROR_STOP on
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'admin_uid', true);
+select set_config('request.jwt.claims', jsonb_build_object('sub', :'admin_uid', 'role', 'authenticated')::text, true);
+select set_config('solux.test.linked_operation_id', :'linked_operation_id', true);
+select set_config('solux.test.other_linked_operation_id', :'other_linked_operation_id', true);
+select set_config('solux.test.unlinked_operation_id', :'unlinked_operation_id', true);
+do $$
+begin
+  if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.linked_operation_id')::uuid) then raise exception 'Admin no lee operación vinculada'; end if;
+  if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Admin no lee operación global'; end if;
+  if not exists(select 1 from public.employees) then raise exception 'Admin no lee empleados o fixture vacío'; end if;
+  perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
+end;
+$$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'sales_uid', true);
+select set_config('request.jwt.claims', jsonb_build_object('sub', :'sales_uid', 'role', 'authenticated')::text, true);
+do $$
+begin
+  if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Sales backoffice no lee operación global'; end if;
+  if not exists(select 1 from public.employees) then raise exception 'Sales backoffice no lee empleados'; end if;
+  perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
+end;
+$$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'engineer_uid', true);
+select set_config('request.jwt.claims', jsonb_build_object('sub', :'engineer_uid', 'role', 'authenticated')::text, true);
+do $$
+begin
+  if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.linked_operation_id')::uuid) then raise exception 'Engineer no lee operación de su trabajo'; end if;
+  if exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Engineer lee operación de trabajo ajeno'; end if;
+  if exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Engineer lee operación global'; end if;
+  if exists(select 1 from public.employees) or exists(select 1 from public.financial_settings) then raise exception 'Engineer accede a datos globales de finanzas'; end if;
+  begin
+    perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
+    raise exception 'Engineer ejecutó informe global';
+  exception when others then if sqlerrm<>'forbidden' then raise; end if;
+  end;
+  begin
+    insert into public.financial_operations(operation_key,operation_type,amount,currency,category,description)
+    values ('rls-denied-'||auth.uid()::text,'other',1,'USD','test','RLS test');
+    raise exception 'Engineer insertó operación directamente';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'operator_uid', true);
+select set_config('request.jwt.claims', jsonb_build_object('sub', :'operator_uid', 'role', 'authenticated')::text, true);
+do $$
+begin
+  if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.linked_operation_id')::uuid) then raise exception 'Operator no lee operación de su trabajo'; end if;
+  if exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Operator lee operación de trabajo ajeno'; end if;
+  if exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Operator lee operación global'; end if;
+  if exists(select 1 from public.employees) or exists(select 1 from public.financial_settings) then raise exception 'Operator accede a datos globales de finanzas'; end if;
+  begin
+    perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
+    raise exception 'Operator ejecutó informe global';
+  exception when others then if sqlerrm<>'forbidden' then raise; end if;
+  end;
+  begin
+    insert into public.financial_operations(operation_key,operation_type,amount,currency,category,description)
+    values ('rls-denied-'||auth.uid()::text,'other',1,'USD','test','RLS test');
+    raise exception 'Operator insertó operación directamente';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+
+reset role;
+set local role anon;
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claims',jsonb_build_object('role','anon')::text,true);
+do $$
+begin
+  if exists(select 1 from public.financial_operations) or exists(select 1 from public.employees) then raise exception 'Anon accede a datos financieros'; end if;
+end;
+$$;
+rollback;
