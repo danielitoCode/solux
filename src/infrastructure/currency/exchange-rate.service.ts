@@ -55,7 +55,7 @@ export function normalizeProviderTimestamp(value: string): string {
     const local = partsInHavana(new Date(candidate));
     const observedUtc = Date.UTC(
       Number(local.year), Number(local.month) - 1, Number(local.day),
-      Number(local.hour), Number(local.minute), Number(local.second)
+      Number(local.hour), Number(local.minute), Number(local.second), new Date(candidate).getUTCMilliseconds()
     );
     candidate += targetUtc - observedUtc;
   }
