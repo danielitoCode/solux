@@ -65,7 +65,7 @@ returns table (
   inventory_purchases numeric, labor_accrued numeric, employee_cash_out numeric,
   estimated_cash_flow numeric, unpaid_customer_charges numeric
 )
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = ''
 as $$
 declare
   v_from timestamptz := coalesce(p_from, date_trunc('month', now()));
