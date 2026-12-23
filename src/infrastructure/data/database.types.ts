@@ -286,9 +286,15 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['reservation_materials']['Insert']>;
         Relationships: [];
       };
+      reservation_quotations: {
+        Row: { reservation_id: string; quotation_data: Record<string, unknown>; includes_breakdown: boolean; generated_by: string; updated_by: string; recipient: string | null; last_shared_via: string | null; shared_at: string | null; created_at: string; updated_at: string; exchange_rate: number | null; exchange_rate_at: string | null; exchange_rate_source: string | null };
+        Insert: { reservation_id: string; quotation_data: Record<string, unknown>; includes_breakdown?: boolean; generated_by: string; updated_by: string; recipient?: string | null; last_shared_via?: string | null; shared_at?: string | null; created_at?: string; updated_at?: string; exchange_rate?: number | null; exchange_rate_at?: string | null; exchange_rate_source?: string | null };
+        Update: Partial<Database['public']['Tables']['reservation_quotations']['Insert']>;
+        Relationships: [];
+      };
       job_closeouts: {
-        Row: { id: string; reservation_id: string; financial_operation_id: string; material_cost: number; materials_charge: number; labor_cost: number; labor_charge: number; other_charge: number; total_charge: number; estimated_margin: number; notes: string; closed_by: string | null; closed_at: string; created_at: string };
-        Insert: { id?: string; reservation_id: string; financial_operation_id: string; material_cost?: number; materials_charge?: number; labor_cost?: number; labor_charge?: number; other_charge?: number; total_charge?: number; estimated_margin?: number; notes?: string; closed_by?: string | null; closed_at?: string; created_at?: string };
+        Row: { id: string; reservation_id: string; financial_operation_id: string; material_cost: number; materials_charge: number; labor_cost: number; labor_charge: number; other_charge: number; total_charge: number; estimated_margin: number; notes: string; closed_by: string | null; materials_confirmed_by: string | null; materials_confirmed_at: string | null; material_consumption_snapshot: Record<string, unknown>; customer_materials_snapshot: Record<string, unknown>; material_cost_usd: number | null; materials_charge_usd: number | null; exchange_rate: number | null; exchange_rate_at: string | null; exchange_rate_source: string | null; closed_at: string; created_at: string };
+        Insert: { id?: string; reservation_id: string; financial_operation_id: string; material_cost?: number; materials_charge?: number; labor_cost?: number; labor_charge?: number; other_charge?: number; total_charge?: number; estimated_margin?: number; notes?: string; closed_by?: string | null; materials_confirmed_by?: string | null; materials_confirmed_at?: string | null; material_consumption_snapshot?: Record<string, unknown>; customer_materials_snapshot?: Record<string, unknown>; material_cost_usd?: number | null; materials_charge_usd?: number | null; exchange_rate?: number | null; exchange_rate_at?: string | null; exchange_rate_source?: string | null; closed_at?: string; created_at?: string };
         Update: Partial<Database['public']['Tables']['job_closeouts']['Insert']>;
         Relationships: [];
       };
@@ -405,6 +411,9 @@ export interface Database {
       pay_employee: { Args: { p_operation_key: string; p_employee_id: string; p_amount: number; p_description?: string; p_document_reference?: string | null }; Returns: string };
       record_customer_payment: { Args: { p_operation_key: string; p_charge_operation_id: string; p_amount: number; p_description?: string; p_document_reference?: string | null; p_occurred_at?: string }; Returns: string };
       get_financial_summary: { Args: { p_from?: string; p_to?: string }; Returns: { sales_gross: number; managed_sales_commission: number; customer_cash_in: number; customer_refunds: number; operating_expenses: number; inventory_purchases: number; labor_accrued: number; employee_cash_out: number; estimated_cash_flow: number; unpaid_customer_charges: number }[] };
+      admin_get_business_estimate: { Args: { p_reservation_id: string }; Returns: Record<string, unknown> };
+      save_reservation_quotation: { Args: { p_reservation_id: string; p_quotation_data: Record<string, unknown>; p_includes_breakdown: boolean; p_recipient?: string | null }; Returns: string };
+      record_reservation_quotation_share: { Args: { p_reservation_id: string; p_channel: string; p_recipient?: string | null }; Returns: string };
       list_operational_users: {
         Args: { p_operational_role: string };
         Returns: { id: string; full_name: string; email: string; operational_role: string }[];
@@ -431,7 +440,7 @@ export interface Database {
         Returns: undefined;
       };
 
-      close_reservation_job: { Args: { p_operation_key: string; p_reservation_id: string; p_labor_charge?: number; p_other_charge?: number; p_notes?: string }; Returns: string };
+      close_reservation_job: { Args: { p_operation_key: string; p_reservation_id: string; p_labor_charge?: number; p_other_charge?: number; p_notes?: string; p_confirm_materials: boolean; p_exchange_rate: number; p_exchange_rate_at: string; p_exchange_rate_source: string }; Returns: string };
       cancel_reservation_job: { Args: { p_operation_key: string; p_reservation_id: string; p_customer_charge?: number; p_reason?: string; p_notes?: string }; Returns: string };
       add_reservation_material: { Args: { p_reservation_id: string; p_product_id: string; p_quantity: number; p_unit_cost: number; p_adjustment_type?: string; p_adjustment_percent?: number; p_notes?: string }; Returns: string };
       get_reservation_materials_by_tracking: {
