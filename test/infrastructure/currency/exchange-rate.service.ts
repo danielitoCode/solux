@@ -27,7 +27,7 @@ describe('exchange-rate.service', () => {
   });
 
   it('preserva el instante cuando proveedor incluye offset explícito', () => {
-    expect(normalizeProviderTimestamp('2026-07-23T11:00:00-04:00', NOW))
+    expect(normalizeProviderTimestamp('2026-07-23T11:00:00-04:00'))
       .toBe('2026-07-23T15:00:00.000Z');
   });
 
