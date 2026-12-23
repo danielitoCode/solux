@@ -44,7 +44,8 @@
     const eur = Number(data.tasas?.EUR?.CUP);
     if (!data.ok || !Number.isFinite(usd) || usd <= 0 || !Number.isFinite(eur) || eur <= 0) throw new Error('No se pudieron obtener las tasas USD/CUP y EUR/CUP.');
     const updatedAt = data.actualizado?.trim() || (data.fecha && data.hora ? `${data.fecha}T${data.hora}` : '');
-    const parsedAt = updatedAt ? new Date(updatedAt) : new Date(NaN);
+    const normalizedAt = updatedAt.includes(' ') && !updatedAt.includes('T') ? updatedAt.replace(' ', 'T') : updatedAt;
+    const parsedAt = normalizedAt ? new Date(normalizedAt) : new Date(NaN);
     if (!Number.isFinite(parsedAt.getTime()) || parsedAt.getTime() > Date.now() || Date.now() - parsedAt.getTime() > 24 * 60 * 60 * 1000) throw new Error('La tasa USD/CUP no es vigente (máximo 24 horas).');
     return { rate: usd, at: parsedAt.toISOString(), source: 'DIRECTORIO_CUBANO' };
   }
@@ -57,6 +58,7 @@
       labor = data.labor as Labor[];
       closeout = data.closeout as Closeout | null;
       if (closeout?.exchange_rate) { exchangeRate = Number(closeout.exchange_rate); exchangeRateAt = closeout.exchange_rate_at; exchangeRateSource = closeout.exchange_rate_source || 'DIRECTORIO_CUBANO'; }
+      else { try { const fresh = await getFreshExchange(); exchangeRate = fresh.rate; exchangeRateAt = fresh.at; exchangeRateSource = fresh.source; } catch { exchangeRate = null; exchangeRateAt = null; } }
       if (closeout) {
         laborCharge = String(closeout.labor_charge);
         otherCharge = String(closeout.other_charge);
