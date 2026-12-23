@@ -121,8 +121,8 @@ fun AdaptiveContent(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = maxContentWidth)
+                .fillMaxWidth()
                 .padding(horizontal = horizontalPadding)
         ) {
             content()
@@ -153,8 +153,8 @@ fun AdaptiveFormLayout(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 760.dp)
+                .fillMaxWidth()
                 .padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing)
         ) {
