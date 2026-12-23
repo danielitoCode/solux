@@ -455,3 +455,27 @@ La implementación Svelte localizada no está alineada con migraciones 047/048 n
 7. Verificar en staging que el cierre web funcione con migración 048 aplicada y que overload antiguo continúe rechazando llamadas sin snapshot.
 
 **Estado:** código actualizado; no se ejecutó build, suite de pruebas ni cierre real contra staging. No afirmar paridad completa hasta superar esas verificaciones.
+
+### 14.6. Alineación cambiaria, Finanzas y cotizaciones Svelte
+
+**Implementado en código:**
+
+- Servicio compartido `src/infrastructure/currency/exchange-rate.service.ts`: endpoint y fuente `DIRECTORIO_CUBANO`, parser de USD/CUP y EUR/CUP, validación positiva, snapshot tipado, conversión CUP/USD, redondeo a dos decimales y caché informativa en memoria.
+- Operaciones documentales consultan tasa remota fresca. La caché no satisface generación de cotización ni cierre.
+- Timestamp con zona explícita conserva instante. Timestamp local sin offset se interpreta en `America/Havana`, se normaliza a ISO UTC antes de persistir y se rechazan fechas inválidas, futuras, antiguas (>24 h) y horas locales inexistentes por cambio horario.
+- Cierre Svelte reutiliza servicio compartido. Guarda snapshot propio al cerrar y presenta costes de materiales CUP, equivalentes USD, mano de obra USD, total USD y metadatos de tasa.
+- Finanzas agrupa operaciones, cargos, pagos, compras, nómina, gastos e informes por moneda de origen. Resumen consulta operaciones paginadas y calcula saldos pendientes por cargo; no suma CUP y USD ni aplica conversión implícita.
+- DTO y dominio de pagos conservan moneda. Cobros parciales se comparan con cargo de misma moneda.
+- Cotización preliminar Svelte integrada en detalle de reserva para Admin/Engineer. Carga previsión desde `admin_get_business_estimate`, permite ajustar precios de materiales CUP y mano de obra USD, guarda mediante `save_reservation_quotation` con snapshot independiente y actualiza la cotización vigente sin versionado.
+- Cotización presenta importes originales, equivalentes, tasa, fecha, fuente y advertencia de carácter preliminar. Impresión del documento y distribución por Email/WhatsApp registran intento mediante `record_reservation_quotation_share`; no se afirma entrega confirmada.
+- Pruebas Vitest añadidas para parser, zona horaria Cuba, offset explícito, horario de verano, milisegundos, fechas inválidas/futuras/antiguas, tasas incompletas, HTTP, conversiones y mapeo de moneda en Finanzas.
+
+**Límites de verificación:**
+
+- No se modificaron ni aplicaron migraciones, permisos o políticas RLS.
+- No se ejecutaron `npm test`, `npm run check` ni `npm run build`; CI y validación contra staging siguen pendientes.
+- La consulta directa paginada de `financial_operations` requiere confirmar en staging que RLS permite a Admin consultar todas las operaciones del periodo y pagos asociados.
+- La interpretación de timestamps locales usa zona IANA `America/Havana`; debe compararse con timestamp real entregado por Directorio Cubano y cast `timestamptz` de PostgreSQL.
+- La cotización web imprime desde navegador; distribución registra intento y abre cliente Email/WhatsApp, pero no adjunta PDF automáticamente ni confirma entrega.
+
+**Criterio de aceptación pendiente:** ejecutar suite, chequeo Svelte/TypeScript y build; validar en staging lectura financiera paginada, generación/sustitución de cotización, snapshot 047 y cierre compatible con migración 048; comparar importes y timestamp con Android.
