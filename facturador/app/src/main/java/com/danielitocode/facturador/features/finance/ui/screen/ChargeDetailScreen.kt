@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.finance.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveFormLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -226,6 +227,7 @@ private fun ChargeDetailContent(
     val scheme = MaterialTheme.colorScheme
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+AdaptiveFormLayout(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -362,6 +364,7 @@ private fun ChargeDetailContent(
             }
         }
     }
+}
 }
 
 @Composable
