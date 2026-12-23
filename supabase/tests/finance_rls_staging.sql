@@ -7,11 +7,14 @@ select set_config('request.jwt.claims', jsonb_build_object('sub', :'admin_uid', 
 select set_config('solux.test.linked_operation_id', :'linked_operation_id', true);
 select set_config('solux.test.other_linked_operation_id', :'other_linked_operation_id', true);
 select set_config('solux.test.unlinked_operation_id', :'unlinked_operation_id', true);
+select set_config('solux.test.team_reservation_id', :'team_reservation_id', true);
 do $$
 begin
   if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.linked_operation_id')::uuid) then raise exception 'Admin no lee operación vinculada'; end if;
   if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Admin no lee operación global'; end if;
   if not exists(select 1 from public.employees) then raise exception 'Admin no lee empleados o fixture vacío'; end if;
+  if not exists(select 1 from public.reservation_quotations where reservation_id=current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Admin no lee cotización'; end if;
+  if not public.has_job_action_permission('jobs.quotation.write',current_setting('solux.test.team_reservation_id')::uuid) or not public.has_job_action_permission('jobs.quotation.share',current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Admin sin permisos de cotización'; end if;
   perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
 end;
 $$;
@@ -24,6 +27,8 @@ do $$
 begin
   if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Sales backoffice no lee operación global'; end if;
   if not exists(select 1 from public.employees) then raise exception 'Sales backoffice no lee empleados'; end if;
+  if not exists(select 1 from public.reservation_quotations where reservation_id=current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Sales backoffice no lee cotización'; end if;
+  if public.has_job_action_permission('jobs.quotation.write',current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Sales backoffice obtuvo permiso de cotización'; end if;
   perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
 end;
 $$;
@@ -38,6 +43,8 @@ begin
   if exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Engineer lee operación de trabajo ajeno'; end if;
   if exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Engineer lee operación global'; end if;
   if exists(select 1 from public.employees) or exists(select 1 from public.financial_settings) then raise exception 'Engineer accede a datos globales de finanzas'; end if;
+  if not exists(select 1 from public.reservation_quotations where reservation_id=current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Engineer no lee cotización'; end if;
+  if not public.has_job_action_permission('jobs.quotation.write',current_setting('solux.test.team_reservation_id')::uuid) or not public.has_job_action_permission('jobs.quotation.share',current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Engineer sin permisos de cotización'; end if;
   begin
     perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
     raise exception 'Engineer ejecutó informe global';
@@ -62,6 +69,8 @@ begin
   if exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Operator lee operación de trabajo ajeno'; end if;
   if exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Operator lee operación global'; end if;
   if exists(select 1 from public.employees) or exists(select 1 from public.financial_settings) then raise exception 'Operator accede a datos globales de finanzas'; end if;
+  if not exists(select 1 from public.reservation_quotations where reservation_id=current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Operator no lee cotización'; end if;
+  if public.has_job_action_permission('jobs.quotation.write',current_setting('solux.test.team_reservation_id')::uuid) or public.has_job_action_permission('jobs.quotation.share',current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Operator obtuvo permisos de cotización'; end if;
   begin
     perform * from public.get_financial_summary_by_currency(now()-interval '30 days',now());
     raise exception 'Operator ejecutó informe global';

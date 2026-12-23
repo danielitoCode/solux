@@ -59,6 +59,7 @@ psql $env:SUPABASE_DB_URL `
   -v linked_operation_id="UUID_OPERACION_TRABAJO_COMPARTIDO" `
   -v other_linked_operation_id="UUID_OPERACION_OTRO_TRABAJO" `
   -v unlinked_operation_id="UUID_OPERACION_GLOBAL" `
+  -v team_reservation_id="UUID_RESERVA_COMPARTIDA_CON_COTIZACION" `
   -f supabase/tests/finance_rls_staging.sql
 ```
 
