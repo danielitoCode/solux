@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -467,12 +469,13 @@ private fun AccountSection(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    AdaptiveContent(modifier = modifier.fillMaxSize()) {
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.widthIn(max = 560.dp).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -480,7 +483,7 @@ private fun AccountSection(
             Spacer(Modifier.height(24.dp))
             Text(displayName, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onLogout) { Text("Cerrar sesión") }
+            Button(onClick = onLogout, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar sesión") }
         }
     }
-}
+    }
