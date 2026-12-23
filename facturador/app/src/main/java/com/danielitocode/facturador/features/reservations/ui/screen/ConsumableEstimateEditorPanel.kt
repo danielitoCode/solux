@@ -185,7 +185,7 @@ fun ConsumableEstimateEditorPanel(
                             ?: if (material.type == ForecastMaterialType.SUPPORT) highestCostSupportProduct(state.products)?.id else null
                         selectedId != null
                     }
-                    Text("Cada línea requiere producto de catálogo. Soporte usa producto marcado como material de soporte y mayor coste unitario elegible.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cada línea requiere producto de catálogo. La previsión usa el mayor precio reportado disponible; sin reportes, usa coste base. Soporte selecciona mayor referencia entre materiales de soporte.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     SoluxSubmitButton(
                         text = "Guardar previsión completa",
                         onClick = {
@@ -456,7 +456,7 @@ private fun ForecastMaterialSuggestionRow(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("${label}: ${material.quantity.toPlainString()} ${material.unit}", style = MaterialTheme.typography.bodyMedium)
         CatalogProductPicker(
-            selectedLabel = selected?.let { "${it.name} · CUP ${money.format(it.defaultCost)}/${it.unit}" },
+            selectedLabel = selected?.let { "${it.name} · Máximo reportado CUP ${money.format(it.forecastReferencePrice)}/${it.unit}" },
             options = options.map { it.id to "${it.name} · ${it.unit}" },
             enabled = enabled,
             onSelect = onSelect
