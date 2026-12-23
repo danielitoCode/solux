@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.reservations.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveFormLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +80,7 @@ fun ConsumableEstimateEditorPanel(
             return@SoluxPanelCard
         }
 
+        AdaptiveFormLayout(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Cálculo automático de materiales", style = MaterialTheme.typography.titleSmall)
             Text(
@@ -382,6 +384,7 @@ fun ConsumableEstimateEditorPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             SoluxMessageBanner(error = state.errorMessage, success = state.successMessage)
+        }
         }
     }
 }
