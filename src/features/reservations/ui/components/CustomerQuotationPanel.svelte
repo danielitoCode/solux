@@ -118,7 +118,7 @@
     const target = channel === 'email'
       ? `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`
       : `https://wa.me/?text=${body}`;
-    const shareWindow = window.open(target, '_blank', 'noopener,noreferrer');
+    const shareWindow = window.open(target, '_blank');
     if (!shareWindow) { error = 'El navegador bloqueó la ventana de distribución.'; return; }
     try {
       const { error: shareError } = await supabase.rpc('record_reservation_quotation_share', {
