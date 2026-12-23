@@ -32,7 +32,7 @@ Usar perfiles activos de staging:
 - Sales backoffice, operational_role NULL.
 - Engineer asignado a una reserva.
 - Operator asignado a esa misma reserva.
-- Otra reserva no asignada a ambos.
+- Otra reserva del equipo, no asignada directamente a ambos.
 
 Seleccionar tres operaciones:
 - linked_operation_id: operación ligada a reserva compartida.
@@ -63,7 +63,7 @@ psql $env:SUPABASE_DB_URL `
   -f supabase/tests/finance_rls_staging.sql
 ```
 
-El script simula JWT con claims locales, prueba lectura permitida/denegada y revierte transacción. Engineer y Operator deben estar asignados a la reserva de linked_operation_id.
+El script simula JWT con claims locales, prueba lectura permitida/denegada y revierte transacción. Engineer y Operator deben ser perfiles operativos activos. linked_operation_id y other_linked_operation_id deben pertenecer a reservas distintas; ambos registros deben ser visibles por lectura team-wide.
 
 ## Verificación posterior
 

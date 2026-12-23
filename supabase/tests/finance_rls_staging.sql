@@ -40,7 +40,7 @@ select set_config('request.jwt.claims', jsonb_build_object('sub', :'engineer_uid
 do $$
 begin
   if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.linked_operation_id')::uuid) then raise exception 'Engineer no lee operación de su trabajo'; end if;
-  if exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Engineer lee operación de trabajo ajeno'; end if;
+  if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Engineer no tiene lectura financiera de equipo'; end if;
   if exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Engineer lee operación global'; end if;
   if exists(select 1 from public.employees) or exists(select 1 from public.financial_settings) then raise exception 'Engineer accede a datos globales de finanzas'; end if;
   if not exists(select 1 from public.reservation_quotations where reservation_id=current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Engineer no lee cotización'; end if;
@@ -66,7 +66,7 @@ select set_config('request.jwt.claims', jsonb_build_object('sub', :'operator_uid
 do $$
 begin
   if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.linked_operation_id')::uuid) then raise exception 'Operator no lee operación de su trabajo'; end if;
-  if exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Operator lee operación de trabajo ajeno'; end if;
+  if not exists(select 1 from public.financial_operations where id=current_setting('solux.test.other_linked_operation_id')::uuid) then raise exception 'Operator no tiene lectura financiera de equipo'; end if;
   if exists(select 1 from public.financial_operations where id=current_setting('solux.test.unlinked_operation_id')::uuid) then raise exception 'Operator lee operación global'; end if;
   if exists(select 1 from public.employees) or exists(select 1 from public.financial_settings) then raise exception 'Operator accede a datos globales de finanzas'; end if;
   if not exists(select 1 from public.reservation_quotations where reservation_id=current_setting('solux.test.team_reservation_id')::uuid) then raise exception 'Operator no lee cotización'; end if;
