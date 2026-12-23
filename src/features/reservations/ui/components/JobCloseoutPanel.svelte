@@ -3,6 +3,7 @@
   import { reservationWorkUseCases } from '$features/reservations/di';
   import { publicContactUseCases } from '$features/contact/di/public-contact';
   import { getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
+  import { getFreshExchangeSnapshot } from '$infrastructure/currency/exchange-rate.service';
 
   type Material = { product_name: string; unit: string; quantity: number; unit_cost: number; adjustment_type: 'markup' | 'discount' | 'none'; adjustment_percent: number; notes: string };
   type Labor = { role_description: string; hours: number; agreed_amount: number; status: string };
@@ -38,17 +39,7 @@
   const margin = $derived(totalCharge - materialCostUsd - laborCost);
   const money = (value: number, currency: 'USD' | 'CUP' = 'USD') => new Intl.NumberFormat('es-US',{style:'currency',currency}).format(value);
   async function getFreshExchange() {
-    const response = await fetch('https://widgets.directoriocubano.info/api/tasas', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`directorioCubano respondió ${response.status}`);
-    const data = await response.json() as { ok?: boolean; fecha?: string; hora?: string; actualizado?: string; tasas?: Record<string, { CUP?: number }> };
-    const usd = Number(data.tasas?.USD?.CUP);
-    const eur = Number(data.tasas?.EUR?.CUP);
-    if (!data.ok || !Number.isFinite(usd) || usd <= 0 || !Number.isFinite(eur) || eur <= 0) throw new Error('No se pudieron obtener las tasas USD/CUP y EUR/CUP.');
-    const updatedAt = data.actualizado?.trim() || (data.fecha && data.hora ? `${data.fecha}T${data.hora}` : '');
-    const normalizedAt = updatedAt.includes(' ') && !updatedAt.includes('T') ? updatedAt.replace(' ', 'T') : updatedAt;
-    const parsedAt = normalizedAt ? new Date(normalizedAt) : new Date(NaN);
-    if (!Number.isFinite(parsedAt.getTime()) || parsedAt.getTime() > Date.now() || Date.now() - parsedAt.getTime() > 24 * 60 * 60 * 1000) throw new Error('La tasa USD/CUP no es vigente (máximo 24 horas).');
-    return { rate: usd, at: updatedAt, source: 'DIRECTORIO_CUBANO' };
+    return getFreshExchangeSnapshot();
   }
 
   async function load() {
@@ -151,7 +142,7 @@
         {#if Number(closeout.other_charge) > 0}<tr><td colspan="3">Cargos adicionales{#if closeout.notes}<small>{closeout.notes}</small>{/if}</td><td>{money(Number(closeout.other_charge))}</td></tr>{/if}
       </tbody></table>
       <div class="invoice-total"><span>TOTAL FACTURADO (USD)</span><strong>{money(Number(closeout.total_charge))}</strong></div>
-      <p class="muted">Materiales: CUP {Number(closeout.materials_charge).toFixed(2)} · equivalente USD {Number(closeout.materials_charge_usd).toFixed(2)}. Tasa: {Number(closeout.exchange_rate).toFixed(4)} CUP/USD · {closeout.exchange_rate_at} · {closeout.exchange_rate_source}.</p>
+      <p class="muted">Materiales: CUP {Number(closeout.materials_charge).toFixed(2)} · equivalente USD {Number(closeout.materials_charge_usd).toFixed(2)}. Tasa: {Number(closeout.exchange_rate).toFixed(4)} CUP/USD · {new Date(closeout.exchange_rate_at).toLocaleString('es-CU', { timeZone: 'America/Havana' })} · {closeout.exchange_rate_source}.</p>
       <div class="invoice-footer"><p>Estado de pago: <strong>Consultar Finanzas</strong></p><p>Esta factura acredita el cargo registrado, no el pago. Los pagos se registran en Finanzas.</p></div>
     </div>
   {:else if status === 'in_progress'}
@@ -163,7 +154,7 @@
       <article><span>Cargo total previsto</span><strong>{money(totalCharge)}</strong></article>
       <article><span>Margen previsto</span><strong>{money(margin)}</strong></article>
     </div>
-    {#if exchangeRate && exchangeRateAt}<p class="muted">Tasa de referencia: {exchangeRate.toFixed(4)} CUP/USD · {new Date(exchangeRateAt).toLocaleString()} · {exchangeRateSource}. El cierre volverá a consultar tasa vigente.</p>{:else}<p class="muted">Consulta de tasa USD/CUP requerida para calcular equivalentes y cerrar.</p>{/if}
+    {#if exchangeRate && exchangeRateAt}<p class="muted">Tasa de referencia: {exchangeRate.toFixed(4)} CUP/USD · {new Date(exchangeRateAt).toLocaleString('es-CU', { timeZone: 'America/Havana' })} · {exchangeRateSource}. El cierre volverá a consultar tasa vigente.</p>{:else}<p class="muted">Consulta de tasa USD/CUP requerida para calcular equivalentes y cerrar.</p>{/if}
     <div class="form-grid">
       <label>Mano de obra facturada (USD)<input type="number" min="0" step="0.01" bind:value={laborCharge} /></label>
       <label>Cargos adicionales (USD)<input type="number" min="0" step="0.01" bind:value={otherCharge} /></label>
