@@ -150,7 +150,7 @@ private fun MaterialsPanelContent(
                 SoluxTextField(
                     value = state.unitCost,
                     onValueChange = onUnitCostChange,
-                    label = "Costo unit.",
+                    label = "Precio real unitario (CUP)",
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
