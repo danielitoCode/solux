@@ -327,6 +327,7 @@ No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Andr
 - El coste base de catálogo, los avistamientos y el coste real aplicado son datos distintos. Registrar un avistamiento no modifica el coste base del catálogo ni previsiones ya guardadas.
 - Al crear o regenerar una previsión, el coste unitario de referencia será el mayor precio reportado disponible para ese consumible. Si no existen reportes, se utilizará el coste base del catálogo. La previsión guarda una copia del precio elegido; reportes posteriores no alteran previsiones existentes.
 - El máximo reportado se usa únicamente como referencia de peor escenario para previsión/cotización. No debe copiarse automáticamente al consumo real ni a la factura final.
-- El Operador registra cantidad y precio unitario real de adquisición/uso en cada línea de consumo. El precio real puede diferir del máximo reportado y es el valor que utiliza el cierre para coste y cargo final, según ajuste comercial aplicado. El Ingeniero confirma esos consumos antes del cierre.
+- El Operador registra cantidades de consumo real; no fija el precio final de compra ni modifica costes unitarios.
+- Durante el cierre, el Ingeniero responsable selecciona/valida el precio unitario real aplicable a cada consumible utilizado. Ese precio puede diferir del máximo reportado y determina el coste y cargo final, según ajuste comercial aplicado. El cierre conserva ese precio en su snapshot financiero.
 - Los reportes son append-only para usuarios autenticados: no se editan ni eliminan; un dato incorrecto se corrige mediante un nuevo avistamiento.
 - Backend aplica permisos mediante RLS. La interfaz Android no sustituye autorización backend.
