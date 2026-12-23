@@ -300,8 +300,8 @@ fun ConsumablesRoute(
                 !state.saving,
             onClick = {
                 viewModel.createPriceReport(ConsumablePriceReportInsert(
-                    productId = reportProductId.trim(), provider = provider.trim(),
-                    price = reportPrice.toDouble(), currency = "CUP",
+                    productId = reportProductId.trim(), provider = provider.trim().ifBlank { "No especificado" },
+                    locationNote = locationNote.trim(), price = reportPrice.toDouble(), currency = "CUP",
                     evidenceUrl = evidenceUrl.trim().ifBlank { null }, notes = reportNotes.trim(),
                     reportedBy = currentUserId
                 ))
