@@ -22,7 +22,7 @@ describe('exchange-rate.service', () => {
   beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
 
   it('interpreta fecha local del proveedor en America/Havana', () => {
-    expect(normalizeProviderTimestamp('2026-12-23 11:00:00', NOW))
+    expect(normalizeProviderTimestamp('2026-12-23 11:00:00'))
       .toBe('2026-12-23T16:00:00.000Z');
   });
 
@@ -41,7 +41,7 @@ describe('exchange-rate.service', () => {
   });
 
   it('rechaza fecha local inválida y fecha futura', () => {
-    expect(() => normalizeProviderTimestamp('fecha inválida', NOW)).toThrow('Fecha local');
+    expect(() => normalizeProviderTimestamp('fecha inválida')).toThrow('Fecha local');
     expect(() => validateExchangeSnapshot({
       rate: 500, at: '2026-12-24T00:00:00.000Z', source: 'DIRECTORIO_CUBANO'
     }, NOW)).toThrow('futura');
