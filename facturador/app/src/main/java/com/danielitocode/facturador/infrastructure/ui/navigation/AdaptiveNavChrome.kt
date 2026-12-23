@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.AccountCircle
@@ -124,11 +125,12 @@ fun AdaptiveNavigationChrome(
                 }
             }
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+                content()
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .align(Alignment.TopStart)
+                        .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     androidx.compose.material3.IconButton(
@@ -141,10 +143,13 @@ fun AdaptiveNavigationChrome(
                     }
                     Text(
                         selected.title(),
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                content()
             }
         }
     }
