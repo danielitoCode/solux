@@ -13,6 +13,7 @@ fun ConsumableProductDto.toDomain(): ConsumableProduct = ConsumableProduct(
     category = category,
     unit = unit,
     defaultCost = defaultCost,
+    maxReportedPrice = maxReportedPrice,
     defaultMarkupPercent = defaultMarkupPercent,
     isActive = isActive,
     isSupportMaterial = isSupportMaterial
