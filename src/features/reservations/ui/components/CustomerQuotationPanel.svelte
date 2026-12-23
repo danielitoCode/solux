@@ -18,8 +18,7 @@
   let saving = $state(false);
   let error = $state('');
   let notice = $state('');
-  let shareState = $state('');
-  let quotationExists = $state(false);
+    let quotationExists = $state(false);
 
   const materialsCup = $derived(lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0));
   const materialsUsd = $derived(rate && rate > 0 ? cupToUsd(materialsCup, rate) : 0);
@@ -42,7 +41,7 @@
         labor?: { final_amount?: number | string; finalAmount?: number | string };
         consumables?: Array<{ product_id?: string; id?: string; description?: string; product_name?: string; final_quantity?: number | string; quantity?: number | string; unit?: string; estimated_unit_cost?: number | string; unit_cost?: number | string; notes?: string }>;
       };
-      if (data?.lines?.length) {
+      if (data && Array.isArray(data.lines)) {
         lines = data.lines.map((line) => ({ ...line, quantity: Number(line.quantity), unit_price: Number(line.unit_price), currency: 'CUP' }));
         laborAmount = String(data.labor_amount ?? '0');
         recipient = existing.data?.recipient ?? customerEmail;
@@ -116,14 +115,16 @@
     error = ''; notice = '';
     const subject = encodeURIComponent('Cotización preliminar SOLUX');
     const body = encodeURIComponent(`Cotización preliminar: ${money(totalUsd, 'USD')} (equivalente ${money(usdToCup(totalUsd, rate ?? 1), 'CUP')}). Tasa ${rate?.toFixed(4)} CUP/USD. Importe sujeto a cambios por consumo y condiciones técnicas.`);
-    if (channel === 'email') window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`;
-    else window.open(`https://wa.me/?text=${body}`, '_blank', 'noopener,noreferrer');
+    const target = channel === 'email'
+      ? `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`
+      : `https://wa.me/?text=${body}`;
+    const shareWindow = window.open(target, '_blank', 'noopener,noreferrer');
+    if (!shareWindow) { error = 'El navegador bloqueó la ventana de distribución.'; return; }
     try {
       const { error: shareError } = await supabase.rpc('record_reservation_quotation_share', {
         p_reservation_id: reservationId, p_channel: channel, p_recipient: recipient.trim() || null
       });
       if (shareError) throw shareError;
-      shareState = channel;
       notice = `Intento de distribución registrado: ${channel}. No confirma entrega.`;
     } catch (e) { error = e instanceof Error ? e.message : 'No se pudo registrar distribución.'; }
   }
@@ -155,4 +156,5 @@
 
 <style>
 .quotation{border:1px solid var(--color-border);border-radius:14px;padding:18px;margin:0 28px 24px;background:var(--color-surface);color:var(--color-text)}header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}h3{margin:3px 0;font-size:18px}.eyebrow{margin:0;color:var(--color-primary);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.muted,small{color:var(--color-muted);font-size:12px;line-height:1.5}.error,.notice{padding:10px;border-radius:8px;font-size:12px}.error{background:#fee2e2;color:#991b1b}.notice{background:#dcfce7;color:#166534}label{display:grid;gap:6px;margin:12px 0;font-size:12px;font-weight:700}input{min-width:0;padding:9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text)}.check{display:flex;align-items:center;gap:8px}.check input{width:auto}.table-wrap{overflow:auto;margin:12px 0}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--color-border);font-size:12px;white-space:nowrap}td small{display:block;white-space:normal}td input{width:110px}.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.totals article{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--color-border);border-radius:10px}.totals span{font-size:11px;color:var(--color-muted)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}button{border:0;border-radius:8px;padding:10px 14px;background:var(--color-primary);color:white;font-weight:700;cursor:pointer}.secondary{background:var(--color-surface-2);color:var(--color-text);border:1px solid var(--color-border)}button:disabled{opacity:.5}@media(max-width:700px){.totals{grid-template-columns:1fr}}
+@media print{:global(body *){visibility:hidden!important}.quotation,.quotation *{visibility:visible!important}.quotation{position:absolute;inset:0;width:100%;margin:0;border:0;background:#fff!important;color:#111!important}.quotation button,.quotation header button{display:none!important}}
 </style>
