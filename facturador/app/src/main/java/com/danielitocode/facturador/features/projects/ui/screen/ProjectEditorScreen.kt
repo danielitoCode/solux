@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.projects.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveFormLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -119,6 +120,7 @@ fun ProjectEditorRoute(
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val busy = state.isSaving || state.isDeleting || state.isUploadingImage
 
+AdaptiveFormLayout(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -321,5 +323,6 @@ fun ProjectEditorRoute(
                 }
             }
         }
+}
     }
 }
