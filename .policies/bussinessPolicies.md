@@ -429,3 +429,29 @@ La implementación Svelte localizada no está alineada con migraciones 047/048 n
 6. Completar validación visual, accesibilidad y pruebas de aceptación por rol/plataforma.
 
 **Criterio de finalización:** Android y Svelte deben producir los mismos importes, snapshots, estados y restricciones para una misma reserva. Las diferencias de interfaz no pueden cambiar moneda de origen, tasa aplicada, reglas de redondeo, permisos ni semántica de previsión, cargo y pago.
+
+### 14.5. Alineación cambiaria Svelte con Android — implementada parcialmente
+
+**Implementado en `ui-updates`:**
+
+- El cierre Svelte consulta `https://widgets.directoriocubano.info/api/tasas`, igual que Android.
+- Valida respuesta correcta y tasas USD/CUP y EUR/CUP positivas; rechaza tasa ausente, futura o con antigüedad superior a 24 horas.
+- Conserva fecha/hora original del proveedor y fuente `DIRECTORIO_CUBANO`; no sustituye timestamp por hora local de consulta.
+- Envía a `close_reservation_job` los argumentos `p_confirm_materials`, `p_exchange_rate`, `p_exchange_rate_at` y `p_exchange_rate_source`, compatibles con migración 048.
+- Consulta y muestra snapshots de cierre: `material_cost_usd`, `materials_charge_usd`, `exchange_rate`, `exchange_rate_at`, `exchange_rate_source`.
+- Cálculo del cierre: materiales CUP convertidos a USD con snapshot; mano de obra y cargos adicionales en USD; total y margen en USD.
+- UI de cierre e impresión de factura muestran materiales en CUP, equivalentes USD, tasa, fecha y fuente. Total final permanece USD.
+- Botón de cierre queda bloqueado si no se pudo obtener tasa fresca.
+- DTO de dominio y repositorio Svelte actualizados para transmitir snapshot y leer columnas cambiarias.
+
+**Pendiente de completar y validar:**
+
+1. Extraer consulta/validación cambiaria a servicio reutilizable Svelte, con caché informativa separada de tasa fresca para operaciones.
+2. Alinear interpretación de zona horaria del timestamp del proveedor entre Android, navegador y PostgreSQL. La fecha/hora se transmite sin normalizar, como Android; validar comportamiento real del cast `timestamptz` en staging.
+3. Añadir pruebas unitarias de parser, vigencia, conversiones, redondeo y escenarios HTTP; pruebas de integración de RPC.
+4. Revisar el PDF/impresión de factura en navegador y confirmar que cada línea CUP tenga subtotal equivalente USD cuando corresponda.
+5. Alinear vistas de Finanzas para que cada operación se presente según su campo `currency`; importes USD de nómina, gastos, pagos y cargos no deben confundirse con costes CUP de consumibles.
+6. Implementar cotización preliminar Svelte con snapshot independiente si Admin/Engineer deben gestionarla desde back office.
+7. Verificar en staging que el cierre web funcione con migración 048 aplicada y que overload antiguo continúe rechazando llamadas sin snapshot.
+
+**Estado:** código actualizado; no se ejecutó build, suite de pruebas ni cierre real contra staging. No afirmar paridad completa hasta superar esas verificaciones.
