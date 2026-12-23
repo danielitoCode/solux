@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
@@ -122,11 +121,11 @@ fun AppNavShell(
         mutableStateListOf<AppDestination>(AppDestination.TopLevel.Consumables)
     }
 
-    AdaptiveNavigationChrome(
+    AdaptiveScaffold(
         selected = selectedTopLevel,
         allowedDestinations = allowedTopLevels,
         onSelect = { dest ->
-            if (!hasFeature.canOpen(dest)) return@AdaptiveNavigationChrome
+            if (!hasFeature.canOpen(dest)) return@AdaptiveScaffold
             selectedTopLevel = dest
             if (dest == AppDestination.TopLevel.Jobs && jobsBackStack.isEmpty()) {
                 jobsBackStack.add(AppDestination.TopLevel.Jobs)
@@ -145,8 +144,12 @@ fun AppNavShell(
             }
         },
         modifier = modifier
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+    ) { scaffoldPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(scaffoldPadding)
+        ) {
             ConnectivityBanner()
             PendingSyncBanner()
             Box(modifier = Modifier.weight(1f)) {
@@ -464,15 +467,12 @@ private fun AccountSection(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
+    Box(
         modifier = modifier.fillMaxSize(),
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-    ) { padding ->
+        contentAlignment = Alignment.Center
+    ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(24.dp),
+            modifier = Modifier.padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
