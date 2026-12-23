@@ -125,7 +125,7 @@ fun AppNavShell(
         selected = selectedTopLevel,
         allowedDestinations = allowedTopLevels,
         onSelect = { dest ->
-            if (!hasFeature.canOpen(dest)) return@AdaptiveNavigationChrome
+            if (!hasFeature.canOpen(dest)) return@AdaptiveScaffold
             selectedTopLevel = dest
             if (dest == AppDestination.TopLevel.Jobs && jobsBackStack.isEmpty()) {
                 jobsBackStack.add(AppDestination.TopLevel.Jobs)
