@@ -49,7 +49,7 @@ describe('exchange-rate.service', () => {
 
   it('rechaza tasa antigua, cero, negativa o fuente distinta', () => {
     expect(() => parseExchangePayload(payload('2026-12-21 10:00:00'), NOW)).toThrow('24 horas');
-    expect(() => parseExchangePayload({ ...payload(), tasas: { USD: { CUP: 0 }, EUR: { CUP: 550 } } }, NOW)).toThrow('positivas');
+    expect(() => parseExchangePayload({ ...payload(), tasas: { USD: { CUP: 0 }, EUR: { CUP: 550 } } }, NOW)).toThrow('tasas USD/CUP y EUR/CUP');
     expect(() => validateExchangeSnapshot({ rate: -1, at: new Date(NOW).toISOString(), source: 'OTHER' as never }, NOW)).toThrow('positiva');
   });
 
