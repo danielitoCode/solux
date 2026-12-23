@@ -193,9 +193,16 @@ class ConsumablesViewModel(
 
     fun loadPriceReports(productId: String) {
         viewModelScope.launch {
+            Log.i("CONSUMABLE_REPORT", "Carga de historial de precios iniciada")
             runCatching { repository.priceReports(productId) }
-                .onSuccess { rows -> mutableState.update { it.copy(reports = rows) } }
-                .onFailure { e -> mutableState.update { it.copy(message = e.message ?: "No se pudo cargar historial") } }
+                .onSuccess { rows ->
+                    Log.i("CONSUMABLE_REPORT", "Historial de precios cargado")
+                    mutableState.update { it.copy(reports = rows) }
+                }
+                .onFailure { e ->
+                    Log.e("CONSUMABLE_REPORT", "Error al cargar historial de precios", e)
+                    mutableState.update { it.copy(message = e.message ?: "No se pudo cargar historial") }
+                }
         }
     }
 
