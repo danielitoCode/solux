@@ -33,6 +33,8 @@ comment on column public.job_closeouts.exchange_rate is
   'Tasa CUP por USD capturada al cierre desde DIRECTORIO_CUBANO.';
 
 drop function if exists public.close_reservation_job(text, uuid, numeric, numeric, text, boolean, numeric, timestamptz, text);
+-- Eliminar overload anterior antes de redefinirlo sin defaults.
+drop function if exists public.close_reservation_job(text, uuid, numeric, numeric, text, boolean);
 
 create function public.close_reservation_job(
   p_operation_key text,
@@ -179,7 +181,7 @@ end;
 $$;
 
 -- Bloquear clientes antiguos que no envían snapshot cambiario.
-create or replace function public.close_reservation_job(
+create function public.close_reservation_job(
   p_operation_key text,
   p_reservation_id uuid,
   p_labor_charge numeric,
