@@ -66,9 +66,10 @@ describe('finance.mapper', () => {
     expect(c.amount).toBe(100);
     expect(c.reservationId).toBe('r1');
 
-    const p = mapPayment({ related_operation_id: 'o1', amount: 50 });
+    const p = mapPayment({ related_operation_id: 'o1', amount: 50, currency: 'CUP' });
     expect(p.relatedOperationId).toBe('o1');
     expect(p.amount).toBe(50);
+    expect(p.currency).toBe('CUP');
   });
 
   it('mapSummary null y valores numéricos', () => {
