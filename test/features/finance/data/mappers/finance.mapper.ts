@@ -85,8 +85,9 @@ describe('finance.mapper', () => {
       employee_cash_out: 40,
       estimated_cash_flow: 430,
       unpaid_customer_charges: 20
-    });
-    expect(s[0]?.currency).toBe('USD');\n    expect(s[0]?.salesGross).toBe(1000);
+    }]);
+    expect(s[0]?.currency).toBe('USD');
+    expect(s[0]?.salesGross).toBe(1000);
     expect(s[0]?.estimatedCashFlow).toBe(430);
   });
 });
