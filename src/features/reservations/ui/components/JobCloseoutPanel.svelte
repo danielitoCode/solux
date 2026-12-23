@@ -47,7 +47,7 @@
     const normalizedAt = updatedAt.includes(' ') && !updatedAt.includes('T') ? updatedAt.replace(' ', 'T') : updatedAt;
     const parsedAt = normalizedAt ? new Date(normalizedAt) : new Date(NaN);
     if (!Number.isFinite(parsedAt.getTime()) || parsedAt.getTime() > Date.now() || Date.now() - parsedAt.getTime() > 24 * 60 * 60 * 1000) throw new Error('La tasa USD/CUP no es vigente (máximo 24 horas).');
-    return { rate: usd, at: parsedAt.toISOString(), source: 'DIRECTORIO_CUBANO' };
+    return { rate: usd, at: updatedAt, source: 'DIRECTORIO_CUBANO' };
   }
 
   async function load() {
