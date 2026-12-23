@@ -402,3 +402,6 @@ Repositorio privado. Todos los derechos reservados.
   <br/>
   <sub><a href="https://solux-electrical.onrender.com/">solux-electrical.onrender.com</a></sub>
 </p>
+
+
+Consulta [docs/MVP_READINESS_AND_RELEASE_PLAN.md](./docs/MVP_READINESS_AND_RELEASE_PLAN.md) para criterios de MVP y release.
