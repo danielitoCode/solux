@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,7 @@ import kotlinx.serialization.Serializable
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveContent
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUploader
 import com.danielitocode.facturador.infrastructure.media.ImageCompressor
@@ -258,6 +260,7 @@ fun ConsumablesRoute(
     var showProductDialog by androidx.compose.runtime.remember { mutableStateOf(false) }
     var showReportDialog by androidx.compose.runtime.remember { mutableStateOf(false) }
 
+    AdaptiveContent(modifier = Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -309,13 +312,14 @@ fun ConsumablesRoute(
         }
     }
 
+    }
     if (showProductDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!state.saving) showProductDialog = false },
             title = { Text("Registrar consumible") },
             text = {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().heightIn(max = 400.dp).imePadding().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
@@ -357,7 +361,7 @@ fun ConsumablesRoute(
             title = { Text("Reporte de precio") },
             text = {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().heightIn(max = 400.dp).imePadding().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("Consumible: $reportProductName", style = MaterialTheme.typography.titleSmall)
