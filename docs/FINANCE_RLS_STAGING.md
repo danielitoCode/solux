@@ -29,10 +29,11 @@ Alternativa: ejecutar archivo 051 completo desde SQL Editor de staging. No ejecu
 
 Usar perfiles activos de staging:
 - Admin, operational_role NULL.
-- Sales backoffice, operational_role NULL.
 - Engineer asignado a una reserva.
 - Operator asignado a esa misma reserva.
 - Otra reserva del equipo, no asignada directamente a ambos.
+
+No crear usuario Sales artificial. El script simula Sales backoffice dentro de la transacción: convierte temporalmente el perfil Engineer indicado en `sales_simulation_uid` a `role='sales', operational_role=NULL`; el `ROLLBACK` restaura el perfil y sus grants.
 
 Seleccionar tres operaciones:
 - linked_operation_id: operación ligada a reserva compartida.
@@ -53,7 +54,7 @@ Conectar psql como usuario postgres de staging. Pasar UUID reales; no guardar UR
 ```powershell
 psql $env:SUPABASE_DB_URL `
   -v admin_uid="UUID_ADMIN" `
-  -v sales_uid="UUID_SALES_BACKOFFICE" `
+  -v sales_simulation_uid="UUID_ENGINEER" `
   -v engineer_uid="UUID_ENGINEER" `
   -v operator_uid="UUID_OPERATOR" `
   -v linked_operation_id="UUID_OPERACION_TRABAJO_COMPARTIDO" `
@@ -63,7 +64,7 @@ psql $env:SUPABASE_DB_URL `
   -f supabase/tests/finance_rls_staging.sql
 ```
 
-El script simula JWT con claims locales, prueba lectura permitida/denegada y revierte transacción. Engineer y Operator deben ser perfiles operativos activos. linked_operation_id y other_linked_operation_id deben pertenecer a reservas distintas; ambos registros deben ser visibles por lectura team-wide.
+El script simula JWT con claims locales, prueba lectura permitida/denegada y revierte transacción. `sales_simulation_uid` debe ser un perfil Engineer activo; se simula Sales backoffice al final, después de pruebas Engineer/Operator. `linked_operation_id` y `other_linked_operation_id` deben pertenecer a reservas distintas; ambos registros deben ser visibles por lectura team-wide.
 
 ## Verificación posterior
 
@@ -81,4 +82,4 @@ Resultado esperado: políticas scoped y filas CUP/USD independientes. Admin y Sa
 
 ## Estado de ejecución
 
-Migración 051 aplicada en proyecto Supabase staging `tcwmardhrdappdpygyha`. Verificación remota: función RPC disponible con `search_path` vacío; SELECT revocado a `anon` en seis tablas; políticas scoped activas; resumen global devuelve importes por moneda sin mezclarlas. Pruebas de rol Admin, Engineer y Operator ejecutadas con claims JWT locales; Engineer/Operator reciben `forbidden` al invocar resumen global. Se verificó que Engineer/Operator no leen `employees` ni `financial_settings`, y conservan lectura de cierres vinculados. No existe perfil Sales backoffice activo en staging, por lo que ese caso queda pendiente de fixture. No se ejecutó el script completo psql porque requiere IDs de fixtures adicionales.
+Migración 051 aplicada en proyecto Supabase staging `tcwmardhrdappdpygyha`. Verificación remota: función RPC disponible con `search_path` vacío; SELECT revocado a `anon` en seis tablas; políticas scoped activas; resumen global devuelve importes por moneda sin mezclarlas. Pruebas de rol Admin, Engineer y Operator ejecutadas con claims JWT locales; Engineer/Operator reciben `forbidden` al invocar resumen global. Se verificó que Engineer/Operator no leen `employees` ni `financial_settings`, y conservan lectura de cierres vinculados. Sales backoffice validado sin crear perfil persistente: se transformó temporalmente el perfil Engineer dentro de una transacción y se verificó `role=sales`, `operational_role=NULL`, lectura de 3 empleados, 1 configuración financiera y ejecución del resumen (1 moneda devuelta); `ROLLBACK` restauró perfil original. No se ejecutó el script psql completo porque faltan fixtures de operaciones globales, segunda reserva y cotización.
