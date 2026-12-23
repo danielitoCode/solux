@@ -36,7 +36,7 @@ function partsInHavana(date: Date) {
 export function normalizeProviderTimestamp(value: string): string {
   const raw = value.trim();
   if (!raw) throw new Error('La fuente no informó fecha de actualización.');
-  const explicitZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw);
+  const explicitZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
   const normalized = raw.includes(' ') && !raw.includes('T') ? raw.replace(' ', 'T') : raw;
   if (explicitZone) {
     const timestamp = Date.parse(normalized);
@@ -44,7 +44,7 @@ export function normalizeProviderTimestamp(value: string): string {
     return new Date(timestamp).toISOString();
   }
 
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,3}))?)?$/.exec(normalized);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\\.(\d{1,3}))?)?$/.exec(normalized);
   if (!match) throw new Error('Fecha local de tasa inválida; se esperaba fecha y hora de Cuba.');
   const target = match.slice(1).map((part, index) => Number(part ?? (index === 5 ? '0' : '0')));
   const [year, month, day, hour, minute, second = 0] = target;
