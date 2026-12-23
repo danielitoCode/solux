@@ -21,9 +21,9 @@
     let quotationExists = $state(false);
 
   const materialsCup = $derived(lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0));
-  const materialsUsd = $derived(rate && rate > 0 ? cupToUsd(materialsCup, rate) : 0);
+  const materialsUsd = $derived(rate && rate > 0 ? cupToUsd(materialsCup, rate) : null);
   const laborUsd = $derived(Math.max(0, Number(laborAmount) || 0));
-  const totalUsd = $derived(materialsUsd + laborUsd);
+  const totalUsd = $derived(materialsUsd === null ? null : materialsUsd + laborUsd);
   const money = (value: number, currency: 'USD' | 'CUP') => new Intl.NumberFormat('es-CU', { style: 'currency', currency }).format(value);
   const editable = $derived(status !== 'completed' && status !== 'cancelled');
 
@@ -50,7 +50,7 @@
         rateAt = data.exchange_rate_at ?? '';
         rateSource = data.exchange_rate_source ?? 'DIRECTORIO_CUBANO';
         quotationExists = true;
-        saved = true;
+        saved = Boolean(rate && rateAt && rateSource);
       } else {
         lines = (source.consumables ?? []).map((line) => ({
           product_id: line.product_id ?? line.id ?? null,
@@ -111,10 +111,10 @@
   }
 
   async function share(channel: 'email' | 'whatsapp') {
-    if (!saved || !quotationExists) { error = 'Guarda cotización antes de compartir.'; return; }
+    if (!saved || !quotationExists || rate === null || totalUsd === null) { error = 'Actualiza cotización y captura snapshot cambiario antes de compartir.'; return; }
     error = ''; notice = '';
     const subject = encodeURIComponent('Cotización preliminar SOLUX');
-    const body = encodeURIComponent(`Cotización preliminar: ${money(totalUsd, 'USD')} (equivalente ${money(usdToCup(totalUsd, rate ?? 1), 'CUP')}). Tasa ${rate?.toFixed(4)} CUP/USD. Importe sujeto a cambios por consumo y condiciones técnicas.`);
+    const body = encodeURIComponent(`Cotización preliminar: ${totalUsd === null ? '—' : money(totalUsd, 'USD')} (equivalente ${money(usdToCup(totalUsd, rate), 'CUP')}). Tasa ${rate?.toFixed(4)} CUP/USD. Importe sujeto a cambios por consumo y condiciones técnicas.`);
     const target = channel === 'email'
       ? `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`
       : `https://wa.me/?text=${body}`;
@@ -146,7 +146,7 @@
         {#each lines as line, index}<tr><td>{line.description}<small>{line.notes}</small></td><td>{line.quantity} {line.unit}</td><td><input type="number" min="0" step="0.01" value={String(line.unit_price)} oninput={(event) => editLine(index, event.currentTarget.value)} disabled={!editable}/></td><td>{money(line.quantity * line.unit_price, 'CUP')}</td><td>{rate ? money(cupToUsd(line.quantity * line.unit_price, rate), 'USD') : '—'}</td></tr>{/each}
       </tbody></table></div>
     {/if}
-    <div class="totals"><article><span>Materiales</span><strong>{money(materialsCup, 'CUP')}</strong><small>{money(materialsUsd, 'USD')}</small></article><article><span>Mano de obra</span><strong>{money(laborUsd, 'USD')}</strong></article><article><span>Total previsto</span><strong>{money(totalUsd, 'USD')}</strong><small>Equivalente {money(usdToCup(totalUsd, rate ?? 1), 'CUP')}</small></article></div>
+    <div class="totals"><article><span>Materiales</span><strong>{money(materialsCup, 'CUP')}</strong><small>{materialsUsd === null ? '—' : money(materialsUsd, 'USD')}</small></article><article><span>Mano de obra</span><strong>{money(laborUsd, 'USD')}</strong></article><article><span>Total previsto</span><strong>{money(totalUsd, 'USD')}</strong><small>Equivalente {totalUsd === null || rate === null ? '—' : money(usdToCup(totalUsd, rate), 'CUP')}</small></article></div>
     <p class="muted">Tasa: {rate?.toFixed(4) ?? 'No disponible'} CUP/USD · {rateAt ? new Date(rateAt).toLocaleString('es-CU', { timeZone: 'America/Havana' }) : 'sin snapshot'} · {rateSource}. La tasa se actualiza al guardar.</p>
     <p class="muted">El importe final puede variar por demanda, consumo real, comportamiento de materiales, montaje, condiciones detectadas, exigencias técnicas y tasa vigente al cierre. La previsión no genera deuda ni compromiso de cobro.</p>
     {#if editable}<button onclick={save} disabled={saving}>{saving ? 'Guardando…' : quotationExists ? 'Actualizar cotización' : 'Guardar cotización'}</button>{/if}
