@@ -51,6 +51,8 @@ class JobMaterialsViewModel(
             _uiState.update {
                 it.copy(isLoading = true, errorMessage = null, canEditPrices = false)
             }
+            val canEditRealUnitPrice = canEditConsumables()
+            _uiState.update { it.copy(canEditPrices = canEditRealUnitPrice) }
             getMaterialsData(reservationId)
                 .onSuccess { data ->
                     _uiState.update {
