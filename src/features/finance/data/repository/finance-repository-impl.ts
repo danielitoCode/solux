@@ -12,5 +12,5 @@ export class FinanceRepositoryImpl implements FinanceRepository {
   recordCustomerPayment(input:{chargeId:string;amount:number;description:string;reference:string|null}) { return this.remote.rpc('record_customer_payment',{p_operation_key:crypto.randomUUID(),p_charge_operation_id:input.chargeId,p_amount:input.amount,p_description:input.description,p_document_reference:input.reference,p_occurred_at:new Date().toISOString()}); }
   createEmployee(input:{fullName:string;roleTitle:string;email:string|null;phone:string|null}) { return this.remote.createEmployee({full_name:input.fullName,role_title:input.roleTitle,email:input.email,phone:input.phone}); }
   toggleEmployee(employee:Employee) { return this.remote.toggleEmployee(employee.id,!employee.isActive); }
-  async summary(from:string,to:string):Promise<Summary|null> { return mapSummary(await this.remote.summary(from,to)); }
+  async summary(from:string,to:string):Promise<Summary[]> { return mapSummary(await this.remote.summary(from,to)); }
 }
