@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -254,14 +255,38 @@ fun ConsumablesRoute(
         if (uri != null) viewModel.uploadEvidence(uri) { evidenceUrl = it }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    var showProductDialog by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var showReportDialog by androidx.compose.runtime.remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
             Text("Consumibles", style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = viewModel::refresh, enabled = !state.loading) { Text("Actualizar") }
         }
-        TextButton(onClick = viewModel::refresh) { Text("Actualizar catálogo") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { showProductDialog = true },
+                modifier = Modifier.weight(1f)
+            ) { Text("Nuevo consumible") }
+            Button(
+                onClick = { showReportDialog = true },
+                enabled = reportProductId.isNotBlank(),
+                modifier = Modifier.weight(1f)
+            ) { Text("Reportar precio") }
+        }
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         if (state.loading) Text("Cargando…")
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             state.products.forEach { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
@@ -272,85 +297,111 @@ fun ConsumablesRoute(
                         TextButton(onClick = {
                             reportProductId = item.id
                             reportProductName = item.name
+                            provider = ""; locationNote = ""; reportPrice = ""
+                            evidenceUrl = ""; reportNotes = ""
                             Log.i("CONSUMABLE_REPORT", "Consumible seleccionado para reporte")
                             viewModel.loadPriceReports(item.id)
-                            scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
-                        }) {
-                            Text("Reportar precio")
-                        }
+                            showReportDialog = true
+                        }) { Text("Reportar precio") }
                     }
                 }
             }
         }
-        Text("Registrar consumible", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(sku, { sku = it }, label = { Text("SKU (opcional)") }, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, modifier = Modifier.weight(1f))
-            OutlinedTextField(unit, { unit = it }, label = { Text("Unidad") }, modifier = Modifier.weight(1f))
-        }
-        OutlinedTextField(description, { description = it }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(cost, { cost = it }, label = { Text("Coste inicial (CUP)") }, modifier = Modifier.fillMaxWidth())
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Checkbox(checked = isSupportMaterial, onCheckedChange = { isSupportMaterial = it })
-            Text("Material de soporte")
-        }
-        Button(
-            enabled = name.isNotBlank() && category.isNotBlank() && unit.isNotBlank() &&
-                (cost.toDoubleOrNull()?.let { it >= 0.0 } == true) && !state.saving,
-            onClick = {
-                viewModel.createProduct(ConsumableProductInsert(
-                    name = name.trim(), sku = sku.trim().ifBlank { null }, category = category.trim(),
-                    unit = unit.trim(), description = description.trim(), defaultCost = cost.toDouble(),
-                    createdBy = currentUserId, isSupportMaterial = isSupportMaterial
-                ))
-                name = ""; sku = ""; description = ""; cost = ""; isSupportMaterial = false
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Guardar consumible") }
+    }
 
-        Spacer(Modifier.height(12.dp))
-        Text("Registrar reporte de precio", style = MaterialTheme.typography.titleMedium)
-        Text(if (reportProductName.isBlank()) "Selecciona consumible desde catálogo" else "Consumible: $reportProductName")
-        if (reportProductId.isBlank()) {
-            Text("Selecciona ‘Reportar precio’ en un consumible para habilitar el formulario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else if (parseReportPrice(reportPrice) == null) {
-            Text("Introduce un precio CUP mayor que cero.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        OutlinedTextField(provider, { provider = it }, label = { Text("Proveedor / vendedor (opcional)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(locationNote, { locationNote = it }, label = { Text("Lugar de avistamiento (ej. Mercado La Barriada 43)") }, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(reportPrice, { reportPrice = it }, label = { Text("Precio (CUP)") }, modifier = Modifier.weight(1f))
-        }
-        OutlinedTextField(evidenceUrl, { evidenceUrl = it }, label = { Text("URL documento/evidencia (opcional)") }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-            Text("Adjuntar foto")
-        }
-        OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
-        Button(
-            enabled = reportProductId.isNotBlank() && parseReportPrice(reportPrice) != null &&
-                !state.saving,
-            onClick = {
-                val parsedPrice = parseReportPrice(reportPrice) ?: return@Button
-                Log.i("CONSUMABLE_REPORT", "Pulsado guardar reporte de precio")
-                viewModel.createPriceReport(ConsumablePriceReportInsert(
-                    productId = reportProductId.trim(), provider = provider.trim().ifBlank { "No especificado" },
-                    locationNote = locationNote.trim(), price = parsedPrice, currency = "CUP",
-                    evidenceUrl = evidenceUrl.trim().ifBlank { null }, notes = reportNotes.trim(),
-                    reportedBy = currentUserId
-                ))
-                provider = ""; locationNote = ""; reportPrice = ""; evidenceUrl = ""; reportNotes = ""
+    if (showProductDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!state.saving) showProductDialog = false },
+            title = { Text("Registrar consumible") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(sku, { sku = it }, label = { Text("SKU (opcional)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(unit, { unit = it }, label = { Text("Unidad") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(description, { description = it }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(cost, { cost = it }, label = { Text("Coste inicial (CUP)") }, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = isSupportMaterial, onCheckedChange = { isSupportMaterial = it })
+                        Text("Material de soporte")
+                    }
+                }
             },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (state.saving) "Guardando…" else "Guardar reporte") }
-        if (state.reports.isNotEmpty()) {
-            Text("Historial de precios", style = MaterialTheme.typography.titleSmall)
-            state.reports.forEach { report ->
-                Text("${report.price} CUP · ${report.observedAt}")
-                if (report.locationNote.isNotBlank()) Text("Lugar: ${report.locationNote}")
-                if (report.provider.isNotBlank()) Text("Vendedor: ${report.provider}")
-                if (report.notes.isNotBlank()) Text(report.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank() && category.isNotBlank() && unit.isNotBlank() &&
+                        (cost.toDoubleOrNull()?.let { it >= 0.0 } == true) && !state.saving,
+                    onClick = {
+                        viewModel.createProduct(ConsumableProductInsert(
+                            name = name.trim(), sku = sku.trim().ifBlank { null }, category = category.trim(),
+                            unit = unit.trim(), description = description.trim(), defaultCost = cost.toDouble(),
+                            createdBy = currentUserId, isSupportMaterial = isSupportMaterial
+                        ))
+                        name = ""; sku = ""; description = ""; cost = ""; isSupportMaterial = false
+                        showProductDialog = false
+                    }
+                ) { Text(if (state.saving) "Guardando…" else "Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProductDialog = false }, enabled = !state.saving) { Text("Cancelar") }
             }
-        }
+        )
+    }
+
+    if (showReportDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!state.saving) showReportDialog = false },
+            title = { Text("Reporte de precio") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Consumible: $reportProductName", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(provider, { provider = it }, label = { Text("Proveedor / vendedor (opcional)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(locationNote, { locationNote = it }, label = { Text("Lugar de avistamiento") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(reportPrice, { reportPrice = it }, label = { Text("Precio (CUP)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
+                    Button(
+                        onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        enabled = !state.saving
+                    ) { Text(if (evidenceUrl.isBlank()) "Adjuntar foto" else "Evidencia adjunta") }
+                    if (state.reports.isNotEmpty()) {
+                        Text("Historial de precios", style = MaterialTheme.typography.titleSmall)
+                        state.reports.forEach { report ->
+                            Text("${report.price} CUP · ${report.observedAt}")
+                            if (report.locationNote.isNotBlank()) Text("Lugar: ${report.locationNote}")
+                            if (report.provider.isNotBlank()) Text("Vendedor: ${report.provider}")
+                            if (report.notes.isNotBlank()) Text(report.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = reportProductId.isNotBlank() && parseReportPrice(reportPrice) != null &&
+                        !state.saving,
+                    onClick = {
+                        val parsedPrice = parseReportPrice(reportPrice) ?: return@TextButton
+                        Log.i("CONSUMABLE_REPORT", "Pulsado guardar reporte de precio")
+                        viewModel.createPriceReport(ConsumablePriceReportInsert(
+                            productId = reportProductId.trim(),
+                            provider = provider.trim().ifBlank { "No especificado" },
+                            locationNote = locationNote.trim(), price = parsedPrice, currency = "CUP",
+                            evidenceUrl = evidenceUrl.trim().ifBlank { null }, notes = reportNotes.trim(),
+                            reportedBy = currentUserId
+                        ))
+                        provider = ""; locationNote = ""; reportPrice = ""; evidenceUrl = ""; reportNotes = ""
+                        showReportDialog = false
+                    }
+                ) { Text(if (state.saving) "Guardando…" else "Guardar reporte") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReportDialog = false }, enabled = !state.saving) { Text("Cerrar") }
+            }
+        )
     }
 }
