@@ -127,27 +127,19 @@ fun AdaptiveNavigationChrome(
         ) {
             androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
                 content()
-                Row(
+                androidx.compose.material3.IconButton(
+                    onClick = { scope.launch { drawerState.open() } },
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    androidx.compose.material3.IconButton(
-                        onClick = { scope.launch { drawerState.open() } }
-                    ) {
-                        Icon(
-                            androidx.compose.material.icons.Icons.Filled.Menu,
-                            contentDescription = "Abrir navegación"
+                        .padding(8.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            androidx.compose.foundation.shape.CircleShape
                         )
-                    }
-                    Text(
-                        selected.title(),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        androidx.compose.material.icons.Icons.Filled.Menu,
+                        contentDescription = "Abrir navegación"
                     )
                 }
             }
