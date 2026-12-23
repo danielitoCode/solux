@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.AccountCircle
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,8 +65,7 @@ fun AdaptiveNavigationChrome(
     val items = remember(allowedDestinations) {
         TopLevelNavItems.filter { it.destination in allowedDestinations }
     }
-    // Superficie semitransparente para que el SolarBackdrop se perciba detrás
-    val chromeColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+    val chromeColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f)
 
     if (useRail) {
         Row(modifier = modifier.fillMaxSize()) {
@@ -92,19 +93,58 @@ fun AdaptiveNavigationChrome(
             content()
         }
     } else {
-        Column(modifier = modifier.fillMaxSize()) {
-            Row(modifier = Modifier.weight(1f)) {
-                content()
+        val drawerState = androidx.compose.material3.rememberDrawerState(
+            initialValue = androidx.compose.material3.DrawerValue.Closed
+        )
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.material3.ModalNavigationDrawer(
+            modifier = modifier.fillMaxSize(),
+            drawerState = drawerState,
+            drawerContent = {
+                androidx.compose.material3.ModalDrawerSheet(
+                    drawerContainerColor = chromeColor
+                ) {
+                    Text(
+                        "Solux",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp)
+                    )
+                    items.forEach { item ->
+                        androidx.compose.material3.NavigationDrawerItem(
+                            label = { Text(item.label) },
+                            icon = { Icon(item.icon, contentDescription = null) },
+                            selected = item.destination == selected,
+                            onClick = {
+                                onSelect(item.destination)
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                    }
+                }
             }
-            NavigationBar(containerColor = chromeColor) {
-                items.forEach { item ->
-                    NavigationBarItem(
-                        selected = item.destination == selected,
-                        onClick = { onSelect(item.destination) },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) }
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.compose.material3.IconButton(
+                        onClick = { scope.launch { drawerState.open() } }
+                    ) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Filled.Menu,
+                            contentDescription = "Abrir navegación"
+                        )
+                    }
+                    Text(
+                        selected.title(),
+                        style = MaterialTheme.typography.titleLarge
                     )
                 }
+                content()
             }
         }
     }
