@@ -321,7 +321,12 @@ No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Andr
 - Administrador, Ingeniero y Operador pueden consultar el catálogo de consumibles desde Android.
 - Los tres roles pueden registrar nuevos consumibles. Cada registro conserva nombre, SKU opcional, categoría, unidad, descripción, coste inicial en CUP, estado y autor.
 - Consumibles y reportes de precios del mercado interno se expresan exclusivamente en CUP. No aceptar USD en estos registros.
-- Los tres roles pueden registrar reportes de precio asociados a un consumible concreto. Cada reporte conserva proveedor, precio, moneda CUP, fecha de observación, autor, notas y evidencia opcional.
+- Los tres roles pueden registrar avistamientos de precio asociados a un consumible concreto. Cada reporte conserva precio CUP, fecha y hora automática, lugar como texto libre (por ejemplo, «Mercado La Barriada 43»), vendedor/proveedor opcional, autor, notas y evidencia opcional. No se solicita ni almacena ubicación geográfica exacta.
+- El sistema mantiene en el producto el máximo histórico de precio reportado, actualizado transaccionalmente al insertar un avistamiento. Es un valor de referencia conservadora, no un precio de compra confirmado.
 - Los reportes son históricos y append-only: registrar un nuevo precio no sobrescribe reportes anteriores.
-- El coste de catálogo y el reporte de precio son datos distintos. Registrar un reporte no modifica automáticamente el coste base del consumible ni previsiones ya guardadas.
+- El coste base de catálogo, los avistamientos y el coste real aplicado son datos distintos. Registrar un avistamiento no modifica el coste base del catálogo ni previsiones ya guardadas.
+- Al crear o regenerar una previsión, el coste unitario de referencia será el mayor precio reportado disponible para ese consumible. Si no existen reportes, se utilizará el coste base del catálogo. La previsión guarda una copia del precio elegido; reportes posteriores no alteran previsiones existentes.
+- El máximo reportado se usa únicamente como referencia de peor escenario para previsión/cotización. No debe copiarse automáticamente al consumo real ni a la factura final.
+- El Operador registra cantidad y precio unitario real de adquisición/uso en cada línea de consumo. El precio real puede diferir del máximo reportado y es el valor que utiliza el cierre para coste y cargo final, según ajuste comercial aplicado. El Ingeniero confirma esos consumos antes del cierre.
+- Los reportes son append-only para usuarios autenticados: no se editan ni eliminan; un dato incorrecto se corrige mediante un nuevo avistamiento.
 - Backend aplica permisos mediante RLS. La interfaz Android no sustituye autorización backend.
