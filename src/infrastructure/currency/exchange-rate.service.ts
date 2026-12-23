@@ -88,7 +88,7 @@ export function parseExchangePayload(payload: ProviderPayload, now = Date.now())
     (payload.fecha && payload.hora ? `${payload.fecha}T${payload.hora}` : '');
   return validateExchangeSnapshot({
     rate: usd,
-    at: normalizeProviderTimestamp(timestamp, now),
+    at: normalizeProviderTimestamp(timestamp),
     source: EXCHANGE_SOURCE
   }, now);
 }
