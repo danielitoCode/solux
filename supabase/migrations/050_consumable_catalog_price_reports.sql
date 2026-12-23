@@ -4,12 +4,14 @@ begin;
 alter table public.consumable_products
   add column if not exists currency text not null default 'CUP'
     check (currency = 'CUP'),
-  add column if not exists created_by uuid references public.profiles(id) on delete set null;
+  add column if not exists created_by uuid references public.profiles(id) on delete set null,
+  add column if not exists max_reported_price numeric(12,2) not null default 0 check (max_reported_price >= 0);
 
 create table if not exists public.consumable_price_reports (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.consumable_products(id) on delete restrict,
   provider text not null check (length(btrim(provider)) > 0),
+  location_note text not null default '' check (length(location_note) <= 180),
   price numeric(12,2) not null check (price > 0),
   currency text not null default 'CUP' check (currency = 'CUP'),
   observed_at timestamptz not null default now(),
@@ -18,6 +20,37 @@ create table if not exists public.consumable_price_reports (
   reported_by uuid not null references public.profiles(id) on delete restrict,
   created_at timestamptz not null default now()
 );
+
+create or replace function public.refresh_consumable_max_reported_price()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  v_product_id uuid;
+begin
+  v_product_id := coalesce(new.product_id, old.product_id);
+  update public.consumable_products p
+  set max_reported_price = coalesce((
+    select max(r.price) from public.consumable_price_reports r
+    where r.product_id = v_product_id
+  ), 0), updated_at = now()
+  where p.id = v_product_id;
+  return coalesce(new, old);
+end;
+$;
+
+revoke all on function public.refresh_consumable_max_reported_price() from public, anon, authenticated;
+drop trigger if exists refresh_consumable_max_reported_price on public.consumable_price_reports;
+create trigger refresh_consumable_max_reported_price
+after insert or update or delete on public.consumable_price_reports
+for each row execute function public.refresh_consumable_max_reported_price();
+
+update public.consumable_products p
+set max_reported_price = coalesce((
+  select max(r.price) from public.consumable_price_reports r where r.product_id = p.id
+), 0);
 
 create index if not exists consumable_price_reports_product_date_idx
   on public.consumable_price_reports(product_id, observed_at desc);
