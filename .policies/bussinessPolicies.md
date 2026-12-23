@@ -473,7 +473,7 @@ La implementación Svelte localizada no está alineada con migraciones 047/048 n
 **Límites de verificación:**
 
 - No se modificaron ni aplicaron migraciones, permisos o políticas RLS.
-- No se ejecutaron `npm test`, `npm run check` ni `npm run build`; CI y validación contra staging siguen pendientes.
+- CI GitHub Actions aprobó `npm run check`, `npm run test` y `npm run build` en commit `ba0353e3c106e65adc9facc50a678a25d4325943` (svelte-check: 0 errores; 25 warnings preexistentes).
 - La consulta directa paginada de `financial_operations` requiere confirmar en staging que RLS permite a Admin consultar todas las operaciones del periodo y pagos asociados.
 - La interpretación de timestamps locales usa zona IANA `America/Havana`; debe compararse con timestamp real entregado por Directorio Cubano y cast `timestamptz` de PostgreSQL.
 - La cotización web imprime desde navegador; distribución registra intento y abre cliente Email/WhatsApp, pero no adjunta PDF automáticamente ni confirma entrega.
