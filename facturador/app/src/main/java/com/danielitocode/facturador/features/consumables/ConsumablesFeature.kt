@@ -54,6 +54,7 @@ data class ConsumableProductDto(
     val unit: String = "unidad",
     val description: String = "",
     @SerialName("default_cost") val defaultCost: Double = 0.0,
+    @SerialName("max_reported_price") val maxReportedPrice: Double = 0.0,
     @SerialName("default_markup_percent") val defaultMarkupPercent: Double = 0.0,
     val currency: String = "CUP",
     @SerialName("is_active") val isActive: Boolean = true,
@@ -82,6 +83,7 @@ data class ConsumablePriceReportDto(
     val id: String,
     @SerialName("product_id") val productId: String,
     val provider: String,
+    @SerialName("location_note") val locationNote: String = "",
     val price: Double,
     val currency: String,
     @SerialName("observed_at") val observedAt: String,
@@ -95,6 +97,7 @@ data class ConsumablePriceReportDto(
 data class ConsumablePriceReportInsert(
     @SerialName("product_id") val productId: String,
     val provider: String,
+    @SerialName("location_note") val locationNote: String = "",
     val price: Double,
     val currency: String,
     @SerialName("evidence_url") val evidenceUrl: String? = null,
@@ -222,6 +225,7 @@ fun ConsumablesRoute(
     var reportProductId by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportProductName by androidx.compose.runtime.remember { mutableStateOf("") }
     var provider by androidx.compose.runtime.remember { mutableStateOf("") }
+    var locationNote by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportPrice by androidx.compose.runtime.remember { mutableStateOf("") }
     var evidenceUrl by androidx.compose.runtime.remember { mutableStateOf("") }
     var reportNotes by androidx.compose.runtime.remember { mutableStateOf("") }
@@ -241,7 +245,8 @@ fun ConsumablesRoute(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
-                        Text("${item.category} · ${item.unit} · ${item.defaultCost} ${item.currency}")
+                        Text("${item.category} · ${item.unit} · Coste base: ${item.defaultCost} CUP")
+                        Text("Mayor avistamiento: ${item.maxReportedPrice} CUP", color = MaterialTheme.colorScheme.primary)
                         item.sku?.let { Text("SKU: $it") }
                         TextButton(onClick = { reportProductId = item.id; reportProductName = item.name; viewModel.loadPriceReports(item.id) }) {
                             Text("Seleccionar para reporte")
@@ -280,7 +285,8 @@ fun ConsumablesRoute(
         Spacer(Modifier.height(12.dp))
         Text("Registrar reporte de precio", style = MaterialTheme.typography.titleMedium)
         Text(if (reportProductName.isBlank()) "Selecciona consumible desde catálogo" else "Consumible: $reportProductName")
-        OutlinedTextField(provider, { provider = it }, label = { Text("Proveedor") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(provider, { provider = it }, label = { Text("Proveedor / vendedor (opcional)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(locationNote, { locationNote = it }, label = { Text("Lugar de avistamiento (ej. Mercado La Barriada 43)") }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(reportPrice, { reportPrice = it }, label = { Text("Precio (CUP)") }, modifier = Modifier.weight(1f))
         }
@@ -290,7 +296,7 @@ fun ConsumablesRoute(
         }
         OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
         Button(
-            enabled = reportProductId.isNotBlank() && provider.isNotBlank() && (reportPrice.toDoubleOrNull()?.let { it > 0.0 } == true) &&
+            enabled = reportProductId.isNotBlank() && (reportPrice.toDoubleOrNull()?.let { it > 0.0 } == true) &&
                 !state.saving,
             onClick = {
                 viewModel.createPriceReport(ConsumablePriceReportInsert(
@@ -299,14 +305,16 @@ fun ConsumablesRoute(
                     evidenceUrl = evidenceUrl.trim().ifBlank { null }, notes = reportNotes.trim(),
                     reportedBy = currentUserId
                 ))
-                provider = ""; reportPrice = ""; evidenceUrl = ""; reportNotes = ""
+                provider = ""; locationNote = ""; reportPrice = ""; evidenceUrl = ""; reportNotes = ""
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Guardar reporte") }
         if (state.reports.isNotEmpty()) {
             Text("Historial de precios", style = MaterialTheme.typography.titleSmall)
             state.reports.forEach { report ->
-                Text("${report.provider}: ${report.price} CUP · ${report.observedAt}")
+                Text("${report.price} CUP · ${report.observedAt}")
+                if (report.locationNote.isNotBlank()) Text("Lugar: ${report.locationNote}")
+                if (report.provider.isNotBlank()) Text("Vendedor: ${report.provider}")
                 if (report.notes.isNotBlank()) Text(report.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
