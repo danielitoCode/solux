@@ -73,8 +73,8 @@ describe('finance.mapper', () => {
   });
 
   it('mapSummary null y valores numéricos', () => {
-    expect(mapSummary(null)).toBeNull();
-    const s = mapSummary({
+    expect(mapSummary(null)).toEqual([]);
+    const s = mapSummary([{ currency: 'USD',
       sales_gross: 1000,
       managed_sales_commission: 50,
       customer_cash_in: 800,
@@ -86,7 +86,7 @@ describe('finance.mapper', () => {
       estimated_cash_flow: 430,
       unpaid_customer_charges: 20
     });
-    expect(s?.salesGross).toBe(1000);
-    expect(s?.estimatedCashFlow).toBe(430);
+    expect(s[0]?.currency).toBe('USD');\n    expect(s[0]?.salesGross).toBe(1000);
+    expect(s[0]?.estimatedCashFlow).toBe(430);
   });
 });
