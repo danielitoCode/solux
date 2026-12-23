@@ -81,4 +81,4 @@ Resultado esperado: políticas scoped y filas CUP/USD independientes. Admin y Sa
 
 ## Estado de ejecución
 
-Migración y script quedan versionados. Esta sesión no dispone de conexión SQL al proyecto Supabase; no se afirma aplicación ni validación remota hasta ejecutar los pasos anteriores.
+Migración 051 aplicada en proyecto Supabase staging `tcwmardhrdappdpygyha`. Verificación remota: función RPC disponible con `search_path` vacío; SELECT revocado a `anon` en seis tablas; políticas scoped activas; resumen global devuelve importes por moneda sin mezclarlas. Pruebas de rol Admin, Engineer y Operator ejecutadas con claims JWT locales; Engineer/Operator reciben `forbidden` al invocar resumen global. Se verificó que Engineer/Operator no leen `employees` ni `financial_settings`, y conservan lectura de cierres vinculados. No existe perfil Sales backoffice activo en staging, por lo que ese caso queda pendiente de fixture. No se ejecutó el script completo psql porque requiere IDs de fixtures adicionales.
