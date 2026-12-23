@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.finance.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -122,6 +123,7 @@ fun FinanceListScreen(
     Box(modifier.fillMaxSize()) {
         SoluxBackdrop()
 
+AdaptiveContent(modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -224,6 +226,7 @@ fun FinanceListScreen(
                 }
             }
         }
+}
     }
 }
 
