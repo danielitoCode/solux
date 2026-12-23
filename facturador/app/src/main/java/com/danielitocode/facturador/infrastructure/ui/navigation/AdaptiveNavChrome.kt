@@ -125,13 +125,15 @@ fun AdaptiveNavigationChrome(
                 }
             }
         ) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // Reserva el área del botón global para evitar solapamientos con TopAppBar y formularios.
-                    .padding(top = 64.dp)
-            ) {
-                content()
+            androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Reserva el área del botón global para evitar solapamientos con TopAppBar y formularios.
+                        .padding(top = 64.dp)
+                ) {
+                    content()
+                }
                 androidx.compose.material3.IconButton(
                     onClick = { scope.launch { drawerState.open() } },
                     modifier = Modifier
