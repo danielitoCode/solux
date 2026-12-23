@@ -63,7 +63,7 @@ export function normalizeProviderTimestamp(value: string): string {
   if (
     Number(finalParts.year) !== year || Number(finalParts.month) !== month ||
     Number(finalParts.day) !== day || Number(finalParts.hour) !== hour ||
-    Number(finalParts.minute) !== minute || Number(finalParts.second) !== second
+    Number(finalParts.minute) !== minute || Number(finalParts.second) !== second || new Date(candidate).getUTCMilliseconds() !== millisecond
   ) throw new Error('Fecha local inexistente en zona horaria America/Havana.');
   return new Date(candidate).toISOString();
 }
