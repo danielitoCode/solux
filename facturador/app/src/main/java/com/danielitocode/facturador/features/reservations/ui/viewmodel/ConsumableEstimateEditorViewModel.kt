@@ -248,7 +248,7 @@ class ConsumableEstimateEditorViewModel(
             it.copy(
                 selectedProductId = productId,
                 estimatedUnitCost = if (it.canEditPrices || it.editingEstimateId == null) {
-                    BigDecimal.valueOf(product.defaultCost).toPlainString()
+                    BigDecimal.valueOf(product.forecastReferencePrice).toPlainString()
                 } else {
                     it.estimatedUnitCost
                 },
