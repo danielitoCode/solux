@@ -30,14 +30,32 @@ as $
 declare
   v_product_id uuid;
 begin
-  v_product_id := coalesce(new.product_id, old.product_id);
+  if tg_op = 'DELETE' then
+    update public.consumable_products p
+    set max_reported_price = coalesce((
+      select max(r.price) from public.consumable_price_reports r
+      where r.product_id = old.product_id
+    ), 0), updated_at = now()
+    where p.id = old.product_id;
+    return old;
+  end if;
+
+  if tg_op = 'UPDATE' and old.product_id is distinct from new.product_id then
+    update public.consumable_products p
+    set max_reported_price = coalesce((
+      select max(r.price) from public.consumable_price_reports r
+      where r.product_id = old.product_id
+    ), 0), updated_at = now()
+    where p.id = old.product_id;
+  end if;
+
   update public.consumable_products p
   set max_reported_price = coalesce((
     select max(r.price) from public.consumable_price_reports r
-    where r.product_id = v_product_id
+    where r.product_id = new.product_id
   ), 0), updated_at = now()
-  where p.id = v_product_id;
-  return coalesce(new, old);
+  where p.id = new.product_id;
+  return new;
 end;
 $;
 
@@ -146,6 +164,7 @@ for each row execute function public.grant_consumables_feature_to_operational_pr
 
 revoke all on public.consumable_products from anon;
 revoke all on public.consumable_price_reports from anon;
+revoke update, delete on public.consumable_price_reports from authenticated;
 grant select, insert on public.consumable_price_reports to authenticated;
 grant select, insert on public.consumable_products to authenticated;
 
