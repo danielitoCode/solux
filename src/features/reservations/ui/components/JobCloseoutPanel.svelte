@@ -16,6 +16,7 @@
   let notes = $state('');
   let loading = $state(true);
   let saving = $state(false);
+  let materialsConfirmed = $state(false);
   let error = $state('');
   let notice = $state('');
   let companyName = $state('SOLUX');
@@ -76,6 +77,7 @@
       error = 'Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos.';
       return;
     }
+    if (!materialsConfirmed) { error = 'Confirma que cantidades corresponden al consumo real y que aportes del cliente están identificados.'; return; }
     saving = true; error = ''; notice = '';
     try {
       const exchange = await getFreshExchange();
@@ -167,7 +169,8 @@
       <label>Cargos adicionales (USD)<input type="number" min="0" step="0.01" bind:value={otherCharge} /></label>
       <label class="wide">Descripción del cargo / notas<input bind:value={notes} placeholder="Servicio, ajustes o referencia" /></label>
     </div>
-    <button onclick={closeJob} disabled={saving || !exchangeRate}>{saving ? 'Cerrando…' : 'Cerrar trabajo y registrar cargo'}</button>
+    <label class="confirm-materials"><input type="checkbox" bind:checked={materialsConfirmed} /> Confirmo que cantidades corresponden al consumo real y que aportes del cliente están identificados.</label>
+    <button onclick={closeJob} disabled={saving || !exchangeRate || !materialsConfirmed}>{saving ? 'Cerrando…' : 'Cerrar trabajo y registrar cargo'}</button>
   {:else}
     <p class="muted">Este trabajo no está en curso. No se puede cerrar desde este estado.</p>
   {/if}
@@ -201,7 +204,7 @@
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}h3{font-size:18px;margin:4px 0}.eyebrow{margin:0;color:var(--color-primary);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
 .muted{color:var(--color-muted);font-size:12px;line-height:1.5}.error,.notice{padding:10px;border-radius:8px;font-size:12px}.error{background:#fee2e2;color:#991b1b}.notice{background:#dcfce7;color:#166534}
 .totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}.totals article{border:1px solid var(--color-border);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px}.totals span{font-size:11px;color:var(--color-muted)}.totals strong{font-size:16px}
-.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}label{display:grid;gap:6px;font-size:12px;font-weight:700}input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text)}.wide{grid-column:1/-1}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}label{display:grid;gap:6px;font-size:12px;font-weight:700}.confirm-materials{display:flex;align-items:flex-start;gap:9px;margin:14px 0}.confirm-materials input{width:auto;margin-top:2px}input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text)}.wide{grid-column:1/-1}
 button{border:0;border-radius:8px;padding:10px 14px;background:var(--color-primary);color:white;font-weight:700;cursor:pointer}.secondary{background:var(--color-surface-2);color:var(--color-text);border:1px solid var(--color-border)}button:disabled{opacity:.55}
 @media(max-width:620px){.totals,.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}}
 </style>
