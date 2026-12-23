@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.reservations.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -233,6 +234,7 @@ private fun DetailContent(
         InfoItem(Icons.Filled.Info, "Origen / intent", "${job.source} · ${job.intent}"),
     )
 
+AdaptiveContent(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -423,6 +425,7 @@ private fun DetailContent(
             )
         }
     }
+}
 }
 
 /* ───────────────────────── Estado del trabajo ───────────────────────── */
