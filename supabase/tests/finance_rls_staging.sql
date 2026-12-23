@@ -82,7 +82,7 @@ select set_config('request.jwt.claim.sub','',true);
 select set_config('request.jwt.claims',jsonb_build_object('role','anon')::text,true);
 do $$
 begin
-  if exists(select 1 from public.financial_operations) or exists(select 1 from public.employees) then raise exception 'Anon accede a datos financieros'; end if;
+  if has_table_privilege('anon','public.financial_operations','SELECT') or has_table_privilege('anon','public.employees','SELECT') then raise exception 'Anon conserva privilegios SELECT financieros'; end if;
 end;
 $$;
 rollback;
