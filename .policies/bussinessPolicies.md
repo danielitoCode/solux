@@ -331,3 +331,101 @@ No debe recalcular o reinterpretar un trabajo con reglas distintas a las de Andr
 - Durante el cierre, el Ingeniero responsable selecciona/valida el precio unitario real aplicable a cada consumible utilizado. Ese precio puede diferir del máximo reportado y determina el coste y cargo final, según ajuste comercial aplicado. El cierre conserva ese precio en su snapshot financiero.
 - Los reportes son append-only para usuarios autenticados: no se editan ni eliminan; un dato incorrecto se corrige mediante un nuevo avistamiento.
 - Backend aplica permisos mediante RLS. La interfaz Android no sustituye autorización backend.
+
+
+## 14. Auditoría de implementación Android y back office Svelte
+
+**Base de auditoría:** rama `ui-updates`, commit `be5c74178fbcaaca1e46f5b5fe325a071d24488a`. Revisión estática del código y de las migraciones versionadas; no equivale a pruebas de ejecución ni validación visual. Los estados siguientes describen código localizado, no despliegues ni migraciones aplicadas en un entorno.
+
+### 14.1. Monedas y tipos de cambio: estado Android
+
+Android ya contiene una implementación funcional de consulta de tasas:
+
+- Módulo `features/exchange` con DTO, mapper, entidad, DAO Room, repositorio, casos de uso e inyección.
+- Fuente `DIRECTORIO_CUBANO`, endpoint `https://widgets.directoriocubano.info/api/tasas`.
+- Lee referencias USD/CUP y EUR/CUP; valida que ambas sean positivas.
+- Repositorio offline-first: consulta remota y guarda la tasa del día en Room; si falla la red, devuelve el último valor cacheado.
+- `GetFreshExchangeUseCase` permite exigir consulta remota. El cierre usa esta vía y transmite tasa, fecha y fuente a la RPC.
+- La cotización Android presenta materiales en CUP, mano de obra en USD, equivalentes y metadatos de tasa. La migración 047 exige snapshot de tasa en los datos de cotización.
+- La migración 048 convierte consumos reales CUP a USD al cerrar, conserva importes originales y equivalentes, y exige snapshot válido de cierre independiente del snapshot de previsión.
+- La UI de previsión de consumibles muestra CUP; mano de obra permanece en USD.
+
+**Brechas técnicas Android detectadas:**
+
+1. La entidad `CupExchange` almacena tasas como `Float`; cálculos financieros y snapshots deben usar `BigDecimal`/decimal exacto de extremo a extremo. Evitar introducir errores binarios antes de redondear.
+2. La caché usa una clave fija de tasa actual. Debe distinguir claramente tasa disponible para consulta informativa y tasa válida para emitir documento. Una tasa cacheada no puede presentarse como vigente ni satisfacer una operación que exige tasa fresca.
+3. El cierre exige red y tasa fresca en `JobCloseoutViewModel`. Esto entra en tensión con la política offline-first. Definir y probar comportamiento: permitir preparar cierre local pendiente con snapshot previamente obtenido dentro de la ventana aceptada, o bloquear cierre hasta recuperar conexión. Nunca confirmar factura/cierre remoto sin validación backend.
+4. Verificar que el PDF de cotización y factura final muestre siempre moneda original, equivalente, tasa, fecha y fuente; verificar redondeo idéntico entre UI, PDF y backend.
+5. Añadir pruebas de tasa ausente, cero, negativa, antigua, futura, error HTTP, respuesta incompleta, fallback offline y diferencias de redondeo. La falta de tasa válida debe impedir generar equivalencias como si fueran actuales.
+6. Verificar persistencia y replay del snapshot cambiario en la cola offline: tasa, timestamp, fuente e identificador de operación deben conservarse sin sustituirse por la tasa del momento de sincronización.
+
+### 14.2. Monedas: brecha de paridad en back office Svelte
+
+La implementación Svelte localizada no está alineada con migraciones 047/048 ni con la implementación Android:
+
+- `JobCloseoutPanel.svelte` calcula y presenta todos los importes mediante `Intl.NumberFormat` con moneda USD, incluidos costes y cargos de materiales.
+- Su llamada `closeJob` no consulta tasa ni envía `p_exchange_rate`, `p_exchange_rate_at` o `p_exchange_rate_source`.
+- `reservation-work-remote-datasource.ts` invoca `close_reservation_job` con los argumentos antiguos. La migración 048 exige snapshot para la firma nueva y mantiene overload antiguo que falla con `valid_fresh_exchange_snapshot_required`. Por tanto, el cierre Svelte está desactualizado y no es compatible con el contrato actual de backend.
+- El flujo Svelte de cierre carga materiales y mano de obra, pero no incorpora al modelo consultado los campos cambiarios ni los equivalentes USD del cierre.
+- En las rutas/componentes Svelte localizados no se encontró un módulo equivalente a `features/exchange` ni un flujo de cotización preliminar con snapshot comparable al Android. No asumir que existe sin localizar implementación adicional.
+
+**Trabajo requerido en Svelte:**
+
+1. Crear servicio de tasas compartido por los flujos financieros: fuente, validación, fecha, caché informativa y consulta fresca.
+2. Adaptar cierre Svelte al contrato de migración 048; obtener tasa fresca, transmitir snapshot completo y manejar explícitamente errores de tasa.
+3. Actualizar DTO, repositorio y modelos de cierre para leer `material_cost_usd`, `materials_charge_usd`, `exchange_rate`, `exchange_rate_at` y `exchange_rate_source`.
+4. Mostrar costes/precios de consumibles en CUP y equivalentes USD; mostrar mano de obra en USD. El total final y margen deben usar la semántica definida por política y backend, no sumar monedas incompatibles.
+5. Adaptar factura Svelte: conservar valor original CUP, equivalente USD, snapshot de cierre y total final USD; indicar que cargo no equivale a pago.
+6. Implementar cotización preliminar Svelte solo si el back office debe crearla/editarla según permisos. Debe guardar snapshot independiente, mostrar doble moneda y respetar sustitución de cotización vigente, sin historial de versiones.
+7. No duplicar fórmulas ni reglas entre plataformas. Compartir contrato y casos de prueba para conversiones, redondeo, snapshots y errores.
+
+### 14.3. Pendientes Android por área
+
+**Prioridad crítica — cierre y trazabilidad financiera**
+
+- Incorporar selección/validación del precio unitario real CUP por consumible durante cierre, por Ingeniero responsable. No copiar automáticamente máximo reportado ni coste de previsión.
+- Persistir ese precio real en `reservation_materials.unit_cost` o modelo de cierre equivalente, con actor, fecha y snapshot. Verificar RPC de cierre, RPC de registro de consumo, repositorio, Room y replay offline.
+- Mostrar por línea cantidad real, precio unitario real CUP, subtotal CUP, equivalente USD al snapshot de cierre y ajuste comercial aplicado.
+- Asegurar que factura final y cargo financiero se derivan de esos precios reales confirmados, no del coste máximo reportado ni de previsión.
+- Completar auditoría de ajustes manuales de cantidades: `calculated_quantity`, `manual_quantity`, `final_quantity`, `adjusted_by`, `adjusted_at` y `adjustment_reason` en backend y Room. Al cambiar N, recalcular solo cantidades calculadas.
+
+**Prioridad alta — levantamiento técnico y previsión**
+
+- Integrar UI persistente de levantamiento técnico en `JobDetailScreen`. El árbol Android contiene entidad, datasource y repositorio `ReservationTechnicalSurvey`, pero no pantalla/panel Compose identificable que permita capturar, consultar y editar el levantamiento.
+- Vincular N al presupuesto de mano de obra; no solicitar número de bases independiente.
+- Cargar datos guardados al abrir trabajo; guardar levantamiento de forma independiente de previsión, cotización y estado.
+- Aplicar bloqueo de edición al entrar en `in_progress`; permitirlo en `pending` y `confirmed`, sujeto a Ingeniero responsable y grants.
+- Hacer que el cálculo consuma datos persistidos, no estado temporal de pantalla.
+- Verificar fórmulas, ajustes manuales, vinculación obligatoria de productos activos y snapshot de coste de catálogo. Mantener pruebas para N mayor que cinco sin extrapolar tornillos de bases.
+
+**Prioridad alta — reportes y documentos**
+
+- Implementar reporte parcial durante `in_progress`: materiales previstos, consumidos y aportados por cliente; sin cierre, cambio de estado ni cargo final. PDF local, compartir y copiar resumen.
+- Verificar factura final descargable/compartible solo tras cierre confirmado. Documento local de cierre pendiente de sincronización debe identificarse como no confirmado.
+- Validar identidad visual y semántica de cotización, reporte parcial y factura final frente a documentos Svelte.
+- Confirmar que compartir cotización registra intento/canal/destinatario, sin declarar entrega confirmada por Android Sharesheet.
+
+**Prioridad alta — operación y datos offline**
+
+- Completar persistencia Room y sincronización idempotente de levantamiento, cantidades auditadas, precio real de consumibles, cotización vigente y snapshots cambiarios.
+- Resolver conflictos sin sobrescribir datos confirmados. Revalidar rol, asignación, estado y grants en backend durante replay.
+- Probar creación de reserva, previsión, cotización, consumo, cierre y documentos sin conexión; separar guardado local, sincronización y confirmación remota.
+- Comprobar que trabajos `completed` y `cancelled` no admitan cambios operativos y financieros.
+
+**Prioridad media — pantallas y paridad funcional**
+
+- Completar pruebas de navegación y estados en listas/detalles, formularios de catálogo, proyectos, consumibles, finanzas y cuenta.
+- Verificar que permisos backend y UI coincidan por rol y asignación. Admin puede crear reservas y gestionar cotizaciones, pero no recibe permisos operativos implícitos.
+- Completar pruebas de accesibilidad, teclado, diálogos, scroll y ventanas compact/medium/expanded. Validar en dispositivo real; CI no sustituye validación visual.
+- Alinear back office con visibilidad compartida y restricciones de escritura definidas en secciones 2 y 11.
+
+### 14.4. Orden recomendado de ejecución
+
+1. Cerrar brecha de precio real CUP y snapshot financiero de cierre en Android/backend.
+2. Completar levantamiento técnico persistente y auditoría de cantidades.
+3. Terminar reportes parciales y verificación de factura final.
+4. Completar pruebas offline/replay para todas las operaciones financieras.
+5. Implementar paridad cambiaria Svelte y corregir incompatibilidad de cierre con migración 048.
+6. Completar validación visual, accesibilidad y pruebas de aceptación por rol/plataforma.
+
+**Criterio de finalización:** Android y Svelte deben producir los mismos importes, snapshots, estados y restricciones para una misma reserva. Las diferencias de interfaz no pueden cambiar moneda de origen, tasa aplicada, reglas de redondeo, permisos ni semántica de previsión, cargo y pago.
