@@ -9,6 +9,7 @@
   import ReservationMaterialsPanel from '$features/reservations/ui/components/ReservationMaterialsPanel.svelte';
   import JobCloseoutPanel from '$features/reservations/ui/components/JobCloseoutPanel.svelte';
   import WorkAssignmentPanel from '$features/reservations/ui/components/WorkAssignmentPanel.svelte';
+  import CustomerQuotationPanel from '$features/reservations/ui/components/CustomerQuotationPanel.svelte';
 
   const STATUSES: ReservationStatus[] = [
     'pending',
@@ -395,6 +396,14 @@
             reservationId={selected.id}
             assignedTo={selected.assignedTo ?? null}
             onChanged={load}
+          />
+        {/if}
+
+        {#if isAdmin || isEngineer}
+          <CustomerQuotationPanel
+            reservationId={selected.id}
+            customerEmail={selected.customerEmail}
+            status={selected.status}
           />
         {/if}
 
