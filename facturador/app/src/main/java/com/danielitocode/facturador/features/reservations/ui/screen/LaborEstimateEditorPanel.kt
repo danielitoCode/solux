@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.reservations.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveFormLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +47,7 @@ fun LaborEstimateEditorPanel(
             return@SoluxPanelCard
         }
 
+        AdaptiveFormLayout(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SoluxTextField(
                 value = state.panelCount,
@@ -129,6 +131,7 @@ fun LaborEstimateEditorPanel(
                 isLoading = state.isSaving,
                 leadingIcon = Icons.Filled.Calculate
             )
+        }
         }
     }
 }
