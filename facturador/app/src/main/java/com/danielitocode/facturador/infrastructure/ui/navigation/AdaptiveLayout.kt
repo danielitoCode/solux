@@ -84,7 +84,12 @@ fun AdaptiveScaffold(
                             selected = item.destination == selected,
                             onClick = { onSelect(item.destination) },
                             icon = { androidx.compose.material3.Icon(item.icon, item.label) },
-                            label = { Text(item.label) }
+                            label = if (item.destination == selected) {
+                                { Text(item.label) }
+                            } else {
+                                null
+                            },
+                            alwaysShowLabel = false
                         )
                     }
                 }
