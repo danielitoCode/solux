@@ -26,7 +26,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_product_id uuid;
 begin
@@ -57,7 +57,7 @@ begin
   where p.id = new.product_id;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.refresh_consumable_max_reported_price() from public, anon, authenticated;
 drop trigger if exists refresh_consumable_max_reported_price on public.consumable_price_reports;
@@ -140,7 +140,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 begin
   if new.is_active = true
      and new.operational_role in ('engineer','operator')
@@ -154,7 +154,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.grant_consumables_feature_to_operational_profile() from public, anon, authenticated;
 drop trigger if exists grant_consumables_feature_to_operational_profile on public.profiles;
