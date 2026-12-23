@@ -111,13 +111,13 @@ fun AdaptiveContent(
     val widthClass = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass
     val maxContentWidth = when (widthClass) {
         WindowWidthSizeClass.COMPACT -> 720.dp
-        WindowWidthSizeClass.MEDIUM -> 960.dp
-        else -> 1280.dp
+        WindowWidthSizeClass.MEDIUM -> 1120.dp
+        else -> 1600.dp
     }
     val horizontalPadding = when (widthClass) {
-        WindowWidthSizeClass.COMPACT -> 16.dp
-        WindowWidthSizeClass.MEDIUM -> 24.dp
-        else -> 32.dp
+        WindowWidthSizeClass.COMPACT -> 12.dp
+        WindowWidthSizeClass.MEDIUM -> 16.dp
+        else -> 20.dp
     }
 
     Box(
@@ -158,7 +158,7 @@ fun AdaptiveFormLayout(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 760.dp)
+                .widthIn(max = 960.dp)
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing)
