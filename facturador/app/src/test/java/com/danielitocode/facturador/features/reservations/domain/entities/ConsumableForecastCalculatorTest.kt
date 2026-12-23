@@ -79,13 +79,21 @@ class ConsumableForecastCalculatorTest {
     @Test
     fun highest_cost_active_support_product_is_selected() {
         val products = listOf(
-            ConsumableProduct("a", "Support A", defaultCost = 8.0, isSupportMaterial = true),
-            ConsumableProduct("b", "Support B", defaultCost = 12.5, isSupportMaterial = true),
+            ConsumableProduct("a", "Support A", defaultCost = 8.0, maxReportedPrice = 18.0, isSupportMaterial = true),
+            ConsumableProduct("b", "Support B", defaultCost = 12.5, maxReportedPrice = 14.0, isSupportMaterial = true),
             ConsumableProduct("c", "Inactive support", defaultCost = 99.0, isActive = false, isSupportMaterial = true),
             ConsumableProduct("d", "Other", defaultCost = 100.0, isSupportMaterial = false)
         )
-        assertEquals("b", highestCostSupportProduct(products)?.id)
+        assertEquals("a", highestCostSupportProduct(products)?.id)
         assertEquals(null, highestCostSupportProduct(emptyList()))
+    }
+
+    @Test
+    fun forecast_reference_uses_maximum_report_and_falls_back_to_catalog_cost() {
+        val reported = ConsumableProduct("reported", "Cable", defaultCost = 5.0, maxReportedPrice = 17.5)
+        val noReports = ConsumableProduct("base", "Cable", defaultCost = 8.0)
+        assertEquals(17.5, reported.forecastReferencePrice, 0.0)
+        assertEquals(8.0, noReports.forecastReferencePrice, 0.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
