@@ -27,10 +27,14 @@ data class ConsumableProduct(
     val category: String = "",
     val unit: String = "u",
     val defaultCost: Double = 0.0,
+    val maxReportedPrice: Double = 0.0,
     val defaultMarkupPercent: Double = 0.0,
     val isActive: Boolean = true,
     val isSupportMaterial: Boolean = false
-)
+) {
+    val forecastReferencePrice: Double
+        get() = maxReportedPrice.takeIf { it > 0.0 } ?: defaultCost
+}
 
 data class ReservationMaterialLine(
     val id: String,
