@@ -51,7 +51,7 @@ create policy "Assigned users read job closeouts" on public.job_closeouts for se
 using (public.can_access_reservation_work(reservation_id));
 
 revoke select on public.financial_settings, public.employees, public.financial_operations,
-  public.inventory_movements, public.job_labor, public.job_closeouts from anon;
+  public.inventory_movements, public.job_labor, public.job_closeouts from public, anon;
 grant select on public.financial_settings, public.employees, public.financial_operations,
   public.inventory_movements, public.job_labor, public.job_closeouts to authenticated;
 
