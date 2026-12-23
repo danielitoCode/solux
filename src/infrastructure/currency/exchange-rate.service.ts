@@ -33,7 +33,7 @@ function partsInHavana(date: Date) {
   return Object.fromEntries(parts.map((part) => [part.type, part.value]));
 }
 
-export function normalizeProviderTimestamp(value: string, now = Date.now()): string {
+export function normalizeProviderTimestamp(value: string): string {
   const raw = value.trim();
   if (!raw) throw new Error('La fuente no informó fecha de actualización.');
   const explicitZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw);
@@ -44,11 +44,12 @@ export function normalizeProviderTimestamp(value: string, now = Date.now()): str
     return new Date(timestamp).toISOString();
   }
 
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2}))?$/.exec(normalized);
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,3}))?)?$/.exec(normalized);
   if (!match) throw new Error('Fecha local de tasa inválida; se esperaba fecha y hora de Cuba.');
   const target = match.slice(1).map((part, index) => Number(part ?? (index === 5 ? '0' : '0')));
   const [year, month, day, hour, minute, second = 0] = target;
-  const targetUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  const millisecond = Number((match[7] ?? '').padEnd(3, '0') || 0);
+  const targetUtc = Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
   let candidate = targetUtc;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const local = partsInHavana(new Date(candidate));
