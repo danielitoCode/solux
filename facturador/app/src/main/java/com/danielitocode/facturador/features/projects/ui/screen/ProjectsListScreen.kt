@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.projects.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -120,6 +121,7 @@ fun ProjectsListScreen(
         SoluxBackdrop()
 
         Box(Modifier.fillMaxSize()) {
+AdaptiveContent(modifier = Modifier.fillMaxSize()) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -196,6 +198,7 @@ fun ProjectsListScreen(
                     }
                 }
             }
+}
 
             FloatingActionButton(
                 onClick = onCreate,
