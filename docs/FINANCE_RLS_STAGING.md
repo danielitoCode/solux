@@ -83,3 +83,19 @@ Resultado esperado: políticas scoped y filas CUP/USD independientes. Admin y Sa
 ## Estado de ejecución
 
 Migración 051 aplicada en proyecto Supabase staging `tcwmardhrdappdpygyha`. Verificación remota: función RPC disponible con `search_path` vacío; SELECT revocado a `anon` en seis tablas; políticas scoped activas; resumen global devuelve importes por moneda sin mezclarlas. Pruebas de rol Admin, Engineer y Operator ejecutadas con claims JWT locales; Engineer/Operator reciben `forbidden` al invocar resumen global. Se verificó que Engineer/Operator no leen `employees` ni `financial_settings`, y conservan lectura de cierres vinculados. Sales backoffice validado sin crear perfil persistente: se transformó temporalmente el perfil Engineer dentro de una transacción y se verificó `role=sales`, `operational_role=NULL`, lectura de 3 empleados, 1 configuración financiera y ejecución del resumen (1 moneda devuelta); `ROLLBACK` restauró perfil original. No se ejecutó el script psql completo porque faltan fixtures de operaciones globales, segunda reserva y cotización.
+
+
+## Endurecimiento de seguridad (052/053)
+
+Aplicado en staging:
+- `public_catalog` usa `security_invoker=true`; conserva RLS y grants del catálogo base.
+- Revocado EXECUTE público/autenticado de funciones internas de trigger.
+- Revocado acceso anónimo a `has_feature`; helpers `current_user_role` e `is_staff` conservan EXECUTE anónimo porque políticas RLS del contenido público los invocan y devuelven NULL/FALSE sin sesión.
+- Endurecido `search_path` de cuatro funciones auxiliares.
+- La vista devuelve las mismas filas que el filtro de catálogo esperado. En staging ambos conteos son 0 porque no hay productos públicos activos; validar tras cargar catálogo.
+
+Los 11 avisos restantes de SECURITY DEFINER ejecutables por anon corresponden a endpoints públicos de formularios/tracking y los dos helpers RLS anteriores. No revocar sin sustituir esos flujos. Persisten 48 avisos para funciones ejecutables por authenticated; requieren revisión individual de autorización, no revocación masiva porque incluyen RPC operativas.
+
+Pendientes de configuración fuera del alcance SQL:
+- Activar leaked password protection en Supabase Auth.
+- Rotar el secreto del webhook WhatsApp: el trigger SQL existente contiene un valor literal. Configurar el mismo secreto nuevo en `NOTIFY_WEBHOOK_SECRET` de la Edge Function y en el mecanismo seguro usado por el trigger; no almacenar secretos en migraciones ni repositorio. La herramienta de conexión no expone gestión de secrets, por lo que no se modificó el valor ni se redeployó la función.
