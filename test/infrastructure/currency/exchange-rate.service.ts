@@ -31,6 +31,15 @@ describe('exchange-rate.service', () => {
       .toBe('2026-07-23T15:00:00.000Z');
   });
 
+  it('aplica horario de verano de Cuba y conserva milisegundos', () => {
+    expect(normalizeProviderTimestamp('2026-07-23T11:00:00.250'))
+      .toBe('2026-07-23T15:00:00.250Z');
+  });
+
+  it('rechaza horas inexistentes por cambio horario', () => {
+    expect(() => normalizeProviderTimestamp('2026-03-08T00:30:00')).toThrow('America/Havana');
+  });
+
   it('rechaza fecha local inválida y fecha futura', () => {
     expect(() => normalizeProviderTimestamp('fecha inválida', NOW)).toThrow('Fecha local');
     expect(() => validateExchangeSnapshot({
