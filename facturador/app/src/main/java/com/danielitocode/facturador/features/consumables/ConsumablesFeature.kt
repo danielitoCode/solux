@@ -1,6 +1,7 @@
 package com.danielitocode.facturador.features.consumables
 
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
@@ -104,6 +106,9 @@ data class ConsumablePriceReportInsert(
     val notes: String = "",
     @SerialName("reported_by") val reportedBy: String
 )
+
+private fun parseReportPrice(value: String): Double? =
+    value.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
 
 class ConsumablesRepository(
     private val clientProvider: SupabaseClientProvider = SupabaseClientProvider
@@ -196,10 +201,17 @@ class ConsumablesViewModel(
 
     fun createPriceReport(row: ConsumablePriceReportInsert) {
         viewModelScope.launch {
+            Log.i("CONSUMABLE_REPORT", "Inicio de registro de reporte de precio")
             mutableState.update { it.copy(saving = true, message = null) }
             runCatching { repository.createPriceReport(row) }
-                .onSuccess { report -> mutableState.update { it.copy(reports = listOf(report) + it.reports, saving = false, message = "Reporte de precio registrado") } }
-                .onFailure { e -> mutableState.update { it.copy(saving = false, message = e.message ?: "No se pudo registrar el reporte") } }
+                .onSuccess { report ->
+                    Log.i("CONSUMABLE_REPORT", "Reporte de precio registrado correctamente")
+                    mutableState.update { it.copy(reports = listOf(report) + it.reports, saving = false, message = "Reporte de precio registrado") }
+                }
+                .onFailure { e ->
+                    Log.e("CONSUMABLE_REPORT", "Error al registrar reporte de precio", e)
+                    mutableState.update { it.copy(saving = false, message = e.message ?: "No se pudo registrar el reporte") }
+                }
         }
     }
 }
@@ -215,6 +227,8 @@ fun ConsumablesRoute(
     viewModel: ConsumablesViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
     var name by androidx.compose.runtime.remember { mutableStateOf("") }
     var sku by androidx.compose.runtime.remember { mutableStateOf("") }
     var category by androidx.compose.runtime.remember { mutableStateOf("Consumibles") }
@@ -233,7 +247,7 @@ fun ConsumablesRoute(
         if (uri != null) viewModel.uploadEvidence(uri) { evidenceUrl = it }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Consumibles", style = MaterialTheme.typography.headlineSmall)
         }
@@ -248,8 +262,14 @@ fun ConsumablesRoute(
                         Text("${item.category} · ${item.unit} · Coste base: ${item.defaultCost} CUP")
                         Text("Mayor avistamiento: ${item.maxReportedPrice} CUP", color = MaterialTheme.colorScheme.primary)
                         item.sku?.let { Text("SKU: $it") }
-                        TextButton(onClick = { reportProductId = item.id; reportProductName = item.name; viewModel.loadPriceReports(item.id) }) {
-                            Text("Seleccionar para reporte")
+                        TextButton(onClick = {
+                            reportProductId = item.id
+                            reportProductName = item.name
+                            Log.i("CONSUMABLE_REPORT", "Consumible seleccionado para reporte")
+                            viewModel.loadPriceReports(item.id)
+                            scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
+                        }) {
+                            Text("Reportar precio")
                         }
                     }
                 }
@@ -285,6 +305,11 @@ fun ConsumablesRoute(
         Spacer(Modifier.height(12.dp))
         Text("Registrar reporte de precio", style = MaterialTheme.typography.titleMedium)
         Text(if (reportProductName.isBlank()) "Selecciona consumible desde catálogo" else "Consumible: $reportProductName")
+        if (reportProductId.isBlank()) {
+            Text("Selecciona ‘Reportar precio’ en un consumible para habilitar el formulario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (parseReportPrice(reportPrice) == null) {
+            Text("Introduce un precio CUP mayor que cero.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         OutlinedTextField(provider, { provider = it }, label = { Text("Proveedor / vendedor (opcional)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(locationNote, { locationNote = it }, label = { Text("Lugar de avistamiento (ej. Mercado La Barriada 43)") }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,19 +321,21 @@ fun ConsumablesRoute(
         }
         OutlinedTextField(reportNotes, { reportNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
         Button(
-            enabled = reportProductId.isNotBlank() && (reportPrice.toDoubleOrNull()?.let { it > 0.0 } == true) &&
+            enabled = reportProductId.isNotBlank() && parseReportPrice(reportPrice) != null &&
                 !state.saving,
             onClick = {
+                val parsedPrice = parseReportPrice(reportPrice) ?: return@Button
+                Log.i("CONSUMABLE_REPORT", "Pulsado guardar reporte de precio")
                 viewModel.createPriceReport(ConsumablePriceReportInsert(
                     productId = reportProductId.trim(), provider = provider.trim().ifBlank { "No especificado" },
-                    locationNote = locationNote.trim(), price = reportPrice.toDouble(), currency = "CUP",
+                    locationNote = locationNote.trim(), price = parsedPrice, currency = "CUP",
                     evidenceUrl = evidenceUrl.trim().ifBlank { null }, notes = reportNotes.trim(),
                     reportedBy = currentUserId
                 ))
                 provider = ""; locationNote = ""; reportPrice = ""; evidenceUrl = ""; reportNotes = ""
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Guardar reporte") }
+        ) { Text(if (state.saving) "Guardando…" else "Guardar reporte") }
         if (state.reports.isNotEmpty()) {
             Text("Historial de precios", style = MaterialTheme.typography.titleSmall)
             state.reports.forEach { report ->
