@@ -1,5 +1,6 @@
 package com.danielitocode.facturador.features.catalog.ui.screen
 
+import com.danielitocode.facturador.infrastructure.ui.navigation.AdaptiveFormLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,6 +91,7 @@ fun CatalogEditorRoute(
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val busy = state.isSaving || state.isUploadingImage
 
+AdaptiveFormLayout(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -307,5 +309,6 @@ fun CatalogEditorRoute(
                 }
             }
         }
+}
     }
 }
