@@ -265,19 +265,25 @@ class CustomerQuotationViewModel(
 
     fun recordShare(channel: String) {
         val state = _uiState.value
-        val reservation = getReservation(reservationId).getOrNull()
-        if (reservation?.status !in listOf(
-                com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.PENDING,
-                com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CONFIRMED
-            )) {
-            _uiState.update { it.copy(canWrite = false, canShare = false, errorMessage = "La cotización no puede compartirse en reservas fuera de pending o confirmed.") }
-            return
-        }
-        if (!state.canShare || !hasJobActionPermission("jobs.quotation.share")) {
-            _uiState.update { it.copy(errorMessage = "Permiso jobs.quotation.share requerido.") }
-            return
-        }
         viewModelScope.launch {
+            val reservation = getReservation(reservationId).getOrNull()
+            if (reservation?.status !in listOf(
+                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.PENDING,
+                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CONFIRMED
+                )) {
+                _uiState.update {
+                    it.copy(
+                        canWrite = false,
+                        canShare = false,
+                        errorMessage = "La cotización no puede compartirse en reservas fuera de pending o confirmed."
+                    )
+                }
+                return@launch
+            }
+            if (!state.canShare || !hasJobActionPermission("jobs.quotation.share")) {
+                _uiState.update { it.copy(errorMessage = "Permiso jobs.quotation.share requerido.") }
+                return@launch
+            }
             runCatching { repository.recordShare(reservationId, channel, state.recipient.trim()) }
                 .onSuccess {
                     _uiState.update { it.copy(successMessage = "Distribución registrada: $channel.") }
@@ -286,5 +292,4 @@ class CustomerQuotationViewModel(
                     _uiState.update { it.copy(errorMessage = error.message ?: "No se pudo registrar distribución.") }
                 }
         }
-    }
-}
+    }}
