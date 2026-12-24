@@ -3,7 +3,7 @@
 **Proyecto:** `tcwmardhrdappdpygyha`  
 **Repositorio/ref:** `danielitoCode/solux` / `ui-updates`  
 **Corte:** 2026-12-24  
-**Alcance:** migraciones `001–057`, catálogo PostgreSQL, RLS, Storage, grants, semillas, historial y evidencia externa.  
+**Alcance:** migraciones `001–058`, catálogo PostgreSQL, RLS, Storage, grants, semillas, historial y evidencia externa.  
 **Impacto:** auditoría inicial read-only; migración correctiva `057` versionada, pendiente de aplicación en staging. Sin cambios en producción.
 
 ## Dictamen
@@ -179,3 +179,22 @@ El conector Supabase disponible no expone listado/restauración ni metadata de b
 7. Para futuras migraciones, registrar versión, nombre, checksum Git, proyecto, actor, timestamp, resultado y commit.
 
 **Estado actual:** migración correctiva 057 y prueba SQL versionadas en `ui-updates`. Revisión estática realizada; ejecución SQL, aplicación en staging, configuración de secretos y pruebas funcionales siguen pendientes. La revisión RLS de tablas offline permanece abierta. Equivalencia semántica total de `001–050` no certificada.
+
+
+## 8. Migración 058 — autenticación segura WhatsApp
+
+**Rama:** `ui-updates`  
+**Migración:** `supabase/migrations/058_whatsapp_vault_hmac_webhook.sql`  
+**Prueba:** `supabase/tests/whatsapp_vault_hmac_058.sql`
+
+- Sustituye secreto literal anterior del trigger; función lee `NOTIFY_WEBHOOK_SECRET` desde `vault.decrypted_secrets`.
+- Elimina columna obsoleta `notification_settings.whatsapp_notify_secret`; Vault queda como única fuente del secreto.
+- Mantiene URL configurable en `notification_settings.whatsapp_function_url`; la fila singleton se crea sin URL para evitar valores de entorno dentro del repositorio.
+- Firma `timestamp.body` con HMAC-SHA256 usando `extensions.hmac`.
+- La petición `pg_net` transporta firma y timestamp, nunca el secreto en cabeceras.
+- Actualiza `supabase/functions/notify-whatsapp/index.ts` para validar firma, timestamp con tolerancia de 300 segundos y secreto obligatorio.
+- Conserva los tres triggers existentes y `SECURITY DEFINER`; fija `search_path = ''`.
+- Fallos de configuración/encolamiento generan WARNING y no bloquean inserciones de negocio.
+- La prueba verifica Vault por nombre/presencia sin devolver el secreto, configuración URL, permisos, HMAC conocido, función y triggers.
+
+**Pendiente para staging:** aplicar 058; configurar `notification_settings.whatsapp_function_url` con la URL del proyecto; desplegar la Edge Function actualizada; ejecutar la prueba SQL y una notificación real. No se aplicó SQL ni se desplegó Edge Function. La función desplegada seguirá usando el protocolo anterior hasta ese despliegue.
