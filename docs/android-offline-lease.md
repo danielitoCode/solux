@@ -91,6 +91,8 @@ Los servicios están registrados en Koin. El bootstrap de sesión/AuthRepository
 - Perfil remoto inexistente/inactivo: invalida lease y caché.
 - Renovación: al bootstrap online y antes de sincronizar; si instalación aún no está registrada, intenta emisión idempotente.
 - Logout: bloqueado mientras exista cualquier mutación local del usuario (pendiente, fallida, en ejecución, conflicto o rechazada). Tras sincronizar/resolver cola, ejecuta Supabase sign-out y elimina lease y clave de instalación.
-- Encolado offline: exige lease vigente y scope explícito. Permitidos actualmente: `add_reservation_material` con `materials.update.assigned`; `close_reservation_job` con `jobs.close.assigned`. Otros tipos quedan bloqueados offline.
-- Sync online: Worker exige perfil activo y recarga grants desde Supabase antes de procesar cola. Cada mutación se ejecuta después con JWT actual y validación RPC/RLS backend; caché y lease nunca autorizan mutación remota.
+- Encolado offline: exige lease vigente, `jobs.read_team` y scopes explícitos del JWT. Engineer: `save_business_estimate` y `save_technical_survey` requieren `jobs.budget.write` + `jobs.forecast.write`; `close_reservation_job` requiere `jobs.close`. Operator: `add_reservation_material` requiere `jobs.consumption.write`. Otros tipos quedan bloqueados offline.
+- Levantamiento técnico: Room conserva snapshot por reserva y usuario; cada guardado añade mutación durable con clave idempotente. El editor prioriza caché local al reabrir.
+- Previsión: Room conserva mano de obra, consumibles y aportes; snapshots versionados quedan en outbox hasta confirmación remota.
+- Sync online: Worker exige perfil activo y recarga grants desde Supabase antes de procesar cola. Cada mutación se ejecuta después con JWT actual y validación RPC/RLS backend; caché y lease nunca autorizan mutación remota. WorkManager usa `APPEND_OR_REPLACE`; Worker reintenta mientras existan mutaciones `PENDING`/`FAILED`, sin abandonar cola tras cinco intentos.
 - Fallo de revalidación online: Worker reintenta; no procesa cola con grants antiguos.
