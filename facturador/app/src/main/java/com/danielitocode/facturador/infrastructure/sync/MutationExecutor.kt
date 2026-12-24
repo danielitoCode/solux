@@ -4,6 +4,7 @@ import com.danielitocode.facturador.features.finance.data.datasource.remote.Fina
 import com.danielitocode.facturador.features.finance.domain.entities.RecordPaymentInput
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.datasource.remote.BusinessEstimateRemoteDataSource
+import com.danielitocode.facturador.features.reservations.data.datasource.remote.ReservationTechnicalSurveyRemoteDataSource
 import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEntity
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
@@ -32,6 +33,7 @@ class MutationExecutor(
     private val reservationCache: ReservationCacheDao,
     private val businessEstimateRemote: BusinessEstimateRemoteDataSource,
     private val businessEstimateDao: BusinessEstimateDao,
+    private val technicalSurveyRemote: ReservationTechnicalSurveyRemoteDataSource,
     private val cacheCleaner: UserScopedCacheCleaner,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
@@ -165,6 +167,14 @@ class MutationExecutor(
                     }
                     throw error
                 }
+            }
+
+            MutationTypes.SAVE_TECHNICAL_SURVEY -> {
+                technicalSurveyRemote.save(
+                    reservationId = root.string("reservationId"),
+                    surveyData = root["surveyData"]?.jsonObject
+                        ?: error("Falta surveyData en payload")
+                )
             }
 
             MutationTypes.UPDATE_RESERVATION_STATUS -> {
