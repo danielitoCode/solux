@@ -135,8 +135,6 @@ async function sendWhatsApp(message: string): Promise<{ ok: boolean; detail: str
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed. Use POST." });
-  if (!isAuthorized(req)) return json(401, { error: "Unauthorized" });
-
   const rawBody = await req.text();
   if (!await isAuthorized(req, rawBody)) {
     return json(401, { error: "Unauthorized" });
