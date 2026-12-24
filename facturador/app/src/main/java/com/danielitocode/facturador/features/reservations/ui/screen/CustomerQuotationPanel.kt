@@ -48,6 +48,9 @@ fun CustomerQuotationPanel(
     val context = LocalContext.current
     val money = NumberFormat.getCurrencyInstance(Locale("es", "US"))
     val cupNumber = NumberFormat.getNumberInstance(Locale("es", "CU"))
+    if (!state.isLoading && state.quotation == null &&
+        state.errorMessage == "Cotización disponible únicamente para Admin o Engineer con permisos."
+    ) return
     SoluxPanelCard(
         title = "Cotización preliminar para cliente",
         subtitle = "Previsión económica · No es factura ni cargo definitivo",
