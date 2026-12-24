@@ -175,6 +175,7 @@ class MutationExecutor(
                     surveyData = root["surveyData"]?.jsonObject
                         ?: error("Falta surveyData en payload")
                 )
+                Unit
             }
 
             MutationTypes.UPDATE_RESERVATION_STATUS -> {
