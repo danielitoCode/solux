@@ -61,6 +61,7 @@ class MutationQueue(
                 )
                 syncScheduler.enqueueNow()
             }
+            syncScheduler.enqueueNow()
             return@runCatching QueueResult.Queued(existing.id)
         }
         if (!networkMonitor.isOnline()) ensureOfflineLeaseScope(type, actorUserId)
@@ -241,18 +242,23 @@ class MutationQueue(
         val lease = offlineLeaseStore.validate(userId)
             ?: error("offline_lease_invalid_or_expired")
         if ("jobs.read_team" !in lease.offlineScopes) error("offline_scope_not_granted")
-        val requiredScope = when (type) {
+        val requiredScopes = when (type) {
+            MutationTypes.SAVE_BUSINESS_ESTIMATE,
+            MutationTypes.SAVE_TECHNICAL_SURVEY -> {
+                if (lease.role != "ingeniero") error("offline_role_not_authorized")
+                setOf("jobs.budget.write", "jobs.forecast.write")
+            }
             MutationTypes.ADD_RESERVATION_MATERIAL -> {
                 if (lease.role != "operador") error("offline_role_not_authorized")
-                "jobs.consumption.write"
+                setOf("jobs.consumption.write")
             }
             MutationTypes.CLOSE_RESERVATION_JOB -> {
                 if (lease.role != "ingeniero") error("offline_role_not_authorized")
-                "jobs.close"
+                setOf("jobs.close")
             }
-            else -> null
+            else -> emptySet()
         }
-        if (requiredScope == null || requiredScope !in lease.offlineScopes) {
+        if (requiredScopes.isEmpty() || !lease.offlineScopes.containsAll(requiredScopes)) {
             error("offline_scope_not_granted")
         }
     }
