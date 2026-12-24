@@ -141,7 +141,7 @@
   {:else}
     <label>Destinatario<input type="text" bind:value={recipient} oninput={() => saved = false} disabled={!editable}/></label>
     <label>Mano de obra prevista (USD)<input type="number" min="0" step="0.01" bind:value={laborAmount} oninput={() => saved = false} disabled={!editable}/></label>
-    <label class="check"><input type="checkbox" bind:checked={includesBreakdown} onchange={() => saved = false}/> Incluir desglose en documento</label>
+    <label class="check"><input type="checkbox" bind:checked={includesBreakdown} onchange={() => saved = false} disabled={!editable}/> Incluir desglose en documento</label>
     {#if includesBreakdown}
       <div class="table-wrap"><table><thead><tr><th>Consumible</th><th>Cantidad</th><th>Precio unitario (CUP)</th><th>Subtotal (CUP)</th><th>Equivalente USD</th></tr></thead><tbody>
         {#each lines as line, index}<tr><td>{line.description}<small>{line.notes}</small></td><td>{line.quantity} {line.unit}</td><td><input type="number" min="0" step="0.01" value={String(line.unit_price)} oninput={(event) => editLine(index, event.currentTarget.value)} disabled={!editable}/></td><td>{money(line.quantity * line.unit_price, 'CUP')}</td><td>{rate ? money(cupToUsd(line.quantity * line.unit_price, rate), 'USD') : '—'}</td></tr>{/each}
