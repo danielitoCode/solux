@@ -79,9 +79,9 @@ Ningún módulo se declara listo por existir en código. Requiere evidencia repr
 ### P0 — Bloqueantes de release
 
 **Reglas y autorización**
-- Brecha confirmada en creación Android: `CreateReservationViewModel` no envía Ingeniero; `ReservationRemoteDataSource.createReservation` llama `admin_create_reservation`; migración 049 inserta `pending` sin `assigned_to`. Por tanto, asignación automática todavía no está implementada.
-- Corregir mediante migración forward-only posterior a 049; no reescribir migración histórica. La RPC debe asignar `auth.uid()` solo si `current_operational_role() = 'engineer'`; creación Admin conserva `assigned_to = null`.
-- Probar Engineer online/offline, replay con mismo actor, rechazo si cambia sesión, asignación persistida e inmediatamente operable; probar Admin sin autoasignación y reintento idempotente.
+- Migración forward-only 054 implementada en `ui-updates`: `admin_create_reservation` asigna `auth.uid()` cuando actor tiene rol operativo Engineer; Admin conserva `assigned_to = null`. Añade `created_by` inmutable, validación de actor/rol en INSERT y replay atómico por UUID.
+- Replay exige mismo actor y payload. Actor distinto produce `reservation_actor_conflict`; payload distinto produce `reservation_id_conflict`; registros legacy sin autor demostrable producen `reservation_creator_unverifiable`. Replay no sobrescribe estado ni asignación posteriores.
+- Migración 054 y pruebas SQL versionadas; aplicación en staging y ejecución de pruebas siguen pendientes. Validar Engineer online/offline, Admin, Operator, spoofing de asignación, replay mismo/otro actor, payload divergente y recuperación de registros legacy.
 
 **Backend y seguridad**
 - Aplicar y verificar historial completo de migraciones requerido por release; comparar archivos versionados con historial staging.
@@ -163,7 +163,7 @@ La política funcional es contrato común de web, Android y backend. No aceptar 
 
 ### Inconsistencias documentales encontradas
 
-- .policies/bussinessPolicies.md mantiene encabezado que indica migración 046 pendiente, aunque hay evidencia posterior de migraciones aplicadas y de implementación web/Android adicional.
+- Mantener estado de migraciones diferenciado: 054 está versionada en `ui-updates`, pero no se considera aplicada ni validada en staging hasta ejecutar migración y suite SQL.
 - .policies/backendPermissionMapping.md conserva secciones que describen 041/042 como no aplicadas y pendientes de despliegue; no es fotografía fiable del estado actual.
 - docs/SUPABASE_SETUP.md todavía describe esquema inicial 001–003 y login backoffice como no implementado; actualizar para flujo actual y evitar instrucciones peligrosas de bootstrap.
 - README mezcla funcionalidades completadas con deudas históricas y presenta ramas satélite como abiertas sin estado actual verificado.
