@@ -72,9 +72,13 @@ class BusinessEstimateRepositoryImpl(
 
     override suspend fun enqueuePendingLocalChanges() {
         requireCacheOwner()
+        val rejectedKeys = mutationQueue.listRejected(limit = 1_000)
+            .mapTo(mutableSetOf()) { it.idempotencyKey }
         dao.getUnsyncedEstimateStates().forEach { state ->
-            // Un rechazo permanente no debe abortar la recuperación de otras reservas.
-            runCatching { enqueueSnapshot(state.reservationId) }
+            val key = "business_estimate_" + state.reservationId + "_" +
+                deviceIdentity.get() + "_r" + state.localRevision
+            // Un rechazo permanente no debe bloquear la recuperación de otras reservas.
+            if (key !in rejectedKeys) enqueueSnapshot(state.reservationId)
         }
     }
 
