@@ -99,6 +99,46 @@ for each row execute function public.guard_reservation_creation_actor();
 
 revoke all on function public.guard_reservation_creation_actor() from public, anon, authenticated;
 
+-- New Admin/Engineer profiles receive the creation grant once. Historical
+-- revoked grants are deliberately not recreated when a role is restored.
+create or replace function public.grant_default_reservation_creation_action()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.is_active
+    and (
+      (new.role::text = 'admin' and new.operational_role is null)
+      or new.operational_role = 'engineer'
+    )
+    and not exists (
+      select 1
+      from public.job_action_permissions g
+      where g.user_id = new.id
+        and g.action_key = 'jobs.create'
+    )
+  then
+    insert into public.job_action_permissions(user_id, action_key, grant_reason)
+    values (
+      new.id,
+      'jobs.create',
+      'Initial creation grant provisioned by migration 054'
+    );
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists profiles_grant_default_reservation_creation on public.profiles;
+create trigger profiles_grant_default_reservation_creation
+after insert or update of role, operational_role, is_active on public.profiles
+for each row execute function public.grant_default_reservation_creation_action();
+
+revoke all on function public.grant_default_reservation_creation_action() from public, anon, authenticated;
+
 create or replace function public.admin_create_reservation(
   p_id uuid,
   p_customer_name text,
