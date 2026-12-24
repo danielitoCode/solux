@@ -52,6 +52,11 @@ class ReservationTechnicalSurveyRepository(
             put("reservationId", survey.reservationId)
             put("surveyData", data)
         }
+        mutationQueue.enqueuePending(
+            type = MutationTypes.SAVE_TECHNICAL_SURVEY,
+            payload = payload,
+            idempotencyKey = "technical_survey_${survey.reservationId}_${UUID.randomUUID()}"
+        ).getOrThrow()
         cache.upsert(
             TechnicalSurveyCacheEntity(
                 reservationId = survey.reservationId,
@@ -59,11 +64,6 @@ class ReservationTechnicalSurveyRepository(
                 surveyJson = data.toString()
             )
         )
-        mutationQueue.enqueuePending(
-            type = MutationTypes.SAVE_TECHNICAL_SURVEY,
-            payload = payload,
-            idempotencyKey = "technical_survey_${survey.reservationId}_${UUID.randomUUID()}"
-        ).getOrThrow()
         return "queued"
     }
 
