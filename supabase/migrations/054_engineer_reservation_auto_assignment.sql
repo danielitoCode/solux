@@ -106,7 +106,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.is_active
     and (
@@ -131,7 +131,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists profiles_grant_default_reservation_creation_insert on public.profiles;
 create trigger profiles_grant_default_reservation_creation_insert
