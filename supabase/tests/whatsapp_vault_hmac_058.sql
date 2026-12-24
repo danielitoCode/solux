@@ -83,6 +83,10 @@ begin
     raise exception '058: raw shared secret header must not be used';
   end if;
 
+  if (to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null) then
+    raise exception '058: expected pg_net http_post signature is unavailable';
+  end if;
+
   if encode(
     extensions.hmac('The quick brown fox jumps over the lazy dog', 'key', 'sha256'),
     'hex'
