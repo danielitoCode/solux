@@ -2,35 +2,29 @@
 
 **Proyecto:** `tcwmardhrdappdpygyha`  
 **Repositorio/ref:** `danielitoCode/solux` / `ui-updates`  
-**Corte de auditoría:** 2026-12-24  
-**Alcance:** migraciones `001–050`; lectura de esquema, catálogo PostgreSQL, historial Supabase y logs.  
-**Impacto:** solo consultas de lectura. No se ejecutó DDL/DML, no se modificaron datos ni historial.
+**Corte:** 2026-12-24  
+**Alcance:** archivos `001–050`, catálogo PostgreSQL, RLS, Storage, grants, semillas, historial y evidencia externa.  
+**Impacto:** auditoría read-only. Sin DDL/DML; sin cambios de esquema, datos, configuración o historial.
 
-## Conclusión
+## Dictamen
 
-El usuario confirma que `001–050` fueron aplicadas. El esquema actual contiene objetos representativos de esas migraciones y de las posteriores. Sin embargo, la tabla `supabase_migrations.schema_migrations` contiene únicamente seis registros, correspondientes a `051–056`.
+El responsable confirma aplicación de `001–050`. El estado actual contiene la mayoría de objetos representativos, pero hay desviaciones concretas y la ejecución histórica individual no puede demostrarse.
 
-Por tanto:
+- `001–050`: aplicación declarada; inventario contrastado parcialmente con PostgreSQL; trazabilidad histórica no demostrada.
+- `051–056`: seis entradas presentes en `supabase_migrations.schema_migrations`.
+- No reejecutar migraciones antiguas.
+- No insertar filas artificiales en `schema_migrations`.
+- No declarar equivalencia total hasta resolver desviaciones y validar semántica de funciones/policies.
 
-- `001–050`: **aplicación declarada por el responsable y respaldada parcialmente por estado del esquema; ejecución histórica individual no demostrable con el historial actual**.
-- `051–056`: **aplicación registrada formalmente** en `schema_migrations`.
-- No volver a ejecutar `001–050`.
-- No insertar registros artificiales en `schema_migrations`.
-- No declarar equivalencia completa entre SQL histórico y esquema actual solo por existencia de objetos.
+## 1. Historial
 
-## Evidencia directa
-
-### Historial registrado en base de datos
-
-Consulta ejecutada:
+Consulta directa:
 
 ```sql
 select version, name
 from supabase_migrations.schema_migrations
 order by version;
 ```
-
-Resultado:
 
 | Version | Migration |
 |---|---|
@@ -41,76 +35,147 @@ Resultado:
 | 20261224194115 | engineer_responsible_reservation_status_rpc_055 |
 | 20261224201553 | quotation_pending_confirmed_only_056 |
 
-La tabla incluye columna `statements`; su contenido corresponde a SQL almacenado para esas seis entradas. No existen entradas con versiones asociables a los archivos `001–050`.
+No hay registros para `001–050`. La tabla contiene columna `statements`; las seis entradas anteriores sí conservan SQL registrado.
 
-### Repositorio
+## 2. Inventario de PostgreSQL
 
-La rama `ui-updates` contiene archivos SQL `001–056`. Los nombres y blobs de `001–050` se verificaron en el árbol GitHub. Esto prueba que el código de migración está versionado, no que cada archivo se ejecutara en staging.
-
-### Estado actual del esquema
-
-Consulta de catálogo PostgreSQL:
-
-| Indicador | Resultado |
+| Objeto | Cantidad |
 |---|---:|
-| Tablas públicas base | 40 |
-| Tablas con RLS habilitado | 40 |
+| Tablas públicas | 40 |
+| Tablas con RLS | 40 |
 | Tablas sin RLS | 0 |
-| Tablas con RLS forzado | 0 |
-| Tablas RLS sin políticas | 2 |
+| Tablas con FORCE RLS | 0 |
+| Policies públicas | 67 |
+| Triggers públicos | 69 |
+| Constraints públicas | 200 |
+| Índices públicos | 92 |
+| Funciones públicas | 74 |
+| Grants de tabla | 785 |
+| Grants de columna | 5.068 |
 
-Tablas RLS sin políticas detectadas:
+Dos tablas tienen RLS habilitado, pero ninguna policy:
 
 - `offline_installations`
 - `offline_installation_proofs`
 
-Objetos representativos existentes:
+Este estado coincide con tablas creadas por migración 036; migración 037 añade unicidad global de `key_thumbprint`. Índices observados: `offline_installations_user_active_idx`, `offline_installations_key_thumbprint_global_uidx`, `offline_installation_proofs_expiry_idx`. La ausencia de policies deja acceso directo bloqueado por RLS, pero debe confirmarse si el diseño esperado era acceso exclusivo por Edge Function/service role.
 
-- Núcleo: `profiles`, `reservations`, `support_tickets`, `ticket_messages`, `catalog_items`, `services`, `projects`.
-- Finanzas e inventario: `financial_operations`, `financial_settings`, `inventory_movements`, `employees`, `job_labor`, `job_closeouts`.
-- Operación: `reservation_materials`, `reservation_consumable_estimates`, `business_estimate_sync_state`, `offline_installations`, `offline_installation_proofs`, `job_action_catalog`, `job_action_permissions`, `operational_roles`, `operational_role_actions`.
-- Encuesta/cotización: `reservation_technical_surveys`, `reservation_quotations`.
-- Consumibles: `consumable_products`, `consumable_price_reports`; existe `consumable_products.max_reported_price).
-- Auditoría de reserva: existe `reservations.created_by).
+### Tablas, funciones y columnas representativas
 
-Funciones representativas existentes:
+Presentes:
 
-- `admin_create_reservation(uuid,text,text,text,text,date,text,text,text)`
-- `save_reservation_quotation(uuid,jsonb,boolean,text)`
-- `save_reservation_technical_survey(uuid,jsonb)`
-- `get_financial_summary_by_currency(timestamptz,timestamptz)`
+- Base: `profiles`, `company_profile`, `services`, `projects`, `contact_info`, `business_hours`, `contact_messages`, `catalog_items`, `reservations`, `support_tickets`, `ticket_messages`.
+- Finanzas: `financial_settings`, `employees`, `financial_operations`, `inventory_movements`, `job_labor`, `job_closeouts`, `job_cancellations`.
+- Operación: `consumable_products`, `reservation_materials`, `labor_estimates`, `reservation_consumable_estimates`, `customer_provided_materials`, `business_estimate_sync_state`, `reservation_operators`, `reservation_assignment_events`, `job_action_catalog`, `job_action_permissions`, `operational_roles`, `operational_role_actions`.
+- Offline: `offline_installations`, `offline_installation_proofs`.
+- Cotización/levantamiento: `reservation_quotations`, `reservation_technical_surveys`.
+- Precios: `consumable_price_reports`, `consumable_products.max_reported_price`.
+- Auditoría: `reservations.created_by`.
+
+Funciones representativas presentes:
+
+- `admin_create_reservation(...)`
+- `admin_update_reservation_status(...)`
+- `save_reservation_quotation(...)`
+- `record_reservation_quotation_share(...)`
+- `save_reservation_technical_survey(...)`
+- `get_financial_summary_by_currency(...)`
 - `notify_whatsapp_webhook()`
 
-Estos resultados demuestran presencia, no equivalencia de definición, permisos, políticas, triggers, constraints, índices, semillas o efectos de cada migración.
+Los cuerpos actuales incluyen reemplazos posteriores a las migraciones iniciales. La presencia de una firma no acredita igualdad semántica con cada versión histórica. Los cambios posteriores 038, 041–050 y 051–056 deben tratarse como capas de reemplazo, no como ausencia de las versiones originales.
 
-## Matriz de reconciliación 001–050
+## 3. Desviaciones concretas
 
-| Rango | Contenido identificado en archivos | Evidencia de estado actual | Dictamen |
-|---|---|---|---|
-| 001–007 | Esquema inicial, RLS inicial, seeds, catálogo, perfil empresa, contenido y proyectos del sitio | Tablas base y objetos de presentación presentes | Parcial; validar columnas, políticas y datos seed |
-| 008–015 | Consumibles, núcleo financiero, inventario, mano de obra, reportes y cierre | Tablas financieras, inventario, materiales y cierre presentes | Parcial; validar constraints, RPC, triggers y snapshots |
-| 016–020 | Integridad del workflow, mensajes internos, webhook WhatsApp, RPC públicas y tracking | Funciones de tracking y webhook presentes; reservas/tickets presentes | Parcial; validar cuerpos, grants y trigger bindings |
-| 021–029 | Intención/origen, catálogo, proyectos comerciales, equipo, permisos, descuentos, estado y creación de reservas | Tablas de equipo/permisos y RPC de reserva presentes | Parcial; las RPC actuales pueden haber sido reemplazadas por migraciones posteriores |
-| 030–035 | Previsión, concurrencia, asignación, permisos operativos, consumo y snapshot de factura | Tablas de previsión, asignación, materiales y cierre presentes | Parcial; validar semántica y restricciones |
-| 036–040 | Instalaciones offline, aislamiento, hardening público, clasificación consumibles y guardas de previsión | Dos tablas offline y funciones de guard existen; las dos tablas offline no tienen políticas RLS | Parcial; requiere revisión de seguridad |
-| 041–044 | Permisos operativos, adjuntos privados, permisos persistentes, roles dinámicos y sincronización de email | Tablas/matriz de permisos y roles dinámicos presentes | Parcial; validar Storage policies, triggers y grants |
-| 045–050 | Cotizaciones, encuesta técnica, escritura de previsión, snapshots FX, cierre dual, creación Engineer y reportes de precios | Tablas/RPC/campos clave presentes | Parcial; validar definición completa y reglas |
+### P0 — Migración 018: falta `notification_settings`
 
-## Logs y trazabilidad histórica
+El catálogo devuelve:
 
-Se consultó el flujo unificado de logs para el intervalo disponible del 2026-12-23 al 2026-12-24 buscando referencias a `migration` y `schema_migrations`. No devolvió eventos coincidentes. Esto no prueba que las migraciones no se ejecutaran: el intervalo consultado no cubre necesariamente fechas anteriores ni garantiza retención de auditoría histórica.
+- `to_regclass('public.notification_settings') = NULL`.
+- Función `notify_whatsapp_webhook()` presente.
+- Tres triggers `trg_notify_reservations`, `trg_notify_tickets`, `trg_notify_contact` presentes.
+- Extensión `pg_net` instalada.
 
-No hay evidencia suficiente para reconstruir actor, timestamp, método de aplicación o checksum histórico de `001–050`.
+La migración 018 crea `public.notification_settings`, la consulta dentro de la función. La función captura cualquier excepción y devuelve `NEW`; con la tabla ausente, las altas pueden continuar sin notificación y generar warning. Es desviación funcional confirmada. No se corrigió.
 
-## Plan seguro para cerrar brecha
+### P1 — Migraciones 005 y 041: falta bucket público `company-assets`
 
-1. Mantener `001–050` como **aplicadas según confirmación del responsable, sin registro histórico verificable**.
-2. No reejecutar archivos ni editar `schema_migrations` manualmente.
-3. Comparar, por migración, definiciones completas de tablas, columnas, tipos, constraints, índices, funciones, triggers, policies, grants, Storage y seeds frente a PostgreSQL actual.
-4. Revisar especialmente migraciones con efectos de datos o seguridad; presencia de objetos no acredita backfill, grants ni contenido.
-5. Buscar evidencia externa de ejecución (historial del Dashboard/CLI, CI/CD, logs archivados, respaldos o exportaciones contemporáneas). Si no existe, conservar la clasificación anterior como límite de trazabilidad.
-6. Registrar desde ahora cada aplicación futura con versión, nombre, checksum Git, proyecto destino, actor, timestamp, resultado y commit asociado.
+`storage.buckets` contiene `job-attachments` (privado, 20 MiB, MIME esperados), pero no `company-assets`.
 
-## Límites
+Además, no existe policy Storage `Public can read company assets`, creada por migración 005 y no eliminada explícitamente por 041. Las tres policies Admin activas de escritura sí existen. Esto puede romper lectura pública de logo/activos corporativos. No se corrigió.
 
-Esta reconciliación no certifica equivalencia SQL completa de `001–050`. Tampoco autoriza cambios de RLS, grants, funciones, Storage ni historial. Las dos tablas offline sin políticas RLS constituyen un hallazgo independiente que requiere evaluación de acceso; no se corrigió en esta auditoría.
+### P1 — Migración 036: tablas offline sin policies RLS
+
+Ambas tablas tienen RLS y cero policies. No equivale a ausencia de RLS: el acceso de roles normales queda denegado. Confirmar si el acceso debe permanecer exclusivamente mediado por Edge Function/service role. No se corrigió.
+
+### P2 — Seeds
+
+| Seed/tabla | Resultado | Lectura |
+|---|---:|---|
+| `company_profile` | 1 fila | Presencia compatible |
+| `contact_info` | 1 fila | Presencia compatible |
+| `business_hours` | 7 filas | Coincide con seed semanal 003 |
+| `catalog_items` | 8 filas | Seed 003 insertaba 6; catálogo modificado/ampliado posteriormente |
+| `site_content` | 4 filas | Coincide con páginas `inicio`, `servicios`, `proyectos`, `nosotros` |
+| `site_projects` | 8 filas | Datos posteriores; migración 023 inserta contenido comercial |
+| `team_members` | 3 filas | Tabla y contenido presentes |
+| `features` | 12 filas | Catálogo de permisos presente |
+| `financial_settings` | 1 fila | Coincide con bootstrap de migración 009 |
+| `job_action_catalog` | 14 filas | Matriz actual presente |
+| `operational_roles` | 2 filas | Roles operativos presentes |
+| `operational_role_actions` | 15 filas | Matriz dinámica presente |
+| `notification_settings` | Tabla ausente | Desviación confirmada de 018 |
+
+Los seis productos/servicios iniciales no se comparan por nombre/precio con el catálogo actual: los datos fueron editados posteriormente. El conteo no prueba que los valores iniciales sigan intactos.
+
+## 4. Policies, grants, triggers, constraints e índices
+
+Se consultaron catálogos `pg_policies`, `information_schema.triggers`, `pg_constraint`, `pg_indexes`, `information_schema.role_table_grants`, `information_schema.role_column_grants` y privilegios de funciones.
+
+Hallazgos:
+
+- Las 40 tablas públicas tienen RLS habilitado.
+- 67 policies públicas presentes; 2 tablas offline no tienen policy.
+- 69 triggers públicos presentes, incluyendo guardas de workflow, grants operativos, snapshots FX, creación/asignación Engineer y actualización del máximo precio reportado.
+- 200 constraints y 92 índices presentes.
+- Grants de tabla/columna se encuentran definidos; conteo no demuestra que cada grant coincida con la política prevista.
+- RPCs principales revisadas tienen EXECUTE para `authenticated` cuando corresponde. Funciones de tracking mantienen EXECUTE para `anon` y `authenticated`; `notify_whatsapp_webhook()` no se concede a esos roles.
+- Policies antiguas con roles `{public}` siguen apareciendo en tablas protegidas; su condición interna limita acceso por rol. Revisar semántica individual antes de cambiar grants o policies.
+- `job-attachments` existe como bucket privado y conserva las cuatro policies de acceso autenticado esperadas en 041.
+- `company-assets` y su policy de lectura pública faltan.
+
+La comparación de inventario y definiciones de catálogo no sustituye una prueba funcional de cada RPC, ni demuestra que los backfills de cada migración histórica se ejecutaran exactamente una vez.
+
+## 5. Seeds y datos
+
+No se ejecutaron inserts de prueba. Consultas de conteo y lectura solamente. Se verificó presencia de los seeds principales descritos arriba. No se modificó ni normalizó contenido comercial.
+
+## 6. Registros externos, CI y respaldos
+
+### GitHub
+
+- Rama `ui-updates` contiene los SQL `001–056`.
+- Commit de migración 018: `18da783f9931c062b2adcefb181cb2096d853130`, fecha `2026-10-21T00:29:05Z`. Acredita versionado, no aplicación en DB.
+- Commit inicial de migración 001: `28d136eb596302401231883af9d6796b2ba87c51`, fecha `2026-10-14T18:36:50Z`. Acredita versionado, no aplicación.
+- Workflow `facturador-supabase-staging.yml` es `workflow_dispatch` y ejecuta pruebas Android contra staging; no aplica migraciones.
+- No se encontraron workflows, scripts ni referencias del repositorio a `pg_dump`, `supabase db dump` o backup automatizado.
+- No se encontró evidencia CI/CD de ejecución de `001–050`.
+
+### Logs Supabase
+
+La consulta de retención disponible devolvió registros desde `2026-12-23T23:47:36Z` para pgbouncer y desde `2026-12-24T07:01:44Z` para postgres. No hay logs históricos disponibles en el conector para la ventana octubre–noviembre, cuando se crearon varias migraciones. La búsqueda de eventos de migración dentro de la ventana disponible no devolvió coincidencias.
+
+### Backups
+
+El conector Supabase disponible no expone listado/restauración ni metadata de backups PITR. No se accedió al Dashboard de backups ni a almacenamiento externo. No se puede afirmar existencia, fecha o restaurabilidad de un backup.
+
+## 7. Criterio de cierre y acciones
+
+1. Mantener `schema_migrations` intacta. No inventar versiones/checksums.
+2. No reejecutar `001–050`.
+3. Investigar restauración de `notification_settings`, bucket `company-assets` y policy de lectura pública. Corregir solo con autorización explícita y migración correctiva nueva.
+4. Confirmar diseño RLS de tablas offline; no abrir policies sin decisión de seguridad.
+5. Obtener desde Dashboard/CLI evidencia de backups: último backup, PITR disponible, retención y prueba de restauración en entorno aislado.
+6. Conservar `001–050` como aplicadas según confirmación del responsable, pero sin trazabilidad individual verificable.
+7. Para futuras migraciones, registrar versión, nombre, checksum Git, proyecto, actor, timestamp, resultado y commit.
+
+**Estado final:** reconciliación de inventario realizada; equivalencia semántica total no certificada. Se identificaron dos desviaciones funcionales de Storage/notificaciones y un punto de seguridad RLS offline. No se alteró staging ni producción.
