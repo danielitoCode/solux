@@ -13,17 +13,17 @@ class LaborPricingCalculatorTest {
         val result = LaborPricingCalculator.calculate(panelCount = 10)
 
         assertMoney("200.00", result.panelInstallationAmount)
-        assertMoney("50.00", result.baseInstallationAmount)
-        assertMoney("250.00", result.originalAmount)
+        assertMoney("100.00", result.baseInstallationAmount)
+        assertMoney("300.00", result.originalAmount)
     }
 
     @Test
-    fun volumeRateAppliesToEveryPanelAboveTen() {
+    fun standardRatesRemainConsistentAboveTenPanels() {
         val result = LaborPricingCalculator.calculate(panelCount = 11)
 
-        assertMoney("165.00", result.panelInstallationAmount)
-        assertMoney("55.00", result.baseInstallationAmount)
-        assertMoney("220.00", result.originalAmount)
+        assertMoney("220.00", result.panelInstallationAmount)
+        assertMoney("110.00", result.baseInstallationAmount)
+        assertMoney("330.00", result.originalAmount)
     }
 
     @Test
@@ -36,11 +36,11 @@ class LaborPricingCalculatorTest {
         )
 
         assertMoney("40.00", result.panelInstallationAmount)
-        assertMoney("10.00", result.baseInstallationAmount)
-        assertMoney("15.00", result.roofAdjustmentAmount)
+        assertMoney("20.00", result.baseInstallationAmount)
+        assertMoney("18.00", result.roofAdjustmentAmount)
         assertMoney("30.00", result.backupInstallationAmount)
         assertMoney("10.00", result.groundingAmount)
-        assertMoney("105.00", result.originalAmount)
+        assertMoney("78.00", result.originalAmount)
     }
 
     @Test
@@ -60,24 +60,24 @@ class LaborPricingCalculatorTest {
             discountAmount = BigDecimal("12.50")
         )
 
-        assertMoney("50.00", result.originalAmount)
+        assertMoney("60.00", result.originalAmount)
         assertMoney("12.50", result.discountAmount)
-        assertMoney("37.50", result.finalAmount)
+        assertMoney("47.50", result.finalAmount)
     }
 
     @Test
     fun minimumPriceAlertIsNonBlockingAndUsesEightyPercentOfInternalCost() {
         val belowThreshold = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("10.01")
+            discountAmount = BigDecimal("20.01")
         )
         val atThreshold = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("10.00")
+            discountAmount = BigDecimal("20.00")
         )
         val aboveThreshold = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("9.99")
+            discountAmount = BigDecimal("19.99")
         )
 
         assertTrue(belowThreshold.isBelowMinimumLaborPrice(BigDecimal("50")))
@@ -95,7 +95,7 @@ class LaborPricingCalculatorTest {
 
     private fun backupRate(power: String) =
         LaborPricingCalculator.calculate(
-            panelCount = 0,
+            panelCount = 1,
             backupInstallationPowerKw = BigDecimal(power)
         ).backupInstallationAmount
 
