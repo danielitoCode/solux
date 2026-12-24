@@ -125,7 +125,8 @@ begin
       new.id,
       'jobs.create',
       'Initial creation grant provisioned by migration 054'
-    );
+    )
+    on conflict (user_id, action_key) where revoked_at is null do nothing;
   end if;
 
   return new;
