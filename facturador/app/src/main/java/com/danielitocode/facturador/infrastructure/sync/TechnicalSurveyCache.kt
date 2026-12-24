@@ -2,11 +2,16 @@ package com.danielitocode.facturador.infrastructure.sync
 
 import androidx.room3.Dao
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Upsert
 
-@Entity(tableName = "technical_survey_cache", primaryKeys = ["reservationId", "accessUserId"])
+@Entity(
+    tableName = "technical_survey_cache",
+    primaryKeys = ["reservationId", "accessUserId"],
+    indices = [Index(value = ["accessUserId"])]
+)
 data class TechnicalSurveyCacheEntity(
     val reservationId: String,
     val accessUserId: String,
