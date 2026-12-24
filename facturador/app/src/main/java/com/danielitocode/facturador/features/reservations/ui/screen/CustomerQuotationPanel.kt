@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,7 @@ import org.koin.core.parameter.parametersOf
 import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun CustomerQuotationPanel(
@@ -46,6 +48,7 @@ fun CustomerQuotationPanel(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val money = NumberFormat.getCurrencyInstance(Locale("es", "US"))
     val cupNumber = NumberFormat.getNumberInstance(Locale("es", "CU"))
     if (!state.isLoading && state.quotation == null &&
@@ -155,7 +158,9 @@ fun CustomerQuotationPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
-                        val file: File = InvoicePdfGenerator().generateQuotation(
+                        coroutineScope.launch {
+                            if (!viewModel.isShareAllowedNow()) return@launch
+                            val file: File = InvoicePdfGenerator().generateQuotation(
                             filesDir = context.filesDir,
                             reservation = reservation,
                             quotation = quotation.copy(
@@ -165,8 +170,9 @@ fun CustomerQuotationPanel(
                             ),
                             userId = state.userId
                         )
-                        val channel = shareQuotation(context, file, "other")
-                        viewModel.recordShare(channel)
+                            val channel = shareQuotation(context, file, "other")
+                            viewModel.recordShare(channel)
+                        }
                     },
                     enabled = saved && state.canShare,
                     modifier = Modifier.weight(1f)
@@ -184,7 +190,9 @@ fun CustomerQuotationPanel(
                 ).forEach { (channel, label) ->
                     androidx.compose.material3.TextButton(
                         onClick = {
-                            val file = InvoicePdfGenerator().generateQuotation(
+                            coroutineScope.launch {
+                                if (!viewModel.isShareAllowedNow()) return@launch
+                                val file = InvoicePdfGenerator().generateQuotation(
                                 context.filesDir,
                                 reservation,
                                 quotation.copy(
@@ -194,8 +202,9 @@ fun CustomerQuotationPanel(
                                 ),
                                 state.userId
                             )
-                            val deliveredChannel = shareQuotation(context, file, channel)
-                            viewModel.recordShare(deliveredChannel)
+                                val deliveredChannel = shareQuotation(context, file, channel)
+                                viewModel.recordShare(deliveredChannel)
+                            }
                         },
                         enabled = saved && state.canShare
                     ) { Text(label) }
