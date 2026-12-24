@@ -25,9 +25,12 @@ data class CloseoutUiState(
     val isClosed: Boolean get() = closeout != null
     val canClose: Boolean
         get() = hasClosePermission && !isLoading && !isSaving && preview != null && !isClosed && status == ReservationStatus.IN_PROGRESS
-    val canSubmitClose: Boolean get() = canClose && materialsConfirmed
+    val canSubmitClose: Boolean get() = canClose && materialsConfirmed && currentExchangeRate?.let { it > 0.0 } == true && !currentExchangeRateAt.isNullOrBlank()
     val canGenerateInvoice: Boolean
-        get() = !isLoading && !isSaving && closeout?.materialsConfirmedAt != null && reservation != null && preview != null
+        get() = !isLoading && !isSaving && reservation != null && preview != null && closeout?.let {
+            !it.materialsConfirmedAt.isNullOrBlank() && it.exchangeRate?.let { rate -> rate > 0.0 } == true &&
+                !it.exchangeRateAt.isNullOrBlank() && it.exchangeRateSource == "DIRECTORIO_CUBANO"
+        } == true
 
     val laborChargeValue: Double get() = laborCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val otherChargeValue: Double get() = otherCharge.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
@@ -36,7 +39,7 @@ data class CloseoutUiState(
     val materialsCharge: Double get() = preview?.materialsCharge ?: 0.0
     val laborCost: Double get() = preview?.laborCost ?: 0.0
     val totalCharge: Double
-        get() = preview?.copy(exchangeRate = currentExchangeRate)?.totalCharge(laborChargeValue, otherChargeValue) ?: 0.0
+        get() = preview?.copy(exchangeRate = currentExchangeRate).totalCharge(laborChargeValue, otherChargeValue) ?: 0.0
     val margin: Double
-        get() = preview?.copy(exchangeRate = currentExchangeRate)?.margin(laborChargeValue, otherChargeValue) ?: 0.0
+        get() = preview?.copy(exchangeRate = currentExchangeRate).margin(laborChargeValue, otherChargeValue) ?: 0.0
 }
