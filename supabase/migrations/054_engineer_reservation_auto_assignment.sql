@@ -133,9 +133,14 @@ begin
 end;
 $;
 
-drop trigger if exists profiles_grant_default_reservation_creation on public.profiles;
-create trigger profiles_grant_default_reservation_creation
-after insert or update of role, operational_role, is_active on public.profiles
+drop trigger if exists profiles_grant_default_reservation_creation_insert on public.profiles;
+create trigger profiles_grant_default_reservation_creation_insert
+after insert on public.profiles
+for each row execute function public.grant_default_reservation_creation_action();
+
+drop trigger if exists profiles_grant_default_reservation_creation_update on public.profiles;
+create trigger profiles_grant_default_reservation_creation_update
+after update of role, operational_role, is_active on public.profiles
 for each row execute function public.grant_default_reservation_creation_action();
 
 revoke all on function public.grant_default_reservation_creation_action() from public, anon, authenticated;
