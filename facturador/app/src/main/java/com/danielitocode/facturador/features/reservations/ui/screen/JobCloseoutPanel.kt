@@ -197,7 +197,7 @@ private fun CloseoutPanelContent(
                         )
                     }
                     TotalsGrid(
-                        items = listOf(
+                        items = listOf<Pair<String, String>>(
                             "Costo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(c.materialCost)}",
                             "Venta materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(c.materialsCharge)} · ${c.exchangeRate?.let { money.format(c.materialsChargeUsd) } ?: "equivalencia histórica no disponible"}",
                             "Costo mano de obra" to money.format(c.laborCost),
@@ -262,7 +262,7 @@ private fun CloseoutPanelContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TotalsGrid(
-                        items = listOf(
+                        items = listOf<Pair<String, String>>(
                             "Costo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(state.materialCost)}",
                             "Cargo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(state.materialsCharge)}",
                             "Equivalente materiales" to state.currentExchangeRate?.let { money.format(state.materialsCharge / it) } ?: "Tasa no disponible",
