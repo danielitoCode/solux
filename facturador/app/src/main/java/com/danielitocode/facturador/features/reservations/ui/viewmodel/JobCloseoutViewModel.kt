@@ -62,7 +62,7 @@ class JobCloseoutViewModel(
             }
             val rate = getFreshExchange().getOrNull()
             _uiState.update { it.copy(
-                currentExchangeRate = rate?.usdReference?.toDouble(),
+                currentExchangeRate = rate?.usdReference,
                 currentExchangeRateAt = rate?.updatedAt,
                 errorMessage = if (rate == null && it.closeout == null) "Tasa USD/CUP no disponible. El cierre requiere conexión y tasa vigente." else it.errorMessage
             ) }
@@ -78,7 +78,7 @@ class JobCloseoutViewModel(
                             laborCharge = closed?.laborCharge?.toString() ?: it.laborCharge,
                             otherCharge = closed?.otherCharge?.toString() ?: it.otherCharge,
                             notes = closed?.notes ?: it.notes,
-                            errorMessage = null
+                            errorMessage = if (rate == null && closed == null) "Tasa USD/CUP no disponible. El cierre requiere conexión y tasa vigente." else null
                         )
                     }
                 }
@@ -127,8 +127,8 @@ class JobCloseoutViewModel(
                 otherCharge = state.otherChargeValue,
                 notes = state.notes,
                 materialsConfirmed = state.materialsConfirmed,
-                exchangeRate = exchange.usdReference.toDouble(),
-                exchangeRateAt = exchange.updatedAt,
+                exchangeRate = exchange.usdReference,
+                exchangeRateAt = java.time.Instant.now().toString(),
                 exchangeRateSource = exchange.source
             ).onSuccess { write ->
                 _uiState.update {
