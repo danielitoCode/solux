@@ -479,3 +479,12 @@ La implementación Svelte localizada no está alineada con migraciones 047/048 n
 - La cotización web imprime desde navegador; distribución registra intento y abre cliente Email/WhatsApp, pero no adjunta PDF automáticamente ni confirma entrega.
 
 **Criterio de aceptación pendiente:** ejecutar suite, chequeo Svelte/TypeScript y build; validar en staging lectura financiera paginada, generación/sustitución de cotización, snapshot 047 y cierre compatible con migración 048; comparar importes y timestamp con Android.
+
+
+## 15. Restricciones de cotización por estado
+
+- La cotización preliminar solo puede crearse, modificarse o sustituirse cuando la reserva esté en `pending` o `confirmed`.
+- Compartir o registrar un intento de distribución también requiere estado `pending` o `confirmed`. Las reservas `in_progress`, `completed` y `cancelled` no admiten cambios ni distribución de cotización.
+- En estados no permitidos, la cotización existente permanece disponible en modo de solo lectura para consulta e impresión; no se habilitan controles de edición ni acciones de compartir.
+- La interfaz Android y Svelte aplica la restricción, pero la garantía corresponde al backend: las RPC de guardado y distribución bloquean la fila de reserva y validan el estado dentro de la misma transacción para evitar carreras con cambios de estado.
+- Una cotización guardada antes de iniciar ejecución no se modifica ni comparte después de pasar a `in_progress`. Los cambios de alcance durante ejecución se registran mediante los flujos de consumo real y cierre, no alterando la cotización preliminar.
