@@ -292,4 +292,6 @@ class CustomerQuotationViewModel(
                     _uiState.update { it.copy(errorMessage = error.message ?: "No se pudo registrar distribución.") }
                 }
         }
-    }}
+    }
+}
+
