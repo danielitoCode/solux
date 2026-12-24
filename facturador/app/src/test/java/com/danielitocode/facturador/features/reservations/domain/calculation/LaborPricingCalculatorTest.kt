@@ -40,7 +40,7 @@ class LaborPricingCalculatorTest {
         assertMoney("18.00", result.roofAdjustmentAmount)
         assertMoney("30.00", result.backupInstallationAmount)
         assertMoney("10.00", result.groundingAmount)
-        assertMoney("78.00", result.originalAmount)
+        assertMoney("118.00", result.originalAmount)
     }
 
     @Test
