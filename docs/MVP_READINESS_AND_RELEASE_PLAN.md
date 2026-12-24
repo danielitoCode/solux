@@ -45,7 +45,7 @@ El MVP debe completar un ciclo de trabajo real sin exigir módulos secundarios n
 
 ### Flujo de campo
 1. Ingeniero consulta trabajos de equipo y opera solo trabajos asignados.
-2. Reserva creada desde Android nace en pending, sin asignación automática.
+2. Durante la visita, el Ingeniero crea la reserva desde Android; nace en `pending` y queda asignada automáticamente al Ingeniero autenticado que la creó (`assigned_to = auth.uid()`). El cliente no inicia una solicitud Android.
 3. Ingeniero registra levantamiento y previsión en cualquier momento permitido, sin cambiar estado.
 4. Admin/Ingeniero crean, sustituyen y comparten cotización preliminar sin aprobación adicional.
 5. Ingeniero asigna Operadores.
@@ -93,8 +93,9 @@ Ningún módulo se declara listo por existir en código. Requiere evidencia repr
 - Ejecutar matriz completa Admin, Engineer responsable, Engineer no responsable, Operator asignado, Operator no asignado, Support, Sales y anon.
 - Verificar grants expirados/revocados, usuario inactivo, cambio de rol, reasignación y trabajo terminal.
 - Confirmar que UI y backend coinciden; la UI no sustituye RLS/RPC.
-- Probar reserva pública y Android con idéntico ciclo de vida.
+- Probar reserva pública y Android con el mismo ciclo operativo después de su creación. Android debe asignar automáticamente al Ingeniero creador; la reserva pública conserva su flujo de asignación administrativa.
 - Confirmar que Admin no recibe mutaciones operativas implícitas.
+- Verificar creación Android por Engineer: `pending`, `assigned_to = auth.uid()`, acceso operativo inmediato y persistencia tras replay offline. La creación por Admin no debe autoasignar ni conceder permisos operativos.
 - Confirmar que Operator no modifica precios, mano de obra, previsión, cotización, estado ni cierre.
 
 **Ciclo operativo y financiero**
@@ -295,7 +296,7 @@ Antes de producción:
 
 SOLUX puede declararse MVP cuando:
 1. Cliente puede solicitar y seguir una reserva sin cuenta.
-2. Staff puede gestionar reserva y asignación con permisos correctos.
+2. Staff puede gestionar reserva y asignación con permisos correctos; Android asigna inicialmente al Ingeniero creador.
 3. Ingeniero/Operador completan ciclo de campo respetando estados y grants.
 4. Previsión, cotización, consumo, cierre y factura conservan semántica y monedas acordadas.
 5. Android sincroniza offline sin duplicar ni perder operaciones.
