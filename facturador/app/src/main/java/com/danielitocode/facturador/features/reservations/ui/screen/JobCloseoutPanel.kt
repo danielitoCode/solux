@@ -265,7 +265,7 @@ private fun CloseoutPanelContent(
                         items = listOf<Pair<String, String>>(
                             "Costo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(state.materialCost)}",
                             "Cargo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(state.materialsCharge)}",
-                            "Equivalente materiales" to state.currentExchangeRate?.let { money.format(state.materialsCharge / it) } ?: "Tasa no disponible",
+                            "Equivalente materiales" to (state.currentExchangeRate?.let { money.format(state.materialsCharge / it) } ?: "Tasa no disponible"),
                             "Costo MO acordada" to money.format(state.laborCost),
                             "Cargo total previsto (USD)" to money.format(state.totalCharge),
                             "Margen previsto (USD)" to money.format(state.margin)
