@@ -13,15 +13,15 @@ class LaborEstimateEditorStateTest {
         val cost = BigDecimal("50.00")
         val below = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("10.01")
+            discountAmount = BigDecimal("20.01")
         )
         val atMinimum = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("10.00")
+            discountAmount = BigDecimal("20.00")
         )
         val above = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("9.99")
+            discountAmount = BigDecimal("19.99")
         )
 
         assertTrue(
@@ -42,7 +42,7 @@ class LaborEstimateEditorStateTest {
     fun minimumPriceWarningIsNotRaisedWhenInternalCostIsUnavailable() {
         val breakdown = LaborPricingCalculator.calculate(
             panelCount = 2,
-            discountAmount = BigDecimal("50.00")
+            discountAmount = BigDecimal("60.00")
         )
 
         assertFalse(
