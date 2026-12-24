@@ -78,6 +78,11 @@ Ningún módulo se declara listo por existir en código. Requiere evidencia repr
 
 ### P0 — Bloqueantes de release
 
+**Reglas y autorización**
+- Brecha confirmada en creación Android: `CreateReservationViewModel` no envía Ingeniero; `ReservationRemoteDataSource.createReservation` llama `admin_create_reservation`; migración 049 inserta `pending` sin `assigned_to`. Por tanto, asignación automática todavía no está implementada.
+- Corregir mediante migración forward-only posterior a 049; no reescribir migración histórica. La RPC debe asignar `auth.uid()` solo si `current_operational_role() = 'engineer'`; creación Admin conserva `assigned_to = null`.
+- Probar Engineer online/offline, replay con mismo actor, rechazo si cambia sesión, asignación persistida e inmediatamente operable; probar Admin sin autoasignación y reintento idempotente.
+
 **Backend y seguridad**
 - Aplicar y verificar historial completo de migraciones requerido por release; comparar archivos versionados con historial staging.
 - Confirmar RLS en todas las tablas expuestas, tablas hijas, Storage y vistas.
