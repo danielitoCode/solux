@@ -40,9 +40,10 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
         BusinessEstimateSyncStateEntity::class,
         CupExchangeLocalDto::class,
         InvoiceSnapshotEntity::class,
-        InvoiceDocumentIndexEntity::class
+        InvoiceDocumentIndexEntity::class,
+        TechnicalSurveyCacheEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 abstract class FacturadorDatabase : RoomDatabase() {
@@ -54,6 +55,7 @@ abstract class FacturadorDatabase : RoomDatabase() {
     abstract fun exchangeDao(): ExchangeDao
     abstract fun invoiceSnapshotDao(): InvoiceSnapshotDao
     abstract fun invoiceDocumentIndexDao(): InvoiceDocumentIndexDao
+    abstract fun technicalSurveyCacheDao(): TechnicalSurveyCacheDao
 
     companion object {
         private const val DB_NAME = "facturador.db"
@@ -75,7 +77,8 @@ abstract class FacturadorDatabase : RoomDatabase() {
                 MIGRATION_11_12,
                 MIGRATION_12_13,
                 MIGRATION_13_14,
-                MIGRATION_14_15
+                MIGRATION_14_15,
+                MIGRATION_15_16
             )
                 .build()
     }
