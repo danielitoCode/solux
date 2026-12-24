@@ -488,3 +488,12 @@ La implementación Svelte localizada no está alineada con migraciones 047/048 n
 - En estados no permitidos, la cotización existente permanece disponible en modo de solo lectura para consulta e impresión; no se habilitan controles de edición ni acciones de compartir.
 - La interfaz Android y Svelte aplica la restricción, pero la garantía corresponde al backend: las RPC de guardado y distribución bloquean la fila de reserva y validan el estado dentro de la misma transacción para evitar carreras con cambios de estado.
 - Una cotización guardada antes de iniciar ejecución no se modifica ni comparte después de pasar a `in_progress`. Los cambios de alcance durante ejecución se registran mediante los flujos de consumo real y cierre, no alterando la cotización preliminar.
+
+
+### Cierre financiero y moneda de factura
+
+- Al cerrar, Android debe consultar tasa de red DIRECTORIO_CUBANO y enviar valor CUP/USD, fecha y fuente a RPC transaccional. No se admite tasa local antigua ni cierre sin snapshot válido.
+- RPC conserva `material_cost` y `materials_charge` en CUP; persiste `material_cost_usd`, `materials_charge_usd` y snapshot cambiario. `total_charge`, margen, mano de obra, cargos adicionales y `financial_operations.amount` quedan en USD.
+- Conversión de consumos reales: `importe_CUP / exchange_rate`. Redondeo monetario a 2 decimales en servidor.
+- Snapshot de cierre es inmutable y se usa para reconstruir factura PDF en cualquier dispositivo. No consultar tasa nueva al regenerar factura.
+- Facturas de cierres históricos sin snapshot cambiario no deben inventar equivalencias ni reutilizar tasa de previsión; conservar PDF ya emitido si existe y bloquear reconstrucción si no existe.
