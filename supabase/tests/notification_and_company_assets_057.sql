@@ -7,6 +7,7 @@ declare
   v_trigger_count integer;
   v_function_def text;
   v_policy_def text;
+  v_is_security_definer boolean;
 begin
   if to_regclass('public.notification_settings') is null then
     raise exception '057: public.notification_settings is missing';
@@ -73,6 +74,14 @@ begin
 
   if to_regprocedure('public.notify_whatsapp_webhook()') is null then
     raise exception '057: notify_whatsapp_webhook() is missing';
+  end if;
+
+  select p.prosecdef into v_is_security_definer
+  from pg_proc p
+  where p.oid = 'public.notify_whatsapp_webhook()'::regprocedure;
+
+  if v_is_security_definer is distinct from true then
+    raise exception '057: notify_whatsapp_webhook() must remain SECURITY DEFINER';
   end if;
 
   select pg_get_functiondef('public.notify_whatsapp_webhook()'::regprocedure)
