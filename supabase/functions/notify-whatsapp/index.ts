@@ -82,7 +82,7 @@ async function isAuthorized(req: Request, rawBody: string): Promise<boolean> {
   const timestamp = req.headers.get("x-notify-timestamp") ?? "";
   const supplied = req.headers.get("x-notify-signature") ?? "";
 
-  if (!secret || !/^\\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(supplied)) {
+  if (!secret || !/^\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(supplied)) {
     return false;
   }
 
