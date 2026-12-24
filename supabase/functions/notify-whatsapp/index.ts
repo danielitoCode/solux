@@ -1,7 +1,7 @@
 // Supabase Edge Function: notificaciones WhatsApp vía CallMeBot.
 // Deploy: supabase functions deploy notify-whatsapp --no-verify-jwt
 // Secrets obligatorios: CALLMEBOT_PHONE, CALLMEBOT_APIKEY, NOTIFY_WEBHOOK_SECRET.
-// Entrada exclusiva: Database Webhook autenticado por x-notify-secret.
+// Entrada exclusiva: Database Webhook autenticado por HMAC-SHA256 y timestamp.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
@@ -77,14 +77,42 @@ function formatMessage(body: NotifyBody): string {
   }
 }
 
-function isAuthorized(req: Request): boolean {
-  const expected = Deno.env.get("NOTIFY_WEBHOOK_SECRET");
-  const supplied = req.headers.get("x-notify-secret");
-  return Boolean(expected && supplied && supplied.length === expected.length &&
-    crypto.subtle && constantTimeEqual(supplied, expected));
+async function isAuthorized(req: Request, rawBody: string): Promise<boolean> {
+  const secret = Deno.env.get("NOTIFY_WEBHOOK_SECRET");
+  const timestamp = req.headers.get("x-notify-timestamp") ?? "";
+  const supplied = req.headers.get("x-notify-signature") ?? "";
+
+  if (!secret || !/^\\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(supplied)) {
+    return false;
+  }
+
+  const timestampSeconds = Number(timestamp);
+  if (!Number.isSafeInteger(timestampSeconds) ||
+      Math.abs(Math.floor(Date.now() / 1000) - timestampSeconds) > 300) {
+    return false;
+  }
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signed = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`${timestamp}.${rawBody}`),
+  );
+  const expected = Array.from(new Uint8Array(signed), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("");
+
+  return constantTimeEqual(supplied, expected);
 }
 
 function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
@@ -109,9 +137,14 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed. Use POST." });
   if (!isAuthorized(req)) return json(401, { error: "Unauthorized" });
 
+  const rawBody = await req.text();
+  if (!await isAuthorized(req, rawBody)) {
+    return json(401, { error: "Unauthorized" });
+  }
+
   let raw: Record<string, unknown>;
   try {
-    const parsed: unknown = await req.json();
+    const parsed: unknown = JSON.parse(rawBody);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return json(400, { error: "Invalid JSON payload" });
     }
