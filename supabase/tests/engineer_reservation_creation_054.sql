@@ -84,6 +84,18 @@ begin
     raise exception 'migration_054_same_actor_replay_failed';
   end if;
 
+  -- Same actor and UUID with a changed payload is a conflict, not an update.
+  begin
+    perform public.admin_create_reservation(
+      v_engineer_reservation, 'M054 Engineer changed', 'm054-engineer@example.test',
+      '+53000005401', 'solar_panels', current_date + 7, 'morning',
+      'Test location', 'Migration 054'
+    );
+    raise exception 'migration_054_payload_conflict_not_rejected';
+  exception when others then
+    if sqlerrm <> 'reservation_id_conflict' then raise; end if;
+  end;
+
   -- Admin may later unassign/reassign; replay must not overwrite that decision.
   perform set_config('request.jwt.claim.sub', v_admin::text, true);
   perform public.admin_assign_reservation_engineer(v_engineer_reservation, null);
