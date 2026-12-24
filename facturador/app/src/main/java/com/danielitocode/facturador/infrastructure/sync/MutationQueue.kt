@@ -61,7 +61,6 @@ class MutationQueue(
                 )
                 syncScheduler.enqueueNow()
             }
-            syncScheduler.enqueueNow()
             return@runCatching QueueResult.Queued(existing.id)
         }
         if (!networkMonitor.isOnline()) ensureOfflineLeaseScope(type, actorUserId)
