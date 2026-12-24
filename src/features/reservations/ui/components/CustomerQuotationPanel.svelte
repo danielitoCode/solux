@@ -25,7 +25,7 @@
   const laborUsd = $derived(Math.max(0, Number(laborAmount) || 0));
   const totalUsd = $derived(materialsUsd === null ? null : materialsUsd + laborUsd);
   const money = (value: number, currency: 'USD' | 'CUP') => new Intl.NumberFormat('es-CU', { style: 'currency', currency }).format(value);
-  const editable = $derived(status !== 'completed' && status !== 'cancelled');
+  const editable = $derived(status === 'pending' || status === 'confirmed');
 
   async function load() {
     loading = true; error = '';
@@ -111,6 +111,7 @@
   }
 
   async function share(channel: 'email' | 'whatsapp') {
+    if (!editable) { error = 'La cotización no puede compartirse porque la reserva no está en estado pending o confirmed.'; return; }
     if (!saved || !quotationExists || rate === null || totalUsd === null) { error = 'Actualiza cotización y captura snapshot cambiario antes de compartir.'; return; }
     error = ''; notice = '';
     const subject = encodeURIComponent('Cotización preliminar SOLUX');
@@ -150,7 +151,7 @@
     <p class="muted">Tasa: {rate?.toFixed(4) ?? 'No disponible'} CUP/USD · {rateAt ? new Date(rateAt).toLocaleString('es-CU', { timeZone: 'America/Havana' }) : 'sin snapshot'} · {rateSource}. La tasa se actualiza al guardar.</p>
     <p class="muted">El importe final puede variar por demanda, consumo real, comportamiento de materiales, montaje, condiciones detectadas, exigencias técnicas y tasa vigente al cierre. La previsión no genera deuda ni compromiso de cobro.</p>
     {#if editable}<button onclick={save} disabled={saving}>{saving ? 'Guardando…' : quotationExists ? 'Actualizar cotización' : 'Guardar cotización'}</button>{/if}
-    <div class="actions"><button class="secondary" onclick={() => window.print()} disabled={!saved}>Imprimir</button><button class="secondary" onclick={() => share('email')} disabled={!saved}>Email</button><button class="secondary" onclick={() => share('whatsapp')} disabled={!saved}>WhatsApp</button></div>
+    <div class="actions"><button class="secondary" onclick={() => window.print()} disabled={!saved}>Imprimir</button><button class="secondary" onclick={() => share('email')} disabled={!saved || !editable}>Email</button><button class="secondary" onclick={() => share('whatsapp')} disabled={!saved || !editable}>WhatsApp</button></div>
   {/if}
 </section>
 
