@@ -288,7 +288,20 @@ class MutationQueue(
             "reservation_not_found",
             "not_in_progress",
             "42501",
-            "status_transition"
+            "status_transition",
+            "invalid_technical_survey_payload",
+            "technical_survey_locked_after_completion",
+            "terminal_reservation_estimate_immutable",
+            "business_estimate_consumable_id_conflict",
+            "business_estimate_customer_material_id_conflict",
+            "business_estimate_duplicate_ids",
+            "invalid_business_estimate_payload",
+            "invalid_business_estimate_sync_parameters",
+            "reservation_assignment_actor_mismatch",
+            "reservation_initial_status_must_be_pending",
+            "reservation_creator_immutable",
+            "invalid_reservation_parameters",
+            "tipo de mutación desconocido"
         ).any(message::contains)
     }
 
