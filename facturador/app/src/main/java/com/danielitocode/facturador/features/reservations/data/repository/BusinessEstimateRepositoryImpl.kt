@@ -73,7 +73,8 @@ class BusinessEstimateRepositoryImpl(
     override suspend fun enqueuePendingLocalChanges() {
         requireCacheOwner()
         dao.getUnsyncedEstimateStates().forEach { state ->
-            enqueueSnapshot(state.reservationId)
+            // Un rechazo permanente no debe abortar la recuperación de otras reservas.
+            runCatching { enqueueSnapshot(state.reservationId) }
         }
     }
 
