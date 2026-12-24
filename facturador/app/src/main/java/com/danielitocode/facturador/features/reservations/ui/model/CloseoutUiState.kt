@@ -39,7 +39,7 @@ data class CloseoutUiState(
     val materialsCharge: Double get() = preview?.materialsCharge ?: 0.0
     val laborCost: Double get() = preview?.laborCost ?: 0.0
     val totalCharge: Double
-        get() = preview?.copy(exchangeRate = currentExchangeRate).totalCharge(laborChargeValue, otherChargeValue) ?: 0.0
+        get() = preview?.copy(exchangeRate = currentExchangeRate)?.totalCharge(laborChargeValue, otherChargeValue) ?: 0.0
     val margin: Double
-        get() = preview?.copy(exchangeRate = currentExchangeRate).margin(laborChargeValue, otherChargeValue) ?: 0.0
+        get() = preview?.copy(exchangeRate = currentExchangeRate)?.margin(laborChargeValue, otherChargeValue) ?: 0.0
 }
