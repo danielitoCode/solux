@@ -243,6 +243,26 @@ class CustomerQuotationViewModel(
         return quotation
     }
 
+    suspend fun isShareAllowedNow(): Boolean {
+        val reservation = getReservation(reservationId).getOrNull()
+        val allowedStatus = reservation?.status in listOf(
+            com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.PENDING,
+            com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CONFIRMED
+        )
+        val allowed = allowedStatus && _uiState.value.canShare &&
+            hasJobActionPermission("jobs.quotation.share")
+        if (!allowed) {
+            _uiState.update {
+                it.copy(
+                    canWrite = if (allowedStatus) it.canWrite else false,
+                    canShare = false,
+                    errorMessage = "La cotización no puede compartirse: requiere reserva pending o confirmed y permiso vigente."
+                )
+            }
+        }
+        return allowed
+    }
+
     fun recordShare(channel: String) {
         val state = _uiState.value
         val reservation = getReservation(reservationId).getOrNull()
