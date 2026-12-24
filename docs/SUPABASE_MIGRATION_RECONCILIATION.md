@@ -178,4 +178,4 @@ El conector Supabase disponible no expone listado/restauración ni metadata de b
 6. Conservar `001–050` como aplicadas según confirmación del responsable, pero sin trazabilidad individual verificable.
 7. Para futuras migraciones, registrar versión, nombre, checksum Git, proyecto, actor, timestamp, resultado y commit.
 
-**Estado final:** reconciliación de inventario realizada; equivalencia semántica total no certificada. Se identificaron dos desviaciones funcionales de Storage/notificaciones y un punto de seguridad RLS offline. No se alteró staging ni producción.
+**Estado de auditoría inicial:** reconciliación de inventario realizada; equivalencia semántica total no certificada. Se identificaron dos desviaciones funcionales de Storage/notificaciones y un punto de seguridad RLS offline. La migración correctiva 057 se añadió a `ui-updates`; su aplicación en staging y la configuración de secretos quedan pendientes.
