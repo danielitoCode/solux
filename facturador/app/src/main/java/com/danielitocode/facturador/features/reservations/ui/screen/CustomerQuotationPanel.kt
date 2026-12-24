@@ -48,8 +48,6 @@ fun CustomerQuotationPanel(
     val context = LocalContext.current
     val money = NumberFormat.getCurrencyInstance(Locale("es", "US"))
     val cupNumber = NumberFormat.getNumberInstance(Locale("es", "CU"))
-    if (!state.isLoading && !state.canWrite && !state.canShare) return
-
     SoluxPanelCard(
         title = "Cotización preliminar para cliente",
         subtitle = "Previsión económica · No es factura ni cargo definitivo",
@@ -143,7 +141,7 @@ fun CustomerQuotationPanel(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            SoluxSubmitButton(
+            if (state.canWrite) SoluxSubmitButton(
                 text = "Guardar / actualizar cotización",
                 onClick = { viewModel.save() },
                 enabled = state.canWrite && !state.isSaving,
