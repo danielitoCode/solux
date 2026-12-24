@@ -17,10 +17,10 @@ Ambas plataformas deben compartir las mismas reglas de negocio, cálculos, lími
 Android utiliza exactamente tres roles operativos: **Administrador**, **Ingeniero** y **Operador**.
 
 - **Administrador (`admin` operativo):** consulta todos los trabajos y sus datos operativos; crea reservas/trabajos, administra usuarios, asigna y reasigna al Ingeniero responsable y supervisa el equipo. Puede generar, modificar y compartir cotizaciones previstas. No obtiene permiso automático para modificar mano de obra, precios, presupuestos, consumos, estados ni cierres fuera de las acciones concedidas expresamente en esta política.
-- **Ingeniero (`ingeniero`):** consulta todos los trabajos y sus datos operativos. Puede crear reservas/trabajos desde Android; cada reserva nueva nace en `pending` y queda sin Ingeniero asignado hasta que Admin la asigne. Es responsable único de los trabajos que tiene asignados. En esos trabajos modifica mano de obra, precios y previsión; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de sus trabajos. Puede generar, modificar y compartir cotizaciones previstas sin aprobación previa de Admin.
+- **Ingeniero (`ingeniero`):** consulta todos los trabajos y sus datos operativos. Durante la visita, crea reservas/trabajos desde Android; cada reserva nace en `pending` y queda asignada automáticamente al Ingeniero autenticado que la crea (`assigned_to = auth.uid()`). El cliente no inicia una solicitud Android. El sistema registra esta asignación inicial; no es una reasignación administrativa. El Ingeniero es responsable único de los trabajos que tiene asignados. En esos trabajos modifica mano de obra, precios y previsión; cambia estados y ejecuta el cierre. Asigna y retira varios operadores de sus trabajos. Puede generar, modificar y compartir cotizaciones previstas sin aprobación previa de Admin.
 - **Operador (`operador`):** consulta todos los trabajos y sus datos operativos. En trabajos donde está asignado por el Ingeniero responsable puede añadir, retirar y modificar consumibles y cantidades reales. No modifica precios, mano de obra, previsión inicial ni cotización, estados ni cierre.
 - Cada trabajo tiene como máximo un Ingeniero responsable y puede tener varios operadores asignados.
-- Solo el Administrador puede asignar o reasignar al Ingeniero. Solo el Ingeniero responsable puede asignar o retirar operadores.
+- La asignación inicial de una reserva Android creada por un Ingeniero la realiza el sistema con la identidad autenticada del creador. Solo el Administrador puede asignar o reasignar manualmente al Ingeniero después de la creación. Solo el Ingeniero responsable puede asignar o retirar operadores.
 - **Visibilidad compartida:** todos los usuarios operativos autenticados del mismo equipo pueden consultar todos los trabajos, estén o no asignados, incluidos datos de cliente, adjuntos, importes, previsiones, cotizaciones, consumos e historial de trabajos activos, completados o cancelados. La asignación limita las acciones de escritura, no la lectura.
 - La visibilidad compartida no incluye credenciales, tokens, sesiones ni datos privados de autenticación de otros usuarios.
 - Las restricciones de escritura se aplican por acción y contexto: el Ingeniero solo opera trabajos bajo su responsabilidad; el Operador solo registra consumibles reales en trabajos donde está asignado; el Administrador mantiene funciones administrativas y permisos de cotización explícitos, sin permisos operativos implícitos.
@@ -34,7 +34,7 @@ Android utiliza exactamente tres roles operativos: **Administrador**, **Ingenier
 | Acción | Administrador | Ingeniero responsable | Operador asignado |
 |---|---|---|---|
 | Consultar cualquier trabajo y todos sus datos operativos | Sí | Sí | Sí |
-| Crear reserva/trabajo | Sí | No | No |
+| Crear reserva/trabajo | Sí | Sí, desde Android durante la visita | No |
 | Asignar o reasignar Ingeniero | Sí | No | No |
 | Asignar o retirar Operadores | No | Sí, en sus trabajos | No |
 | Modificar mano de obra y precios | No | Sí, en sus trabajos | No |
