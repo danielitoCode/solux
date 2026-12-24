@@ -58,6 +58,7 @@ import com.danielitocode.facturador.features.reservations.ui.viewmodel.JobsListV
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.CreateReservationViewModel
 import com.danielitocode.facturador.features.reservations.ui.viewmodel.WorkAssignmentViewModel
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
+import com.danielitocode.facturador.infrastructure.sync.TechnicalSurveyCacheDao
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -66,13 +67,14 @@ val reservationsModule = module {
     single { BusinessEstimateRemoteDataSource(clientProvider = get()) }
     single { CustomerQuotationRemoteDataSource(clientProvider = get()) }
     single { ReservationTechnicalSurveyRemoteDataSource(clientProvider = get()) }
-    single { ReservationTechnicalSurveyRepository(remote = get()) }
+    single { ReservationTechnicalSurveyRepository(remote = get(), cache = get(), mutationQueue = get(), authRepository = get(), cacheCleaner = get()) }
     single { CustomerQuotationRepository(remote = get()) }
     single { ReservationWorkRemoteDataSource(clientProvider = get()) }
 
     single { get<FacturadorDatabase>().reservationCacheDao() }
     single { get<FacturadorDatabase>().materialsCacheDao() }
     single { get<FacturadorDatabase>().businessEstimateDao() }
+    single { get<FacturadorDatabase>().technicalSurveyCacheDao() }
     single { get<FacturadorDatabase>().invoiceSnapshotDao() }
     single<BusinessEstimateRepository> { BusinessEstimateRepositoryImpl(dao = get(), mutationQueue = get(), remote = get(), deviceIdentity = get(), authRepository = get(), cacheCleaner = get()) }
 
