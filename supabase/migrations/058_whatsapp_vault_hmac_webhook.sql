@@ -66,7 +66,7 @@ begin
     'record', pg_catalog.to_jsonb(new)
   );
   v_body := v_payload::text;
-  v_timestamp := pg_catalog.extract(epoch from pg_catalog.clock_timestamp())::bigint::text;
+  v_timestamp := extract(epoch from pg_catalog.clock_timestamp())::bigint::text;
 
   -- Sign the exact body and timestamp. The shared secret never enters pg_net headers.
   v_signature := pg_catalog.encode(
