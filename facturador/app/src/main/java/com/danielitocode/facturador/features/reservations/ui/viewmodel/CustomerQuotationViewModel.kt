@@ -57,14 +57,19 @@ class CustomerQuotationViewModel(
             val reservation = getReservation(reservationId).getOrNull()
             val allowedRole = user?.isActive == true &&
                 (user.role == UserRole.ADMIN || user.role == UserRole.ENGINEER)
-            val canWrite = allowedRole && reservation != null &&
-                hasJobActionPermission("jobs.quotation.write") &&
-                reservation.status !in listOf(
-                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.COMPLETED,
-                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CANCELLED
-                )
-            val canShare = allowedRole && hasJobActionPermission("jobs.quotation.share")
-            if (!allowedRole || (!canWrite && !canShare)) {
+            val editableStatus = reservation?.status in listOf(
+                com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.PENDING,
+                com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CONFIRMED
+            )
+            val canWrite = allowedRole && editableStatus &&
+                hasJobActionPermission("jobs.quotation.write")
+            val canShare = allowedRole && editableStatus &&
+                hasJobActionPermission("jobs.quotation.share")
+            val hasQuotationAccess = allowedRole && (
+                hasJobActionPermission("jobs.quotation.write") ||
+                hasJobActionPermission("jobs.quotation.share")
+            )
+            if (!hasQuotationAccess) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -196,6 +201,14 @@ class CustomerQuotationViewModel(
             laborAmount = labor
         )
         viewModelScope.launch {
+            val reservation = getReservation(reservationId).getOrNull()
+            if (reservation?.status !in listOf(
+                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.PENDING,
+                    com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CONFIRMED
+                )) {
+                _uiState.update { it.copy(canWrite = false, canShare = false, errorMessage = "La cotización solo puede modificarse en reservas pending o confirmed.") }
+                return@launch
+            }
             if (!hasJobActionPermission("jobs.quotation.write")) {
                 _uiState.update { it.copy(errorMessage = "Permiso jobs.quotation.write requerido.") }
                 return@launch
@@ -232,6 +245,14 @@ class CustomerQuotationViewModel(
 
     fun recordShare(channel: String) {
         val state = _uiState.value
+        val reservation = getReservation(reservationId).getOrNull()
+        if (reservation?.status !in listOf(
+                com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.PENDING,
+                com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus.CONFIRMED
+            )) {
+            _uiState.update { it.copy(canWrite = false, canShare = false, errorMessage = "La cotización no puede compartirse en reservas fuera de pending o confirmed.") }
+            return
+        }
         if (!state.canShare || !hasJobActionPermission("jobs.quotation.share")) {
             _uiState.update { it.copy(errorMessage = "Permiso jobs.quotation.share requerido.") }
             return
