@@ -198,11 +198,11 @@ private fun CloseoutPanelContent(
                     }
                     TotalsGrid(
                         items = listOf(
-                            "Costo materiales" to money.format(c.materialCost),
-                            "Venta materiales" to money.format(c.materialsCharge),
+                            "Costo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(c.materialCost)}",
+                            "Venta materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(c.materialsCharge)} · ${c.exchangeRate?.let { money.format(c.materialsChargeUsd) } ?: "equivalencia histórica no disponible"}",
                             "Costo mano de obra" to money.format(c.laborCost),
-                            "Cargo final" to money.format(c.totalCharge),
-                            "Margen estimado" to money.format(c.estimatedMargin)
+                            "Cargo final (USD)" to money.format(c.totalCharge),
+                            "Margen estimado (USD)" to money.format(c.estimatedMargin)
                         )
                     )
                     Text(
@@ -257,17 +257,18 @@ private fun CloseoutPanelContent(
                         )
                     }
                     Text(
-                        "Cierre atómico: registra cargo, guarda costos y marca el trabajo como Completado.",
+                        "Cierre atómico: registra cargo en USD, conserva consumos en CUP y fija tasa vigente del cierre.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TotalsGrid(
                         items = listOf(
-                            "Costo materiales" to money.format(state.materialCost),
-                            "Cargo materiales" to money.format(state.materialsCharge),
+                            "Costo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(state.materialCost)}",
+                            "Cargo materiales" to "CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(state.materialsCharge)}",
+                            "Equivalente materiales" to state.currentExchangeRate?.let { money.format(state.materialsCharge / it) } ?: "Tasa no disponible",
                             "Costo MO acordada" to money.format(state.laborCost),
-                            "Cargo total previsto" to money.format(state.totalCharge),
-                            "Margen previsto" to money.format(state.margin)
+                            "Cargo total previsto (USD)" to money.format(state.totalCharge),
+                            "Margen previsto (USD)" to money.format(state.margin)
                         )
                     )
                     OutlinedTextField(
@@ -336,6 +337,8 @@ private fun MaterialConsumptionSummary(
     money: NumberFormat
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val displayRate = state.closeout?.exchangeRate ?: state.currentExchangeRate
+        val displayRateAt = state.closeout?.exchangeRateAt ?: state.currentExchangeRateAt
         Text("Consumo real de Solux", style = MaterialTheme.typography.titleSmall)
         if (state.preview?.materials.isNullOrEmpty()) {
             Text(
@@ -352,16 +355,22 @@ private fun MaterialConsumptionSummary(
                     Column(Modifier.weight(1f)) {
                         Text(line.productName, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "${line.quantity} ${line.unit} × ${money.format(line.unitCost)}",
+                            "${line.quantity} ${line.unit} × CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(line.unitCost)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(money.format(line.lineTotal), style = MaterialTheme.typography.labelLarge)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("CUP ${NumberFormat.getNumberInstance(Locale("es", "CU")).format(line.lineTotal)}", style = MaterialTheme.typography.labelLarge)
+                        displayRate?.let { rate -> Text(money.format(line.lineTotal / rate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
                 }
             }
         }
 
+        displayRate?.let { rate ->
+            Text("Tasa aplicada: $rate CUP/USD · ${displayRateAt ?: "sin fecha"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text("Material aportado por cliente (sin coste Solux)", style = MaterialTheme.typography.titleSmall)
         if (state.preview?.customerMaterials.isNullOrEmpty()) {
