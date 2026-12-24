@@ -89,7 +89,12 @@ $$;
 
 drop trigger if exists reservations_creation_actor_guard on public.reservations;
 create trigger reservations_creation_actor_guard
-before insert or update of created_by on public.reservations
+before insert on public.reservations
+for each row execute function public.guard_reservation_creation_actor();
+
+drop trigger if exists reservations_creator_immutable_guard on public.reservations;
+create trigger reservations_creator_immutable_guard
+before update of created_by on public.reservations
 for each row execute function public.guard_reservation_creation_actor();
 
 revoke all on function public.guard_reservation_creation_actor() from public, anon, authenticated;
