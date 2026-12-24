@@ -44,6 +44,7 @@ val appModule = module {
             reservationCache = get(),
             businessEstimateRemote = get(),
             businessEstimateDao = get(),
+            technicalSurveyRemote = get(),
             cacheCleaner = get()
         )
     }
