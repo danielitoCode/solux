@@ -40,6 +40,14 @@ class ReservationWorkAccessTest {
     }
 
     @Test
+    fun unknownReservationStatusFailsClosed() {
+        val access = access(status = ReservationStatus.fromDb("future_status"))
+
+        assertFalse(access.canManageLabor("engineer-1"))
+        assertFalse(access.canEditConsumables("operator-1"))
+    }
+
+    @Test
     fun terminalReservationBlocksEngineerAndOperatorMutations() {
         listOf(ReservationStatus.COMPLETED, ReservationStatus.CANCELLED).forEach { status ->
             val access = access(status = status)
