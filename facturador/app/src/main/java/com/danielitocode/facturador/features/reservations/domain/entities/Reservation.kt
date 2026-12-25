@@ -17,7 +17,7 @@ enum class ReservationStatus {
         fun fromDb(raw: String): ReservationStatus =
             entries.find { it.name.equals(raw, ignoreCase = true) }
                 ?: entries.find { it.toDb() == raw.lowercase() }
-                ?: PENDING
+                ?: CANCELLED
     }
 }
 
