@@ -132,10 +132,7 @@ begin
         and public.is_reservation_operator(p_reservation_id);
     when 'jobs.attachments.write' then
       return public.is_reservation_engineer(p_reservation_id)
-        or (
-          v_status = 'in_progress'
-          and public.is_reservation_operator(p_reservation_id)
-        );
+        or public.is_reservation_operator(p_reservation_id);
     else
       return false;
   end case;
