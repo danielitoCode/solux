@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { supabase } from '$infrastructure/data/supabase-client';
+  import { canPerformJobAction } from '$features/auth/ui/stores/auth.store.svelte';
   import { getFreshExchangeSnapshot, cupToUsd, usdToCup } from '$infrastructure/currency/exchange-rate.service';
 
   type QuotationLine = { product_id: string | null; description: string; quantity: number; unit: string; unit_price: number; currency: 'CUP'; notes: string };
@@ -19,13 +20,34 @@
   let error = $state('');
   let notice = $state('');
     let quotationExists = $state(false);
+  let canWrite = $state(false);
+  let canShare = $state(false);
+  let permissionRequest = 0;
 
   const materialsCup = $derived(lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0));
   const materialsUsd = $derived(rate && rate > 0 ? cupToUsd(materialsCup, rate) : null);
   const laborUsd = $derived(Math.max(0, Number(laborAmount) || 0));
   const totalUsd = $derived(materialsUsd === null ? null : materialsUsd + laborUsd);
   const money = (value: number, currency: 'USD' | 'CUP') => new Intl.NumberFormat('es-CU', { style: 'currency', currency }).format(value);
-  const editable = $derived(status === 'pending' || status === 'confirmed');
+  const editable = $derived(
+    (status === 'pending' || status === 'confirmed') && canWrite
+  );
+  const shareable = $derived(editable && canShare);
+
+  $effect(() => {
+    const id = reservationId;
+    const request = ++permissionRequest;
+    canWrite = false;
+    canShare = false;
+    void Promise.all([
+      canPerformJobAction('jobs.quotation.write', id),
+      canPerformJobAction('jobs.quotation.share', id)
+    ]).then(([writeAllowed, shareAllowed]) => {
+      if (request !== permissionRequest) return;
+      canWrite = writeAllowed;
+      canShare = shareAllowed;
+    });
+  });
 
   async function load() {
     loading = true; error = '';
@@ -111,7 +133,7 @@
   }
 
   async function share(channel: 'email' | 'whatsapp') {
-    if (!editable) { error = 'La cotización no puede compartirse porque la reserva no está en estado pending o confirmed.'; return; }
+    if (!shareable) { error = 'Permiso jobs.quotation.share o estado pending/confirmed requerido.'; return; }
     if (!saved || !quotationExists || rate === null || totalUsd === null) { error = 'Actualiza cotización y captura snapshot cambiario antes de compartir.'; return; }
     error = ''; notice = '';
     const subject = encodeURIComponent('Cotización preliminar SOLUX');
@@ -151,7 +173,7 @@
     <p class="muted">Tasa: {rate?.toFixed(4) ?? 'No disponible'} CUP/USD · {rateAt ? new Date(rateAt).toLocaleString('es-CU', { timeZone: 'America/Havana' }) : 'sin snapshot'} · {rateSource}. La tasa se actualiza al guardar.</p>
     <p class="muted">El importe final puede variar por demanda, consumo real, comportamiento de materiales, montaje, condiciones detectadas, exigencias técnicas y tasa vigente al cierre. La previsión no genera deuda ni compromiso de cobro.</p>
     {#if editable}<button onclick={save} disabled={saving}>{saving ? 'Guardando…' : quotationExists ? 'Actualizar cotización' : 'Guardar cotización'}</button>{/if}
-    <div class="actions"><button class="secondary" onclick={() => window.print()} disabled={!saved}>Imprimir</button><button class="secondary" onclick={() => share('email')} disabled={!saved || !editable}>Email</button><button class="secondary" onclick={() => share('whatsapp')} disabled={!saved || !editable}>WhatsApp</button></div>
+    <div class="actions"><button class="secondary" onclick={() => window.print()} disabled={!saved}>Imprimir</button><button class="secondary" onclick={() => share('email')} disabled={!saved || !shareable}>Email</button><button class="secondary" onclick={() => share('whatsapp')} disabled={!saved || !shareable}>WhatsApp</button></div>
   {/if}
 </section>
 
