@@ -145,7 +145,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if old.status in ('completed', 'cancelled')
      and (to_jsonb(new) - array['updated_at'])
@@ -154,7 +154,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists terminal_reservation_update_guard on public.reservations;
 create trigger terminal_reservation_update_guard
