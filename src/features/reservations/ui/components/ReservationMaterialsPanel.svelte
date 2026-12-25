@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { reservationWorkUseCases } from '$features/reservations/di';
   import { publicContactUseCases } from '$features/contact/di/public-contact';
-  import { getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
+  import { canPerformJobAction, getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
 
   type Product = {
     id: string;
@@ -43,6 +43,7 @@
   let companyName = $state('SOLUX');
   let logoUrl = $state('');
   let issuer = $state<{ fullName: string; email: string; phone: string } | null>(null);
+  let canWrite = $state(false);
   const canEditPrices = $derived(getAuthUser()?.operationalRole === 'engineer');
 
   const total = $derived(materials.reduce((sum, m) => sum + lineTotal(m), 0));
@@ -65,6 +66,7 @@
     loading = true;
     error = '';
     try {
+      canWrite = await canPerformJobAction('jobs.consumption.write', reservationId);
       const [p, m, tracking] = await reservationWorkUseCases.getMaterialsData.execute(reservationId);
       products = p as Product[];
       materials = m as Material[];
@@ -87,6 +89,7 @@
   }
 
   async function addMaterial() {
+    if (!canWrite) { error = 'Permiso jobs.consumption.write requerido para esta reserva.'; return; }
     const p = products.find((item) => item.id === selectedProduct);
     if (!p) {
       error = 'Selecciona un consumible del catálogo';
@@ -126,6 +129,7 @@
   }
 
   async function removeMaterial(id: string) {
+    if (!canWrite) { error = 'Permiso jobs.consumption.write requerido para esta reserva.'; return; }
     try {
       await reservationWorkUseCases.removeMaterial.execute(id);
       await load();
@@ -167,6 +171,7 @@
     <p class="error" role="alert">{error}</p>
   {/if}
 
+  {#if canWrite}
   <div class="add-grid">
     <label>
       Consumible del catálogo
@@ -206,8 +211,11 @@
   <button type="button" class="primary" onclick={addMaterial} disabled={saving || !selectedProduct}>
     {saving ? 'Guardando…' : 'Agregar material al trabajo'}
   </button>
+  {:else}
+    <p class="hint">Solo lectura: sin permiso jobs.consumption.write vigente para esta reserva.</p>
+  {/if}
 
-  {#if products.length === 0}
+  {#if canWrite && products.length === 0}
     <p class="hint">Catálogo vacío. Crea consumibles desde Backoffice → Consumibles.</p>
   {/if}
 
@@ -320,9 +328,11 @@
               </td>
               <td>{money(lineTotal(m))}</td>
               <td>
-                <button class="remove" type="button" onclick={() => removeMaterial(m.id)} aria-label="Eliminar material">
-                  Eliminar
-                </button>
+                {#if canWrite}
+                  <button class="remove" type="button" onclick={() => removeMaterial(m.id)} aria-label="Eliminar material">
+                    Eliminar
+                  </button>
+                {/if}
               </td>
             </tr>
           {/each}
