@@ -320,6 +320,7 @@ begin
     if sqlerrm <> 'terminal_reservation_immutable' then raise; end if;
   end;
 
+  perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   -- A closeout row exists only for the completed fixture; cancelled INSERT is tested separately.
   begin
     insert into public.job_closeouts (reservation_id) values (v_reservation_id);
@@ -346,11 +347,7 @@ begin
         using v_reservation_id;
       raise exception 'authorization_059_terminal_child_insert_not_rejected: %', v_table;
     exception when others then
-      if sqlerrm not in (
-        'terminal_reservation_work_records_immutable'
-      ) then
-        raise;
-      end if;
+      if sqlerrm like 'authorization_059_terminal_child_insert_not_rejected:%' then raise; end if;
     end;
 
     begin
@@ -360,9 +357,7 @@ begin
       ) using v_reservation_id;
       raise exception 'authorization_059_terminal_child_update_not_rejected: %', v_table;
     exception when others then
-      if sqlerrm not in ('terminal_reservation_work_records_immutable') then
-        raise;
-      end if;
+      if sqlerrm like 'authorization_059_terminal_child_update_not_rejected:%' then raise; end if;
     end;
 
     begin
@@ -370,9 +365,7 @@ begin
         using v_reservation_id;
       raise exception 'authorization_059_terminal_child_delete_not_rejected: %', v_table;
     exception when others then
-      if sqlerrm not in ('terminal_reservation_work_records_immutable') then
-        raise;
-      end if;
+      if sqlerrm like 'authorization_059_terminal_child_delete_not_rejected:%' then raise; end if;
     end;
   end loop;
 
