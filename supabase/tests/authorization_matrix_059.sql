@@ -22,7 +22,7 @@ declare
   v_table text;
 begin
   -- Disposable branch fixtures. auth.users triggers create linked profiles;
-  -- the surrounding transaction removes all four users and grants on rollback.
+  -- the surrounding transaction removes all six users and grants on rollback.
   insert into auth.users (
     id, email, aud, role, raw_user_meta_data, email_confirmed_at, created_at, updated_at
   ) values
