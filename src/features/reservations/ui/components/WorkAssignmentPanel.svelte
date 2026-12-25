@@ -51,20 +51,26 @@
   let loading = $state(true);
   let saving = $state(false);
   let error = $state('');
+  let loadRequest = 0;
 
   $effect(() => {
     selectedEngineerId = assignedTo ?? '';
   });
 
   async function load() {
+    const request = ++loadRequest;
+    const currentReservationId = reservationId;
     loading = true;
+    hasAssignmentPermission = false;
     error = '';
     try {
-      hasAssignmentPermission = await canPerformJobAction(
+      const allowed = await canPerformJobAction(
         isAdmin ? 'jobs.assign_engineer' : 'jobs.assign_operators',
-        isAdmin ? null : reservationId
+        isAdmin ? null : currentReservationId
       );
-      if (!canManage) return;
+      if (request !== loadRequest) return;
+      hasAssignmentPermission = allowed;
+      if (!allowed || terminal || (!isAdmin && !isResponsibleEngineer)) return;
       const [historyResult, engineersResult, operatorsResult] = await Promise.all([
         supabase.rpc('get_reservation_work_assignments', {
           p_reservation_id: reservationId
@@ -76,6 +82,7 @@
           ? supabase.rpc('list_operational_users', { p_operational_role: 'operator' })
           : Promise.resolve({ data: [], error: null })
       ]);
+      if (request !== loadRequest) return;
       if (historyResult.error) throw historyResult.error;
       if (engineersResult.error) throw engineersResult.error;
       if (operatorsResult.error) throw operatorsResult.error;
@@ -91,9 +98,12 @@
       });
       activeOperators = operators.filter((operator) => activeIds.has(operator.id));
     } catch (e) {
-      error = e instanceof Error ? e.message : 'No se pudieron cargar asignaciones';
+      if (request === loadRequest) {
+        hasAssignmentPermission = false;
+        error = e instanceof Error ? e.message : 'No se pudieron cargar asignaciones';
+      }
     } finally {
-      loading = false;
+      if (request === loadRequest) loading = false;
     }
   }
 
@@ -147,10 +157,19 @@
     }
   }
 
-  onMount(() => { void load(); });
+  $effect(() => {
+    reservationId;
+    assignedTo;
+    status;
+    user?.id;
+    user?.role;
+    user?.operationalRole;
+    void load();
+    return () => { loadRequest += 1; };
+  });
 </script>
 
-{#if canManage}
+{#if loading || canManage || error}
   <section class="assignment-panel">
     <header>
       <div>
@@ -163,6 +182,8 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if loading}
       <p class="muted">Cargando asignaciones…</p>
+    {:else if !hasAssignmentPermission || terminal}
+      <p class="muted">Sin permiso vigente para modificar asignaciones.</p>
     {:else if isAdmin}
       <label>
         Ingeniero responsable
