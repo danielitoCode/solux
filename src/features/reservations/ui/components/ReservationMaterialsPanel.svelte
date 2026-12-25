@@ -90,6 +90,8 @@
 
   async function addMaterial() {
     if (!canWrite) { error = 'Permiso jobs.consumption.write requerido para esta reserva.'; return; }
+    canWrite = await canPerformJobAction('jobs.consumption.write', reservationId);
+    if (!canWrite) { error = 'Permiso jobs.consumption.write vigente requerido para esta reserva.'; return; }
     const p = products.find((item) => item.id === selectedProduct);
     if (!p) {
       error = 'Selecciona un consumible del catálogo';
@@ -130,6 +132,8 @@
 
   async function removeMaterial(id: string) {
     if (!canWrite) { error = 'Permiso jobs.consumption.write requerido para esta reserva.'; return; }
+    canWrite = await canPerformJobAction('jobs.consumption.write', reservationId);
+    if (!canWrite) { error = 'Permiso jobs.consumption.write vigente requerido para esta reserva.'; return; }
     try {
       await reservationWorkUseCases.removeMaterial.execute(id);
       await load();
