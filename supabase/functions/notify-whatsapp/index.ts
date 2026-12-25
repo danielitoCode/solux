@@ -235,7 +235,7 @@ async function isAuthorized(req: Request, rawBody: string): Promise<boolean> {
   const signed = await crypto.subtle.sign(
     "HMAC",
     key,
-    new TextEncoder().encode(\`\${timestamp}.\${rawBody}\`),
+    new TextEncoder().encode(timestamp + "." + rawBody),
   );
   const expected = Array.from(new Uint8Array(signed), (byte) =>
     byte.toString(16).padStart(2, "0")
