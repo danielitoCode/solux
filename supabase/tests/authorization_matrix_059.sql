@@ -270,8 +270,8 @@ begin
     'p059-test', v_engineer_new
   );
   insert into public.reservation_consumable_estimates (
-    id, reservation_id, description, quantity, unit, estimated_unit_cost
-  ) values (gen_random_uuid(), v_reservation_id, 'P059 fixture', 1, 'unit', 0);
+    id, reservation_id, product_id, description, quantity, unit, estimated_unit_cost
+  ) values (gen_random_uuid(), v_reservation_id, gen_random_uuid(), 'P059 fixture', 1, 'unit', 0);
   insert into public.customer_provided_materials (
     id, reservation_id, description, quantity, unit, recorded_by
   ) values (gen_random_uuid(), v_reservation_id, 'P059 fixture', 1, 'unit', v_engineer_new);
@@ -283,10 +283,6 @@ begin
   insert into public.reservation_quotations (
     reservation_id, quotation_data, generated_by, updated_by
   ) values (v_reservation_id, '{}'::jsonb, v_engineer_new, v_engineer_new);
-  insert into public.reservation_assignment_events (
-    reservation_id, actor_id, event_type, target_user_id
-  ) values (v_reservation_id, v_engineer_new, 'p059_test', v_operator);
-
   -- Cancellation creates required liquidation record and transitions to terminal.
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   perform public.cancel_reservation_job(
