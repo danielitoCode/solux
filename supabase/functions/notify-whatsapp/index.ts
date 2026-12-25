@@ -25,7 +25,7 @@ interface NotifyBody {
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-notify-secret",
+    "authorization, x-client-info, apikey, content-type, x-notify-timestamp, x-notify-signature",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
