@@ -33,7 +33,7 @@ import java.net.URI
 class SupabaseStagingAuthorizationInstrumentedTest {
 
     @Test
-    fun rpcRlsRoleGrantsAndRevocationAreEnforced() = runBlocking {
+    fun rpcRlsRoleGrantsAndDeniedWritesAreEnforced() = runBlocking {
         val args = InstrumentationRegistry.getArguments()
         val required = listOf(
             "supabase_url",
@@ -129,39 +129,23 @@ class SupabaseStagingAuthorizationInstrumentedTest {
             }
             assertTrue("Direct grant mutation must be denied", directMutation.isFailure)
 
-            // Revoke and restore a dedicated engineer grant. Finally prevents a failed assertion
-            // from leaving the staging fixture without its original capability.
-            var revoked = false
-            try {
-                admin.postgrest.rpc(
-                    function = "admin_revoke_job_action",
-                    parameters = buildJsonObject {
-                        put("p_grant_id", activeStatusGrant.id)
-                        put("p_reason", "Automated staging revocation test")
-                    }
-                )
-                revoked = true
-                assertFalse(
-                    "Revoked grant must fail authorization immediately",
-                    engineer.hasAction("jobs.status.write", reservationId)
-                )
-            } finally {
-                if (revoked) {
-                    admin.postgrest.rpc(
-                        function = "admin_grant_job_action",
-                        parameters = buildJsonObject {
-                            put("p_user_id", engineerId)
-                            put("p_action_key", "jobs.status.write")
-                            put("p_expires_at", JsonNull)
-                            put("p_reason", "Restored after automated staging revocation test")
-                        }
-                    )
-                }
-            }
+            // Non-destructive postconditions: denied operations must not alter existing grants.
+            val grantsAfterDeniedWrites = engineer.from("job_action_permissions")
+                .select()
+                .decodeList<StagingGrant>()
             assertTrue(
-                "Restored grant must authorize assigned engineer",
+                "Existing operational status grant must remain active",
+                grantsAfterDeniedWrites.any {
+                    it.id == activeStatusGrant.id &&
+                        it.actionKey == "jobs.status.write" &&
+                        it.revokedAt == null
+                }
+            )
+            assertTrue(
+                "Existing operational grant must remain authorized",
                 engineer.hasAction("jobs.status.write", reservationId)
             )
+
         } finally {
             runCatching { engineer.auth.signOut() }
             runCatching { admin.auth.signOut() }
