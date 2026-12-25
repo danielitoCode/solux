@@ -53,7 +53,9 @@ begin
   values
     (v_fixture_admin, 'jobs.assign_engineer', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_admin, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_old, 'jobs.create', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_old, 'jobs.status.write', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.create', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.status.write', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.forecast.write', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.attachments.write', v_fixture_admin, 'P059 disposable test fixture'),
@@ -69,65 +71,61 @@ begin
     (v_fixture_support, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_sales, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture');
 
-  select p.id into v_engineer_old
-  from public.profiles p
-  where p.is_active
-    and p.operational_role = 'engineer'
-    and (
-      select count(distinct g.action_key)
-      from public.job_action_permissions g
-      where g.user_id = p.id
-        and g.action_key in ('jobs.create', 'jobs.status.write')
-        and g.revoked_at is null
-        and (g.expires_at is null or g.expires_at > now())
-    ) = 2
-  order by p.id limit 1;
+  -- Use only the exact users created above. Never select ambient project users.
+  v_engineer_old := v_fixture_engineer_old;
+  v_engineer_new := v_fixture_engineer_new;
+  v_admin := v_fixture_admin;
+  v_operator := v_fixture_operator;
 
-  select p.id into v_engineer_new
-  from public.profiles p
-  where p.is_active
-    and p.operational_role = 'engineer'
-    and p.id is distinct from v_engineer_old
-    and (
-      select count(distinct g.action_key)
-      from public.job_action_permissions g
-      where g.user_id = p.id
-        and g.action_key in (
-          'jobs.status.write', 'jobs.forecast.write',
-          'jobs.attachments.write', 'jobs.cancel',
-          'jobs.read_team', 'jobs.assign_operators',
-          'jobs.quotation.write', 'jobs.quotation.share', 'jobs.close',
-          'jobs.budget.write'
-        )
-        and g.revoked_at is null
-        and (g.expires_at is null or g.expires_at > now())
-    ) = 10
-  order by p.id limit 1;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = v_engineer_old and p.is_active
+      and p.operational_role = 'engineer'
+  ) or not exists (
+    select 1 from public.profiles p
+    where p.id = v_engineer_new and p.is_active
+      and p.operational_role = 'engineer'
+  ) or not exists (
+    select 1 from public.profiles p
+    where p.id = v_admin and p.is_active
+      and p.role = 'admin' and p.operational_role is null
+  ) or not exists (
+    select 1 from public.profiles p
+    where p.id = v_operator and p.is_active
+      and p.operational_role = 'operator'
+  ) then
+    raise exception 'authorization_059_fixture_profiles_invalid';
+  end if;
 
-  select p.id into v_admin
-  from public.profiles p
-  where p.id = v_fixture_admin
-    and p.is_active and p.role = 'admin' and p.operational_role is null
-    and exists (
-      select 1 from public.job_action_permissions g
-      where g.user_id = p.id and g.action_key = 'jobs.assign_engineer'
-        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
-    )
-  order by p.id limit 1;
+  if (
+    select count(distinct g.action_key)
+    from public.job_action_permissions g
+    where g.user_id = v_engineer_old
+      and g.action_key in ('jobs.create', 'jobs.status.write')
+      and g.revoked_at is null
+      and (g.expires_at is null or g.expires_at > now())
+  ) <> 2 or (
+    select count(distinct g.action_key)
+    from public.job_action_permissions g
+    where g.user_id = v_engineer_new
+      and g.action_key in (
+        'jobs.create', 'jobs.status.write', 'jobs.forecast.write',
+        'jobs.attachments.write', 'jobs.cancel', 'jobs.read_team',
+        'jobs.assign_operators', 'jobs.quotation.write',
+        'jobs.quotation.share', 'jobs.close', 'jobs.budget.write'
+      )
+      and g.revoked_at is null
+      and (g.expires_at is null or g.expires_at > now())
+  ) <> 11 then
+    raise exception 'authorization_059_fixture_engineer_grants_invalid';
+  end if;
 
-  select p.id into v_operator
-  from public.profiles p
-  where p.is_active and p.operational_role = 'operator'
-    and exists (
-      select 1 from public.job_action_permissions g
-      where g.user_id = p.id and g.action_key = 'jobs.consumption.write'
-        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
-    )
-  order by p.id limit 1;
-
-  if v_engineer_old is null or v_engineer_new is null
-     or v_admin is null or v_operator is null then
-    raise exception 'authorization_059_fixtures_missing: require Admin, two Engineers and Operator with active grants';
+  if not exists (
+    select 1 from public.job_action_permissions g
+    where g.user_id = v_operator and g.action_key = 'jobs.consumption.write'
+      and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+  ) then
+    raise exception 'authorization_059_fixture_operator_grant_invalid';
   end if;
 
   -- Engineer creates and is assigned automatically.
