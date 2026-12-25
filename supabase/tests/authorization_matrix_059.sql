@@ -16,11 +16,14 @@ begin
   from public.profiles p
   where p.is_active
     and p.operational_role = 'engineer'
-    and exists (
-      select 1 from public.job_action_permissions g
-      where g.user_id = p.id and g.action_key = 'jobs.create'
-        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
-    )
+    and (
+      select count(distinct g.action_key)
+      from public.job_action_permissions g
+      where g.user_id = p.id
+        and g.action_key in ('jobs.create', 'jobs.status.write')
+        and g.revoked_at is null
+        and (g.expires_at is null or g.expires_at > now())
+    ) = 2
   order by p.id limit 1;
 
   select p.id into v_engineer_new
