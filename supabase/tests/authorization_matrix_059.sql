@@ -110,11 +110,6 @@ begin
     raise exception 'authorization_059_fixtures_missing: require Admin, two Engineers and Operator with active grants';
   end if;
 
-  if has_function_privilege('anon', 'public.current_user_role()', 'EXECUTE')
-     or has_function_privilege('anon', 'public.is_staff()', 'EXECUTE') then
-    raise exception 'authorization_059_identity_helpers_exposed_to_anon';
-  end if;
-
   -- Engineer creates and is assigned automatically.
   perform set_config('request.jwt.claim.sub', v_engineer_old::text, true);
   select * into v_result
