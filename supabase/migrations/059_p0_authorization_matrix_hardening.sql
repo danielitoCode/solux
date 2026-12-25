@@ -26,14 +26,17 @@ as $$
           p.operational_role is null
           and p.role::text = any(c.allowed_roles)
         )
-        or exists (
-          select 1
-          from public.operational_roles r
-          join public.operational_role_actions a
-            on a.operational_role_code = r.code
-          where r.code = p.operational_role
-            and r.is_active = true
-            and a.action_key = p_action_key
+        or (
+          p.role::text <> 'admin'
+          and exists (
+            select 1
+            from public.operational_roles r
+            join public.operational_role_actions a
+              on a.operational_role_code = r.code
+            where r.code = p.operational_role
+              and r.is_active = true
+              and a.action_key = p_action_key
+          )
         )
       )
   );
