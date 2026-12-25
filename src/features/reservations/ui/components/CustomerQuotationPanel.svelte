@@ -103,6 +103,12 @@
 
   async function save() {
     if (!editable || saving) return;
+    const writeAllowed = await canPerformJobAction('jobs.quotation.write', reservationId);
+    canWrite = writeAllowed;
+    if (!writeAllowed || (status !== 'pending' && status !== 'confirmed')) {
+      error = 'Permiso jobs.quotation.write vigente y estado pending/confirmed requeridos.';
+      return;
+    }
     const labor = Number(laborAmount);
     if (!Number.isFinite(labor) || labor < 0 || lines.some((line) => !Number.isFinite(line.quantity) || line.quantity < 0 || !Number.isFinite(line.unit_price) || line.unit_price < 0)) {
       error = 'Cantidades y precios deben ser cero o positivos.'; return;
@@ -134,6 +140,12 @@
 
   async function share(channel: 'email' | 'whatsapp') {
     if (!shareable) { error = 'Permiso jobs.quotation.share o estado pending/confirmed requerido.'; return; }
+    const shareAllowed = await canPerformJobAction('jobs.quotation.share', reservationId);
+    canShare = shareAllowed;
+    if (!shareAllowed || (status !== 'pending' && status !== 'confirmed')) {
+      error = 'Permiso jobs.quotation.share vigente y estado pending/confirmed requeridos.';
+      return;
+    }
     if (!saved || !quotationExists || rate === null || totalUsd === null) { error = 'Actualiza cotización y captura snapshot cambiario antes de compartir.'; return; }
     error = ''; notice = '';
     const subject = encodeURIComponent('Cotización preliminar SOLUX');
