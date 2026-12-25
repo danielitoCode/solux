@@ -40,22 +40,30 @@ Backend Supabase es autoridad. La UI consulta `has_job_action_permission(action_
 | Caso | Backend | Android/UI |
 |---|---|---|
 | Grant activo por acción | RPC/trigger | Mapper y guardas locales; backend consultado por Web |
-| Grant revocado/expirado | Helper central filtra ambos | Mapper Android descarta revocados/expirados |
+| Grant revocado/expirado | Helper central filtra ambos; test SQL verifica helper | Web revalida antes de guardar/cerrar/compartir/consumir; Android depende de RPC/lease backend |
 | Engineer no responsable | Contexto de reserva | Guardas Android consultan asignación |
 | Operator retirado | Asignación activa requerida | Guardas Android consultan operadores activos |
 | Consumo fuera de `in_progress` | Denegado | Modelo Android deniega |
 | Reserva terminal | Helper y trigger de registros | Modelo Android deniega; controles Web consultan backend |
-| Reasignación | RPC Admin, retira Operators y registra eventos | Panel Web solo Admin; Engineer solo responsable |
+| Reasignación | RPC Admin, retira Operators y registra eventos; fixtures deterministas | Panel Web recarga permiso por reserva y actor; Android prueba transferencia local de responsable |
 | Support/Sales | Solo `jobs.read_team` | Sin controles de escritura operativa |
+
+## Cobertura añadida en la rama P0
+
+- Fixtures SQL usan exclusivamente los seis UUID generados por el propio test; no seleccionan perfiles preexistentes.
+- Fixtures Engineer incluyen `jobs.create` y todos los grants requeridos por los escenarios.
+- Test SQL comprueba reasignación, revocación, expiración, retirada de Operator, estados terminales y presencia del trigger de inmutabilidad en tablas operativas.
+- Web revalida grants inmediatamente antes de guardar cotización, compartir, cerrar trabajo y agregar/eliminar consumo.
+- Panel de asignaciones Web invalida permisos al cambiar reserva, actor o estado; no reutiliza autorización contextual anterior.
+- Android amplía pruebas de reasignación de Engineer y sustitución/retirada de Operator. Estas pruebas validan contexto local; no prueban grants remotos.
 
 ## Pendientes de validación
 
-- Ejecutar pruebas SQL de migración en base desechable con fixtures Admin, dos Engineers y Operator.
-- Validar grant revocado y expirado con JWT de cada actor.
-- Validar reasignación: acceso del Engineer anterior denegado, nuevo responsable autorizado, Operators anteriores retirados.
-- Validar cada mutación tras `completed` y `cancelled`.
-- Ejecutar pruebas unitarias Android y build/test Web.
-- Aplicar 059 en staging solo con autorización separada. No aplicar en producción.
+- Ejecutar migración 059 y `authorization_matrix_059.sql` en PostgreSQL desechable. Actualmente no disponible: Supabase Branch requiere plan Pro o superior.
+- Probar escrituras reales mediante RPC/RLS con JWT tras revocación y expiración; el test SQL actual comprueba denegación del helper, no cada RPC de escritura.
+- Probar INSERT/UPDATE/DELETE reales en cada tabla operativa tras `completed` y `cancelled`; el test verifica mutación directa de reserva y presencia de triggers en tablas hijas.
+- Ejecutar CI Web y Android sobre el HEAD actualizado. El workflow Android no se dispara por push a esta rama sin PR.
+- Aplicar 059 en staging solo tras superar DB desechable y CI, según autorización previa. No aplicar en producción.
 
 ## Auditoría SECURITY DEFINER (staging, 2026-12-25)
 
