@@ -185,6 +185,10 @@ begin
   perform public.admin_update_reservation_status(v_reservation_id, 'confirmed');
   perform public.admin_update_reservation_status(v_reservation_id, 'in_progress');
 
+  if not public.has_job_action_permission('jobs.close', v_reservation_id) then
+    raise exception 'authorization_059_engineer_close_denied_in_progress';
+  end if;
+
   perform public.engineer_set_reservation_operator(v_reservation_id, v_operator, true);
   perform set_config('request.jwt.claim.sub', v_operator::text, true);
   if not public.has_job_action_permission('jobs.consumption.write', v_reservation_id) then
