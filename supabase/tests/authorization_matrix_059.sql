@@ -1,0 +1,182 @@
+-- P0 authorization matrix integration test for migration 059.
+-- Run only on a disposable database. Every fixture and grant mutation is rolled back.
+begin;
+
+do $test$
+declare
+  v_engineer_old uuid;
+  v_engineer_new uuid;
+  v_admin uuid;
+  v_operator uuid;
+  v_reservation_id uuid := gen_random_uuid();
+  v_result public.reservations;
+  v_grant_id uuid;
+begin
+  select p.id into v_engineer_old
+  from public.profiles p
+  where p.is_active
+    and p.operational_role = 'engineer'
+    and exists (
+      select 1 from public.job_action_permissions g
+      where g.user_id = p.id and g.action_key = 'jobs.create'
+        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+    )
+  order by p.id limit 1;
+
+  select p.id into v_engineer_new
+  from public.profiles p
+  where p.is_active
+    and p.operational_role = 'engineer'
+    and p.id is distinct from v_engineer_old
+    and exists (
+      select 1 from public.job_action_permissions g
+      where g.user_id = p.id and g.action_key = 'jobs.status.write'
+        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+    )
+  order by p.id limit 1;
+
+  select p.id into v_admin
+  from public.profiles p
+  where p.is_active and p.role = 'admin' and p.operational_role is null
+    and exists (
+      select 1 from public.job_action_permissions g
+      where g.user_id = p.id and g.action_key = 'jobs.assign_engineer'
+        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+    )
+  order by p.id limit 1;
+
+  select p.id into v_operator
+  from public.profiles p
+  where p.is_active and p.operational_role = 'operator'
+    and exists (
+      select 1 from public.job_action_permissions g
+      where g.user_id = p.id and g.action_key = 'jobs.consumption.write'
+        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+    )
+  order by p.id limit 1;
+
+  if v_engineer_old is null or v_engineer_new is null
+     or v_admin is null or v_operator is null then
+    raise exception 'authorization_059_fixtures_missing: require Admin, two Engineers and Operator with active grants';
+  end if;
+
+  -- Engineer creates and is assigned automatically.
+  perform set_config('request.jwt.claim.sub', v_engineer_old::text, true);
+  select * into v_result
+  from public.admin_create_reservation(
+    v_reservation_id, 'P059 Authorization', 'p059-authorization@example.test',
+    '+53000005901', 'solar_panels', current_date + 5, 'morning',
+    'Test fixture', 'P0 authorization matrix test'
+  );
+  if v_result.assigned_to is distinct from v_engineer_old
+     or v_result.created_by is distinct from v_engineer_old
+     or v_result.status is distinct from 'pending'::public.reservation_status then
+    raise exception 'authorization_059_engineer_creation_failed';
+  end if;
+
+  if not public.has_job_action_permission('jobs.status.write', v_reservation_id) then
+    raise exception 'authorization_059_initial_engineer_access_failed';
+  end if;
+
+  -- Admin reassignment immediately removes old Engineer context.
+  perform set_config('request.jwt.claim.sub', v_admin::text, true);
+  perform public.admin_assign_reservation_engineer(v_reservation_id, v_engineer_new);
+
+  perform set_config('request.jwt.claim.sub', v_engineer_old::text, true);
+  if public.has_job_action_permission('jobs.status.write', v_reservation_id) then
+    raise exception 'authorization_059_previous_engineer_retained_access';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
+  if not public.has_job_action_permission('jobs.status.write', v_reservation_id) then
+    raise exception 'authorization_059_new_engineer_not_authorized';
+  end if;
+  if not public.has_job_action_permission('jobs.assign_operators', v_reservation_id) then
+    raise exception 'authorization_059_engineer_operator_assignment_denied';
+  end if;
+
+  -- Expired and revoked grants must fail even while role and assignment match.
+  select g.id into v_grant_id
+  from public.job_action_permissions g
+  where g.user_id = v_engineer_new and g.action_key = 'jobs.forecast.write'
+    and g.revoked_at is null;
+  if v_grant_id is null then raise exception 'authorization_059_forecast_grant_missing'; end if;
+  update public.job_action_permissions
+  set expires_at = now() - interval '1 second'
+  where id = v_grant_id;
+  if public.has_job_action_permission('jobs.forecast.write', v_reservation_id) then
+    raise exception 'authorization_059_expired_grant_authorized';
+  end if;
+
+  select g.id into v_grant_id
+  from public.job_action_permissions g
+  where g.user_id = v_engineer_new and g.action_key = 'jobs.attachments.write'
+    and g.revoked_at is null;
+  if v_grant_id is null then raise exception 'authorization_059_attachment_grant_missing'; end if;
+  update public.job_action_permissions
+  set revoked_at = now(),
+      revoked_by = v_admin,
+      revocation_reason = 'P059 rollback-only revocation test'
+  where id = v_grant_id;
+  if public.has_job_action_permission('jobs.attachments.write', v_reservation_id) then
+    raise exception 'authorization_059_revoked_grant_authorized';
+  end if;
+
+  -- Restore test actor grant for status transitions; transaction rollback restores original grants.
+  perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
+  perform public.admin_update_reservation_status(v_reservation_id, 'confirmed');
+  perform public.admin_update_reservation_status(v_reservation_id, 'in_progress');
+
+  perform public.engineer_set_reservation_operator(v_reservation_id, v_operator, true);
+  perform set_config('request.jwt.claim.sub', v_operator::text, true);
+  if not public.has_job_action_permission('jobs.consumption.write', v_reservation_id) then
+    raise exception 'authorization_059_assigned_operator_denied';
+  end if;
+  if public.has_job_action_permission('jobs.status.write', v_reservation_id) then
+    raise exception 'authorization_059_operator_received_engineer_action';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
+  perform public.engineer_set_reservation_operator(v_reservation_id, v_operator, false);
+  perform set_config('request.jwt.claim.sub', v_operator::text, true);
+  if public.has_job_action_permission('jobs.consumption.write', v_reservation_id) then
+    raise exception 'authorization_059_removed_operator_retained_access';
+  end if;
+
+  -- Cancellation creates required liquidation record and transitions to terminal.
+  perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
+  perform public.cancel_reservation_job(
+    'p059-cancel-' || v_reservation_id::text,
+    v_reservation_id,
+    0,
+    'P059 terminal-state test',
+    'Rollback-only fixture'
+  );
+
+  if public.has_job_action_permission('jobs.read_team', v_reservation_id) is distinct from true then
+    raise exception 'authorization_059_terminal_read_denied';
+  end if;
+  foreach v_grant_id in array array[
+    null::uuid
+  ] loop
+    null;
+  end loop;
+  if public.has_job_action_permission('jobs.status.write', v_reservation_id)
+     or public.has_job_action_permission('jobs.close', v_reservation_id)
+     or public.has_job_action_permission('jobs.cancel', v_reservation_id)
+     or public.has_job_action_permission('jobs.forecast.write', v_reservation_id)
+     or public.has_job_action_permission('jobs.quotation.write', v_reservation_id)
+     or public.has_job_action_permission('jobs.assign_operators', v_reservation_id)
+     or public.has_job_action_permission('jobs.attachments.write', v_reservation_id) then
+    raise exception 'authorization_059_terminal_mutation_authorized';
+  end if;
+
+  -- Admin assignment grant must not imply operational status permission.
+  perform set_config('request.jwt.claim.sub', v_admin::text, true);
+  if public.has_job_action_permission('jobs.status.write', v_reservation_id) then
+    raise exception 'authorization_059_admin_gained_operational_status';
+  end if;
+end;
+$test$;
+
+rollback;
