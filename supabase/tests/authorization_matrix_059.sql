@@ -13,6 +13,8 @@ declare
   v_fixture_engineer_new uuid := gen_random_uuid();
   v_fixture_operator uuid := gen_random_uuid();
   v_reservation_id uuid := gen_random_uuid();
+  v_completed_reservation_id uuid := gen_random_uuid();
+  v_closeout_id uuid;
   v_result public.reservations;
   v_grant_id uuid;
 begin
@@ -256,6 +258,45 @@ begin
   if public.has_job_action_permission('jobs.status.write', v_reservation_id) then
     raise exception 'authorization_059_admin_gained_operational_status';
   end if;
+
+  -- Completed terminal state is tested through the real closeout RPC.
+  perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
+  perform public.admin_create_reservation(
+    v_completed_reservation_id, 'P059 Completed', 'p059-completed@example.test',
+    '+53000005902', 'solar_panels', current_date + 6, 'morning',
+    'Test fixture', 'P0 completed terminal test'
+  );
+  perform public.admin_update_reservation_status(v_completed_reservation_id, 'confirmed');
+  perform public.admin_update_reservation_status(v_completed_reservation_id, 'in_progress');
+  v_closeout_id := public.close_reservation_job(
+    'p059-close-' || v_completed_reservation_id::text,
+    v_completed_reservation_id,
+    0,
+    0,
+    'P059 completed-state test',
+    true,
+    300,
+    now(),
+    'DIRECTORIO_CUBANO'
+  );
+  if v_closeout_id is null then
+    raise exception 'authorization_059_closeout_not_created';
+  end if;
+  if public.has_job_action_permission('jobs.read_team', v_completed_reservation_id) is distinct from true
+     or public.has_job_action_permission('jobs.close', v_completed_reservation_id)
+     or public.has_job_action_permission('jobs.quotation.write', v_completed_reservation_id)
+     or public.has_job_action_permission('jobs.attachments.write', v_completed_reservation_id) then
+    raise exception 'authorization_059_completed_terminal_matrix_failed';
+  end if;
+
+  begin
+    update public.reservations
+    set notes = 'P059 completed terminal mutation attempt'
+    where id = v_completed_reservation_id;
+    raise exception 'authorization_059_completed_reservation_update_not_rejected';
+  exception when others then
+    if sqlerrm <> 'terminal_reservation_immutable' then raise; end if;
+  end;
 end;
 $test$;
 
