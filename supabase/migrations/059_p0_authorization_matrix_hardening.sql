@@ -139,6 +139,28 @@ begin
 end;
 $$;
 
+-- Terminal reservations are immutable except for the bookkeeping timestamp.
+create or replace function public.guard_terminal_reservation_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if old.status in ('completed', 'cancelled')
+     and (to_jsonb(new) - array['updated_at'])
+       is distinct from (to_jsonb(old) - array['updated_at']) then
+    raise exception 'terminal_reservation_immutable';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists terminal_reservation_update_guard on public.reservations;
+create trigger terminal_reservation_update_guard
+before update on public.reservations
+for each row execute function public.guard_terminal_reservation_update();
+
 -- Keep the terminal-state check consistent for every reservation-owned record.
 -- Existing workflow-specific triggers continue enforcing transition rules.
 create or replace function public.guard_terminal_reservation_owned_record()
@@ -250,6 +272,8 @@ revoke all on function public.job_action_role_allowed(uuid, text)
   from public, anon, authenticated;
 revoke all on function public.has_job_action_permission(text, uuid)
   from public, anon;
+revoke all on function public.guard_terminal_reservation_update()
+  from public, anon, authenticated;
 revoke all on function public.guard_terminal_reservation_owned_record()
   from public, anon, authenticated;
 revoke all on function public.can_access_job_attachment(text, boolean)
