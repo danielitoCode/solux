@@ -351,9 +351,6 @@ begin
         'update public.%I set reservation_id = reservation_id where reservation_id = $1',
         v_table
       ) using v_reservation_id;
-      if not found then
-        raise exception 'authorization_059_terminal_child_update_fixture_missing: %', v_table;
-      end if;
       raise exception 'authorization_059_terminal_child_update_not_rejected: %', v_table;
     exception when others then
       if sqlerrm not in ('terminal_reservation_work_records_immutable') then
@@ -364,9 +361,6 @@ begin
     begin
       execute format('delete from public.%I where reservation_id = $1', v_table)
         using v_reservation_id;
-      if not found then
-        raise exception 'authorization_059_terminal_child_delete_fixture_missing: %', v_table;
-      end if;
       raise exception 'authorization_059_terminal_child_delete_not_rejected: %', v_table;
     exception when others then
       if sqlerrm not in ('terminal_reservation_work_records_immutable') then
@@ -380,9 +374,6 @@ begin
     update public.job_closeouts
     set reservation_id = reservation_id
     where reservation_id = v_completed_reservation_id;
-    if not found then
-      raise exception 'authorization_059_completed_closeout_fixture_missing';
-    end if;
     raise exception 'authorization_059_completed_closeout_update_not_rejected';
   exception when others then
     if sqlerrm <> 'terminal_reservation_work_records_immutable' then raise; end if;
