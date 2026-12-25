@@ -12,6 +12,8 @@ declare
   v_fixture_engineer_old uuid := gen_random_uuid();
   v_fixture_engineer_new uuid := gen_random_uuid();
   v_fixture_operator uuid := gen_random_uuid();
+  v_fixture_support uuid := gen_random_uuid();
+  v_fixture_sales uuid := gen_random_uuid();
   v_reservation_id uuid := gen_random_uuid();
   v_completed_reservation_id uuid := gen_random_uuid();
   v_closeout_id uuid;
@@ -30,7 +32,11 @@ begin
     (v_fixture_engineer_new, 'p059-engineer-new@example.test', 'authenticated', 'authenticated',
       '{"full_name":"P059 Engineer New"}'::jsonb, now(), now(), now()),
     (v_fixture_operator, 'p059-operator@example.test', 'authenticated', 'authenticated',
-      '{"full_name":"P059 Operator"}'::jsonb, now(), now(), now());
+      '{"full_name":"P059 Operator"}'::jsonb, now(), now(), now()),
+    (v_fixture_support, 'p059-support@example.test', 'authenticated', 'authenticated',
+      '{"full_name":"P059 Support"}'::jsonb, now(), now(), now()),
+    (v_fixture_sales, 'p059-sales@example.test', 'authenticated', 'authenticated',
+      '{"full_name":"P059 Sales"}'::jsonb, now(), now(), now());
 
   update public.profiles set role = 'admin', operational_role = null
   where id = v_fixture_admin;
@@ -38,6 +44,10 @@ begin
   where id in (v_fixture_engineer_old, v_fixture_engineer_new);
   update public.profiles set operational_role = 'operator'
   where id = v_fixture_operator;
+  update public.profiles set role = 'support', operational_role = null
+  where id = v_fixture_support;
+  update public.profiles set role = 'sales', operational_role = null
+  where id = v_fixture_sales;
 
   insert into public.job_action_permissions(user_id, action_key, granted_by, grant_reason)
   values
@@ -55,7 +65,9 @@ begin
     (v_fixture_engineer_new, 'jobs.close', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.budget.write', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_operator, 'jobs.consumption.write', v_fixture_admin, 'P059 disposable test fixture'),
-    (v_fixture_operator, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture');
+    (v_fixture_operator, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_support, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_sales, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture');
 
   select p.id into v_engineer_old
   from public.profiles p
@@ -134,6 +146,20 @@ begin
 
   if not public.has_job_action_permission('jobs.status.write', v_reservation_id) then
     raise exception 'authorization_059_initial_engineer_access_failed';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', v_fixture_support::text, true);
+  if not public.has_job_action_permission('jobs.read_team', v_reservation_id)
+     or public.has_job_action_permission('jobs.status.write', v_reservation_id)
+     or public.has_job_action_permission('jobs.consumption.write', v_reservation_id) then
+    raise exception 'authorization_059_support_read_only_matrix_failed';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', v_fixture_sales::text, true);
+  if not public.has_job_action_permission('jobs.read_team', v_reservation_id)
+     or public.has_job_action_permission('jobs.status.write', v_reservation_id)
+     or public.has_job_action_permission('jobs.consumption.write', v_reservation_id) then
+    raise exception 'authorization_059_sales_read_only_matrix_failed';
   end if;
 
   -- Admin reassignment immediately removes old Engineer context.
