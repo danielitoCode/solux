@@ -18,13 +18,21 @@ data class WorkAssignmentEvent(
     val createdAt: String
 )
 
-
 data class ReservationWorkAccess(
     val engineerId: String?,
-    val activeOperatorIds: Set<String>
+    val activeOperatorIds: Set<String>,
+    val reservationStatus: ReservationStatus
 ) {
-    fun canManageLabor(userId: String): Boolean = engineerId == userId
+    fun canManageLabor(userId: String): Boolean =
+        engineerId == userId && reservationStatus !in TERMINAL_STATUSES
 
     fun canEditConsumables(userId: String): Boolean =
-        engineerId == userId || userId in activeOperatorIds
+        userId in activeOperatorIds && reservationStatus == ReservationStatus.IN_PROGRESS
+
+    private companion object {
+        val TERMINAL_STATUSES = setOf(
+            ReservationStatus.COMPLETED,
+            ReservationStatus.CANCELLED
+        )
+    }
 }
