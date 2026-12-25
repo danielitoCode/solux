@@ -9,8 +9,8 @@ Backend Supabase es autoridad. La UI consulta `has_job_action_permission(action_
 | Actor | Lectura | Escritura permitida |
 |---|---|---|
 | Admin activo | Equipo completo | Crear reserva sin asignación; asignar/reasignar Ingeniero; crear/editar/compartir cotización en `pending` o `confirmed`. No cambia estado ni registra operación de Engineer/Operator. |
-| Support activo | Equipo completo | Sin escritura operativa. |
-| Sales activo | Equipo completo | Sin escritura operativa. |
+| Support/Sales activos sin rol operativo | Equipo completo | Sin escritura operativa. |
+| Perfil con rol operativo Engineer u Operator | Equipo completo | Acciones del rol operativo, sujetas a asignación y grant vigente. |
 | Engineer activo | Equipo completo | Crear reserva autoasignada; previsión, mano de obra, levantamiento, estado, cierre, cancelación, cotización y asignación de Operators, únicamente en reserva asignada y con grant vigente. |
 | Operator activo | Equipo completo | Consumo real y adjuntos, únicamente en reserva con asignación activa y estado `in_progress`. |
 
