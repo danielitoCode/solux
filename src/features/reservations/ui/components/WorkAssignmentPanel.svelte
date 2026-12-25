@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { canPerformJobAction, getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
   import { supabase } from '$infrastructure/data/supabase-client';
 
