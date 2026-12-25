@@ -230,6 +230,30 @@ begin
     if sqlerrm <> 'job_action_forbidden: jobs.forecast.write' then raise; end if;
   end;
 
+  -- Seed operational child rows while reservation is mutable. All rows roll back.
+  insert into public.labor_estimates (
+    id, reservation_id, panel_count, panel_installation_amount,
+    base_installation_amount, roof_adjustment_percent, roof_adjustment_amount,
+    backup_installation_amount, grounding_amount, calculated_cost,
+    original_amount, discount_amount, final_amount, policy_version, created_by
+  ) values (
+    gen_random_uuid(), v_reservation_id, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    'p059-test', v_engineer_new
+  );
+  insert into public.reservation_consumable_estimates (
+    id, reservation_id, product_id, description, quantity, unit, estimated_unit_cost
+  ) values (gen_random_uuid(), v_reservation_id, gen_random_uuid(), 'P059 fixture', 1, 'unit', 0);
+  insert into public.customer_provided_materials (
+    id, reservation_id, description, quantity, unit, recorded_by
+  ) values (gen_random_uuid(), v_reservation_id, 'P059 fixture', 1, 'unit', v_engineer_new);
+  insert into public.business_estimate_sync_state (reservation_id)
+  values (v_reservation_id);
+  insert into public.reservation_technical_surveys (
+    reservation_id, survey_data, updated_by
+  ) values (v_reservation_id, '{}'::jsonb, v_engineer_new);
+  insert into public.reservation_quotations (
+    reservation_id, quotation_data, generated_by, updated_by
+  ) values (v_reservation_id, '{}'::jsonb, v_engineer_new, v_engineer_new);
   -- Restore test actor grant for status transitions; transaction rollback restores original grants.
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   perform public.admin_update_reservation_status(v_reservation_id, 'confirmed');
@@ -259,30 +283,6 @@ begin
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   perform public.engineer_set_reservation_operator(v_reservation_id, v_operator, true);
 
-  -- Seed operational child rows while reservation is mutable. All rows roll back.
-  insert into public.labor_estimates (
-    id, reservation_id, panel_count, panel_installation_amount,
-    base_installation_amount, roof_adjustment_percent, roof_adjustment_amount,
-    backup_installation_amount, grounding_amount, calculated_cost,
-    original_amount, discount_amount, final_amount, policy_version, created_by
-  ) values (
-    gen_random_uuid(), v_reservation_id, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    'p059-test', v_engineer_new
-  );
-  insert into public.reservation_consumable_estimates (
-    id, reservation_id, product_id, description, quantity, unit, estimated_unit_cost
-  ) values (gen_random_uuid(), v_reservation_id, gen_random_uuid(), 'P059 fixture', 1, 'unit', 0);
-  insert into public.customer_provided_materials (
-    id, reservation_id, description, quantity, unit, recorded_by
-  ) values (gen_random_uuid(), v_reservation_id, 'P059 fixture', 1, 'unit', v_engineer_new);
-  insert into public.business_estimate_sync_state (reservation_id)
-  values (v_reservation_id);
-  insert into public.reservation_technical_surveys (
-    reservation_id, survey_data, updated_by
-  ) values (v_reservation_id, '{}'::jsonb, v_engineer_new);
-  insert into public.reservation_quotations (
-    reservation_id, quotation_data, generated_by, updated_by
-  ) values (v_reservation_id, '{}'::jsonb, v_engineer_new, v_engineer_new);
   -- Cancellation creates required liquidation record and transitions to terminal.
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   perform public.cancel_reservation_job(
