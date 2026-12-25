@@ -117,11 +117,14 @@ class OfflineLeaseLifecycleInstrumentedTest {
     }
 
     private fun ProfileDto.toLeaseUser(): User {
-        val mappedRole = when (role.lowercase()) {
+        // Operational profiles use role=support plus operational_role=engineer|operator.
+        // Prefer the operational role so staging accounts map to their effective app role.
+        val effectiveRole = operationalRole?.takeIf { it.isNotBlank() } ?: role
+        val mappedRole = when (effectiveRole.lowercase()) {
             "admin" -> UserRole.ADMIN
             "ingeniero", "engineer" -> UserRole.ENGINEER
             "operador", "operator" -> UserRole.OPERATOR
-            else -> error("Unsupported staging profile role: $role")
+            else -> error("Unsupported staging profile role: $effectiveRole")
         }
         return User(
             id = id,
