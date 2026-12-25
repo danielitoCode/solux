@@ -20,7 +20,7 @@ Backend Supabase es autoridad. La UI consulta `has_job_action_permission(action_
 - Grant revocado o expirado: denegación inmediata; historial no concede acceso.
 - Cambio de rol o desactivación: revoca grants incompatibles; restaurar rol no restaura grants.
 - Reasignación: Engineer anterior pierde acceso contextual al confirmarse nuevo `assigned_to`; RPC retira Operators activos y registra eventos. Nuevo Engineer requiere grant vigente.
-- `completed` y `cancelled`: lectura conservada; mutaciones operativas denegadas.
+- `completed` y `cancelled`: lectura conservada; reserva y registros operativos inmutables.
 - Consumo real: solo Operator asignado y `in_progress`.
 - Cotización: Admin o Engineer responsable; solo `pending`/ `confirmed`.
 - Asignación de Engineer: Admin activo con `jobs.assign_engineer`; no modifica reservas terminales.
