@@ -241,6 +241,34 @@ begin
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   perform public.engineer_set_reservation_operator(v_reservation_id, v_operator, true);
 
+  -- Seed operational child rows while reservation is mutable. All rows roll back.
+  insert into public.labor_estimates (
+    id, reservation_id, panel_count, panel_installation_amount,
+    base_installation_amount, roof_adjustment_percent, roof_adjustment_amount,
+    backup_installation_amount, grounding_amount, calculated_cost,
+    original_amount, discount_amount, final_amount, policy_version, created_by
+  ) values (
+    gen_random_uuid(), v_reservation_id, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    'p059-test', v_engineer_new
+  );
+  insert into public.reservation_consumable_estimates (
+    id, reservation_id, description, quantity, unit, estimated_unit_cost
+  ) values (gen_random_uuid(), v_reservation_id, 'P059 fixture', 1, 'unit', 0);
+  insert into public.customer_provided_materials (
+    id, reservation_id, description, quantity, unit, recorded_by
+  ) values (gen_random_uuid(), v_reservation_id, 'P059 fixture', 1, 'unit', v_engineer_new);
+  insert into public.business_estimate_sync_state (reservation_id)
+  values (v_reservation_id);
+  insert into public.reservation_technical_surveys (
+    reservation_id, survey_data, updated_by
+  ) values (v_reservation_id, '{}'::jsonb, v_engineer_new);
+  insert into public.reservation_quotations (
+    reservation_id, quotation_data, generated_by, updated_by
+  ) values (v_reservation_id, '{}'::jsonb, v_engineer_new, v_engineer_new);
+  insert into public.reservation_assignment_events (
+    reservation_id, actor_id, event_type, target_user_id
+  ) values (v_reservation_id, v_engineer_new, 'p059_test', v_operator);
+
   -- Cancellation creates required liquidation record and transitions to terminal.
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   perform public.cancel_reservation_job(
@@ -276,6 +304,83 @@ begin
     raise exception 'authorization_059_terminal_reservation_update_not_rejected';
   exception when others then
     if sqlerrm <> 'terminal_reservation_immutable' then raise; end if;
+  end;
+
+  -- Exercise real INSERT/UPDATE/DELETE statements against every terminal child table.
+  -- BEFORE triggers must reject each operation with the same immutable-record error.
+  foreach v_table in array array[
+    'labor_estimates',
+    'reservation_consumable_estimates',
+    'customer_provided_materials',
+    'business_estimate_sync_state',
+    'reservation_technical_surveys',
+    'reservation_quotations',
+    'reservation_operators',
+    'reservation_assignment_events',
+    'job_cancellations'
+  ] loop
+    begin
+      execute format('insert into public.%I (reservation_id) values ($1)', v_table)
+        using v_reservation_id;
+      raise exception 'authorization_059_terminal_child_insert_not_rejected: %', v_table;
+    exception when others then
+      if sqlerrm not in (
+        'terminal_reservation_work_records_immutable'
+      ) then
+        raise;
+      end if;
+    end;
+
+    begin
+      execute format(
+        'update public.%I set reservation_id = reservation_id where reservation_id = $1',
+        v_table
+      ) using v_reservation_id;
+      if not found then
+        raise exception 'authorization_059_terminal_child_update_fixture_missing: %', v_table;
+      end if;
+      raise exception 'authorization_059_terminal_child_update_not_rejected: %', v_table;
+    exception when others then
+      if sqlerrm not in ('terminal_reservation_work_records_immutable') then
+        raise;
+      end if;
+    end;
+
+    begin
+      execute format('delete from public.%I where reservation_id = $1', v_table)
+        using v_reservation_id;
+      if not found then
+        raise exception 'authorization_059_terminal_child_delete_fixture_missing: %', v_table;
+      end if;
+      raise exception 'authorization_059_terminal_child_delete_not_rejected: %', v_table;
+    exception when others then
+      if sqlerrm not in ('terminal_reservation_work_records_immutable') then
+        raise;
+      end if;
+    end;
+  end loop;
+
+  -- The closeout RPC created the completed reservation's job_closeouts row.
+  begin
+    update public.job_closeouts
+    set reservation_id = reservation_id
+    where reservation_id = v_completed_reservation_id;
+    if not found then
+      raise exception 'authorization_059_completed_closeout_fixture_missing';
+    end if;
+    raise exception 'authorization_059_completed_closeout_update_not_rejected';
+  exception when others then
+    if sqlerrm <> 'terminal_reservation_work_records_immutable' then raise; end if;
+  end;
+  begin
+    delete from public.job_closeouts
+    where reservation_id = v_completed_reservation_id;
+    if not found then
+      raise exception 'authorization_059_completed_closeout_fixture_missing';
+    end if;
+    raise exception 'authorization_059_completed_closeout_delete_not_rejected';
+  exception when others then
+    if sqlerrm <> 'terminal_reservation_work_records_immutable' then raise; end if;
   end;
 
   -- Admin assignment grant must not imply operational status permission.
