@@ -60,9 +60,10 @@ Backend Supabase es autoridad. La UI consulta `has_job_action_permission(action_
 ## Pendientes de validación
 
 - Ejecutar migración 059 y `authorization_matrix_059.sql` en PostgreSQL local desechable. Supabase Branch no está disponible sin plan Pro.
-- El test SQL comprueba RPC `admin_save_business_estimate_v2` con grants `jobs.forecast.write` expirado y `jobs.budget.write` revocado; además verifica helper y RPC de creación, asignación, estado, consumo, cancelación y cierre.
+- El test SQL invoca `admin_save_business_estimate_v2` con `SET LOCAL ROLE authenticated` y JWT simulado: primero con `jobs.forecast.write` expirado y después con `jobs.budget.write` revocado. Además verifica helper y RPC de creación, asignación, estado, consumo, cancelación y cierre.
+- Las tablas hijas conceden `SELECT` a `authenticated`, no INSERT/UPDATE/DELETE directos; escrituras operativas pasan por RPC `SECURITY DEFINER` con validación interna. Por tanto, pruebas de RPC son el camino real de escritura; DML directo se bloquea por privilegios/RLS.
 - El test ejecuta INSERT/UPDATE/DELETE contra registros operativos asociados a reserva `cancelled`, y UPDATE/DELETE de `job_closeouts` asociado a reserva `completed`; comprueba también trigger instalado en las diez tablas objetivo.
-- Pendiente: probar RPC/RLS bajo `SET ROLE authenticated` y JWT simulado; las llamadas RPC de este test todavía se ejecutan desde el rol de conexión local.
+- Pendiente: ejecutar el test en PostgreSQL local para confirmar sintaxis, grants y comportamiento del rol `authenticated`; no se pudo ejecutar en este entorno porque no hay `psql`, Docker ni Supabase CLI.
 
 ### Validación local (PowerShell)
 
