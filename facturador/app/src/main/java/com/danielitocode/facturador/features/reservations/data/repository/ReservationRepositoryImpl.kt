@@ -5,7 +5,6 @@ import com.danielitocode.facturador.features.reservations.data.mapper.toCacheEnt
 import com.danielitocode.facturador.features.reservations.data.mapper.toDomain
 import com.danielitocode.facturador.features.reservations.domain.entities.Reservation
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationMaterial
-import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.features.reservations.domain.repository.CreateReservationInput
 import com.danielitocode.facturador.features.reservations.domain.repository.ReservationRepository
 import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
@@ -65,7 +64,7 @@ class ReservationRepositoryImpl(
                 ?: error("Sin conexión y sin permisos de trabajo en caché")
             val cachedReservation = cache.getById(reservationId, userId)
                 ?: error("Sin conexión y sin estado de trabajo en caché")
-            ReservationWorkAccess(
+            return@runCatching ReservationWorkAccess(
                 engineerId = cachedAccess.engineerId,
                 activeOperatorIds = cachedAccess.activeOperatorIds
                     .split(',')
