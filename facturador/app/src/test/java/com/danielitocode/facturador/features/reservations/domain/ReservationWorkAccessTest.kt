@@ -29,6 +29,37 @@ class ReservationWorkAccessTest {
     }
 
     @Test
+    fun reassignmentImmediatelyTransfersEngineerMutationAccess() {
+        val before = ReservationWorkAccess(
+            engineerId = "engineer-old",
+            activeOperatorIds = emptySet(),
+            reservationStatus = ReservationStatus.CONFIRMED
+        )
+        val after = before.copy(engineerId = "engineer-new")
+
+        assertTrue(before.canManageLabor("engineer-old"))
+        assertFalse(before.canManageLabor("engineer-new"))
+        assertFalse(after.canManageLabor("engineer-old"))
+        assertTrue(after.canManageLabor("engineer-new"))
+    }
+
+    @Test
+    fun operatorAssignmentAndRemovalAreEvaluatedFromCurrentMembership() {
+        val assigned = ReservationWorkAccess(
+            engineerId = "engineer-1",
+            activeOperatorIds = setOf("operator-current"),
+            reservationStatus = ReservationStatus.IN_PROGRESS
+        )
+        val removed = assigned.copy(activeOperatorIds = emptySet())
+        val replaced = assigned.copy(activeOperatorIds = setOf("operator-replacement"))
+
+        assertTrue(assigned.canEditConsumables("operator-current"))
+        assertFalse(removed.canEditConsumables("operator-current"))
+        assertFalse(replaced.canEditConsumables("operator-current"))
+        assertTrue(replaced.canEditConsumables("operator-replacement"))
+    }
+
+    @Test
     fun removedOperatorLosesConsumptionAccess() {
         val access = ReservationWorkAccess(
             engineerId = "engineer-1",
