@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
+  import { canPerformJobAction, getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
   import { supabase } from '$infrastructure/data/supabase-client';
 
   type OperationalUser = {
@@ -23,17 +23,24 @@
   let {
     reservationId,
     assignedTo,
+    status,
     onChanged
   } = $props<{
     reservationId: string;
     assignedTo: string | null;
+    status: string;
     onChanged?: () => void;
   }>();
 
   const user = $derived(getAuthUser());
   const isAdmin = $derived(user?.role === 'admin');
   const isEngineer = $derived(user?.operationalRole === 'engineer');
-  const canManage = $derived(isAdmin || isEngineer);
+  const isResponsibleEngineer = $derived(isEngineer && user?.id === assignedTo);
+  const terminal = $derived(status === 'completed' || status === 'cancelled');
+  let hasAssignmentPermission = $state(false);
+  const canManage = $derived(
+    !terminal && hasAssignmentPermission && (isAdmin || isResponsibleEngineer)
+  );
 
   let engineers = $state<OperationalUser[]>([]);
   let operators = $state<OperationalUser[]>([]);
@@ -50,13 +57,14 @@
   });
 
   async function load() {
-    if (!canManage) {
-      loading = false;
-      return;
-    }
     loading = true;
     error = '';
     try {
+      hasAssignmentPermission = await canPerformJobAction(
+        isAdmin ? 'jobs.assign_engineer' : 'jobs.assign_operators',
+        isAdmin ? null : reservationId
+      );
+      if (!canManage) return;
       const [historyResult, engineersResult, operatorsResult] = await Promise.all([
         supabase.rpc('get_reservation_work_assignments', {
           p_reservation_id: reservationId
@@ -64,7 +72,7 @@
         isAdmin
           ? supabase.rpc('list_operational_users', { p_operational_role: 'engineer' })
           : Promise.resolve({ data: [], error: null }),
-        isAdmin || isEngineer
+        isAdmin || isResponsibleEngineer
           ? supabase.rpc('list_operational_users', { p_operational_role: 'operator' })
           : Promise.resolve({ data: [], error: null })
       ]);
@@ -90,7 +98,7 @@
   }
 
   async function assignEngineer() {
-    if (!isAdmin || saving) return;
+    if (!isAdmin || !hasAssignmentPermission || terminal || saving) return;
     saving = true;
     error = '';
     try {
@@ -109,7 +117,7 @@
   }
 
   async function setOperator(operatorId: string, assigned: boolean) {
-    if (!isEngineer || saving) return;
+    if (!isResponsibleEngineer || !hasAssignmentPermission || terminal || saving) return;
     saving = true;
     error = '';
     try {
