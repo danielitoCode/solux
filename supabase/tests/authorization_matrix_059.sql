@@ -320,6 +320,14 @@ begin
     if sqlerrm <> 'terminal_reservation_immutable' then raise; end if;
   end;
 
+  -- A closeout row exists only for the completed fixture; cancelled INSERT is tested separately.
+  begin
+    insert into public.job_closeouts (reservation_id) values (v_reservation_id);
+    raise exception 'authorization_059_cancelled_closeout_insert_not_rejected';
+  exception when others then
+    if sqlerrm <> 'terminal_reservation_work_records_immutable' then raise; end if;
+  end;
+
   -- Exercise real INSERT/UPDATE/DELETE statements against every terminal child table.
   -- BEFORE triggers must reject each operation with the same immutable-record error.
   foreach v_table in array array[
@@ -331,7 +339,6 @@ begin
     'reservation_quotations',
     'reservation_operators',
     'reservation_assignment_events',
-    'job_closeouts',
     'job_cancellations'
   ] loop
     begin
