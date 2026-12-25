@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { reservationWorkUseCases } from '$features/reservations/di';
   import { publicContactUseCases } from '$features/contact/di/public-contact';
-  import { getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
+  import { canPerformJobAction, getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
   import { getFreshExchangeSnapshot } from '$infrastructure/currency/exchange-rate.service';
 
   type Material = { product_name: string; unit: string; quantity: number; unit_cost: number; adjustment_type: 'markup' | 'discount' | 'none'; adjustment_percent: number; notes: string };
@@ -23,6 +23,7 @@
   let companyName = $state('SOLUX');
   let logoUrl = $state('');
   let issuer = $state<{ fullName: string; email: string; phone: string } | null>(null);
+  let canClose = $state(false);
 
   const materialCost = $derived(materials.reduce((sum,m) => sum + Math.round(Number(m.quantity) * Number(m.unit_cost) * 100) / 100, 0));
   const materialsCharge = $derived(materials.reduce((sum,m) => {
@@ -45,6 +46,7 @@
   async function load() {
     loading = true; error = '';
     try {
+      canClose = await canPerformJobAction('jobs.close', reservationId);
       const data = await reservationWorkUseCases.getCloseoutData.execute(reservationId);
       materials = data.materials as Material[];
       labor = data.labor as Labor[];
@@ -64,6 +66,7 @@
   }
 
   async function closeJob() {
+    if (!canClose) { error = 'Permiso jobs.close requerido para esta reserva.'; return; }
     if (Number(laborCharge) < 0 || Number(otherCharge) < 0 || !Number.isFinite(Number(laborCharge)) || !Number.isFinite(Number(otherCharge))) {
       error = 'Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos.';
       return;
@@ -145,7 +148,7 @@
       <p class="muted">Materiales: CUP {Number(closeout.materials_charge).toFixed(2)} · equivalente USD {Number(closeout.materials_charge_usd).toFixed(2)}. Tasa: {Number(closeout.exchange_rate).toFixed(4)} CUP/USD · {new Date(closeout.exchange_rate_at).toLocaleString('es-CU', { timeZone: 'America/Havana' })} · {closeout.exchange_rate_source}.</p>
       <div class="invoice-footer"><p>Estado de pago: <strong>Consultar Finanzas</strong></p><p>Esta factura acredita el cargo registrado, no el pago. Los pagos se registran en Finanzas.</p></div>
     </div>
-  {:else if status === 'in_progress'}
+  {:else if status === 'in_progress' && canClose}
     <p class="muted">Cierre atómico: registra cargo pendiente, guarda costos y cambia reserva a Completada. El margen es estimado y no descuenta gastos generales.</p>
     <div class="totals">
       <article><span>Costo materiales</span><strong>{money(materialCost, 'CUP')}</strong><small>{exchangeRate ? money(materialCostUsd) : 'Equivalente no disponible'}</small></article>
@@ -161,9 +164,9 @@
       <label class="wide">Descripción del cargo / notas<input bind:value={notes} placeholder="Servicio, ajustes o referencia" /></label>
     </div>
     <label class="confirm-materials"><input type="checkbox" bind:checked={materialsConfirmed} /> Confirmo que cantidades corresponden al consumo real y que aportes del cliente están identificados.</label>
-    <button onclick={closeJob} disabled={saving || !exchangeRate || !materialsConfirmed}>{saving ? 'Cerrando…' : 'Cerrar trabajo y registrar cargo'}</button>
+    <button onclick={closeJob} disabled={!canClose || saving || !exchangeRate || !materialsConfirmed}>{saving ? 'Cerrando…' : 'Cerrar trabajo y registrar cargo'}</button>
   {:else}
-    <p class="muted">Este trabajo no está en curso. No se puede cerrar desde este estado.</p>
+    <p class="muted">{status === 'in_progress' ? 'Sin permiso jobs.close vigente para esta reserva.' : 'Este trabajo no está en curso. No se puede cerrar desde este estado.'}</p>
   {/if}
 </section>
 
