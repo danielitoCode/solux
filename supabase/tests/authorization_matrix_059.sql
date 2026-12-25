@@ -194,6 +194,7 @@ begin
   if public.has_job_action_permission('jobs.forecast.write', v_reservation_id) then
     raise exception 'authorization_059_expired_grant_authorized';
   end if;
+  execute 'set local role authenticated';
   begin
     perform public.admin_save_business_estimate_v2(
       v_reservation_id, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb,
@@ -203,6 +204,7 @@ begin
   exception when others then
     if sqlerrm <> 'job_action_forbidden: jobs.forecast.write' then raise; end if;
   end;
+  execute 'reset role';
   update public.job_action_permissions
   set expires_at = null
   where id = v_grant_id;
@@ -224,6 +226,7 @@ begin
   if public.has_job_action_permission('jobs.budget.write', v_reservation_id) then
     raise exception 'authorization_059_revoked_grant_authorized';
   end if;
+  execute 'set local role authenticated';
   begin
     perform public.admin_save_business_estimate_v2(
       v_reservation_id, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb,
@@ -233,6 +236,7 @@ begin
   exception when others then
     if sqlerrm <> 'job_action_forbidden: jobs.forecast.write' then raise; end if;
   end;
+  execute 'reset role';
 
   -- Seed operational child rows while reservation is mutable. All rows roll back.
   insert into public.labor_estimates (
