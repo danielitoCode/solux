@@ -143,6 +143,10 @@ begin
     raise exception 'authorization_059_removed_operator_retained_access';
   end if;
 
+  -- Reassign Operator for terminal-state denial coverage.
+  perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
+  perform public.engineer_set_reservation_operator(v_reservation_id, v_operator, true);
+
   -- Cancellation creates required liquidation record and transitions to terminal.
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
   perform public.cancel_reservation_job(
@@ -164,6 +168,11 @@ begin
      or public.has_job_action_permission('jobs.assign_operators', v_reservation_id)
      or public.has_job_action_permission('jobs.attachments.write', v_reservation_id) then
     raise exception 'authorization_059_terminal_mutation_authorized';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', v_operator::text, true);
+  if public.has_job_action_permission('jobs.consumption.write', v_reservation_id) then
+    raise exception 'authorization_059_terminal_operator_mutation_authorized';
   end if;
 
   -- Admin assignment grant must not imply operational status permission.
