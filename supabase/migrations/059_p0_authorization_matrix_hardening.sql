@@ -149,8 +149,12 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
+  if old.status in ('completed', 'cancelled') then
+    return new;
+  end if;
+
   if old.assigned_to is distinct from new.assigned_to
      and not public.has_job_action_permission('jobs.assign_engineer', null) then
     raise exception 'only_admin_can_assign_engineer';
@@ -191,7 +195,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.guard_operational_reservation_updates()
   from public, anon, authenticated;
