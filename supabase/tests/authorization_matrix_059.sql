@@ -317,6 +317,7 @@ begin
     'reservation_quotations',
     'reservation_operators',
     'reservation_assignment_events',
+    'job_closeouts',
     'job_cancellations'
   ] loop
     begin
