@@ -59,9 +59,20 @@ Backend Supabase es autoridad. La UI consulta `has_job_action_permission(action_
 
 ## Pendientes de validación
 
-- Ejecutar migración 059 y `authorization_matrix_059.sql` en PostgreSQL desechable. Actualmente no disponible: Supabase Branch requiere plan Pro o superior.
-- Probar escrituras reales mediante RPC/RLS con JWT tras revocación y expiración; el test SQL actual comprueba denegación del helper, no cada RPC de escritura.
-- Probar INSERT/UPDATE/DELETE reales en cada tabla operativa tras `completed` y `cancelled`; el test verifica mutación directa de reserva y presencia de triggers en tablas hijas.
+- Ejecutar migración 059 y `authorization_matrix_059.sql` en PostgreSQL local desechable. Supabase Branch no está disponible sin plan Pro.
+- El test SQL comprueba RPC `admin_save_business_estimate_v2` con grants `jobs.forecast.write` expirado y `jobs.budget.write` revocado; además verifica helper y RPC de creación, asignación, estado, consumo, cancelación y cierre.
+- El test ejecuta INSERT/UPDATE/DELETE contra registros operativos asociados a reserva `cancelled`, y UPDATE/DELETE de `job_closeouts` asociado a reserva `completed`; comprueba también trigger instalado en las diez tablas objetivo.
+- Pendiente: probar RPC/RLS bajo `SET ROLE authenticated` y JWT simulado; las llamadas RPC de este test todavía se ejecutan desde el rol de conexión local.
+
+### Validación local (PowerShell)
+
+Requisitos: Docker Desktop, Supabase CLI, `psql`; ejecutar desde raíz del repositorio. El reset elimina datos de la DB local Supabase. El script bloquea URLs que no sean `localhost:54322`.
+
+```powershell
+.\\scripts\\test-authorization-059.ps1 -ResetLocalDatabase
+```
+
+`supabase db reset` reconstruye la DB local y aplica migraciones del repositorio, incluida 059. Después ejecuta `supabase/tests/authorization_matrix_059.sql`; fixtures y cambios de grants terminan en `ROLLBACK`.
 - Ejecutar CI Web y Android sobre el HEAD actualizado. El workflow Android no se dispara por push a esta rama sin PR.
 - Aplicar 059 en staging solo tras superar DB desechable y CI, según autorización previa. No aplicar en producción.
 
