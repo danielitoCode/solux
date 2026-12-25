@@ -48,6 +48,9 @@ begin
     (v_fixture_engineer_new, 'jobs.cancel', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.assign_operators', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.quotation.write', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.quotation.share', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.close', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_operator, 'jobs.consumption.write', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_operator, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture');
 
@@ -77,11 +80,12 @@ begin
         and g.action_key in (
           'jobs.status.write', 'jobs.forecast.write',
           'jobs.attachments.write', 'jobs.cancel',
-          'jobs.read_team', 'jobs.assign_operators'
+          'jobs.read_team', 'jobs.assign_operators',
+          'jobs.quotation.write', 'jobs.quotation.share', 'jobs.close'
         )
         and g.revoked_at is null
         and (g.expires_at is null or g.expires_at > now())
-    ) = 6
+    ) = 9
   order by p.id limit 1;
 
   select p.id into v_admin
@@ -143,6 +147,10 @@ begin
   end if;
   if not public.has_job_action_permission('jobs.assign_operators', v_reservation_id) then
     raise exception 'authorization_059_engineer_operator_assignment_denied';
+  end if;
+  if not public.has_job_action_permission('jobs.quotation.write', v_reservation_id)
+     or not public.has_job_action_permission('jobs.quotation.share', v_reservation_id) then
+    raise exception 'authorization_059_engineer_quotation_denied_in_pending';
   end if;
 
   -- Expired and revoked grants must fail even while role and assignment match.
