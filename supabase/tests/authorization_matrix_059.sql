@@ -194,6 +194,15 @@ begin
   if public.has_job_action_permission('jobs.forecast.write', v_reservation_id) then
     raise exception 'authorization_059_expired_grant_authorized';
   end if;
+  begin
+    perform public.admin_save_business_estimate_v2(
+      v_reservation_id, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb,
+      'p059-expired-grant', 0
+    );
+    raise exception 'authorization_059_expired_grant_rpc_write_succeeded';
+  exception when others then
+    if sqlerrm <> 'job_action_forbidden: jobs.forecast.write' then raise; end if;
+  end;
 
   select g.id into v_grant_id
   from public.job_action_permissions g
@@ -211,6 +220,15 @@ begin
   if public.has_job_action_permission('jobs.budget.write', v_reservation_id) then
     raise exception 'authorization_059_revoked_grant_authorized';
   end if;
+  begin
+    perform public.admin_save_business_estimate_v2(
+      v_reservation_id, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb,
+      'p059-revoked-grant', 0
+    );
+    raise exception 'authorization_059_revoked_grant_rpc_write_succeeded';
+  exception when others then
+    if sqlerrm <> 'job_action_forbidden: jobs.forecast.write' then raise; end if;
+  end;
 
   -- Restore test actor grant for status transitions; transaction rollback restores original grants.
   perform set_config('request.jwt.claim.sub', v_engineer_new::text, true);
