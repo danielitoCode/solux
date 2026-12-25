@@ -28,11 +28,18 @@ begin
   where p.is_active
     and p.operational_role = 'engineer'
     and p.id is distinct from v_engineer_old
-    and exists (
-      select 1 from public.job_action_permissions g
-      where g.user_id = p.id and g.action_key = 'jobs.status.write'
-        and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
-    )
+    and (
+      select count(distinct g.action_key)
+      from public.job_action_permissions g
+      where g.user_id = p.id
+        and g.action_key in (
+          'jobs.status.write', 'jobs.forecast.write',
+          'jobs.attachments.write', 'jobs.cancel',
+          'jobs.read_team', 'jobs.assign_operators'
+        )
+        and g.revoked_at is null
+        and (g.expires_at is null or g.expires_at > now())
+    ) = 6
   order by p.id limit 1;
 
   select p.id into v_admin
@@ -58,6 +65,11 @@ begin
   if v_engineer_old is null or v_engineer_new is null
      or v_admin is null or v_operator is null then
     raise exception 'authorization_059_fixtures_missing: require Admin, two Engineers and Operator with active grants';
+  end if;
+
+  if has_function_privilege('anon', 'public.current_user_role()', 'EXECUTE')
+     or has_function_privilege('anon', 'public.is_staff()', 'EXECUTE') then
+    raise exception 'authorization_059_identity_helpers_exposed_to_anon';
   end if;
 
   -- Engineer creates and is assigned automatically.
