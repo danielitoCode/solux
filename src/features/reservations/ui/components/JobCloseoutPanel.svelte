@@ -67,6 +67,9 @@
 
   async function closeJob() {
     if (!canClose) { error = 'Permiso jobs.close requerido para esta reserva.'; return; }
+    const closeAllowed = await canPerformJobAction('jobs.close', reservationId);
+    canClose = closeAllowed;
+    if (!closeAllowed) { error = 'Permiso jobs.close vigente requerido para esta reserva.'; return; }
     if (Number(laborCharge) < 0 || Number(otherCharge) < 0 || !Number.isFinite(Number(laborCharge)) || !Number.isFinite(Number(otherCharge))) {
       error = 'Importes de mano de obra facturada y cargos adicionales deben ser cero o positivos.';
       return;
