@@ -19,6 +19,7 @@ declare
   v_closeout_id uuid;
   v_result public.reservations;
   v_grant_id uuid;
+  v_table text;
 begin
   -- Disposable branch fixtures. auth.users triggers create linked profiles;
   -- the surrounding transaction removes all four users and grants on rollback.
@@ -321,6 +322,35 @@ begin
   exception when others then
     if sqlerrm <> 'terminal_reservation_immutable' then raise; end if;
   end;
+
+  -- Assert terminal guard is installed on every operational child table.
+  foreach v_table in array array[
+    'labor_estimates',
+    'reservation_consumable_estimates',
+    'customer_provided_materials',
+    'business_estimate_sync_state',
+    'reservation_technical_surveys',
+    'reservation_quotations',
+    'reservation_operators',
+    'reservation_assignment_events',
+    'job_closeouts',
+    'job_cancellations'
+  ] loop
+    if to_regclass(format('public.%I', v_table)) is not null
+       and not exists (
+         select 1
+         from pg_trigger t
+         join pg_class c on c.oid = t.tgrelid
+         join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public'
+           and c.relname = v_table
+           and t.tgname = 'terminal_reservation_owned_record_guard'
+           and not t.tgisinternal
+           and t.tgenabled <> 'D'
+       ) then
+      raise exception 'authorization_059_terminal_child_guard_missing: %', v_table;
+    end if;
+  end loop;
 end;
 $test$;
 
