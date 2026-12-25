@@ -51,6 +51,7 @@ begin
     (v_fixture_engineer_new, 'jobs.quotation.write', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.quotation.share', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_engineer_new, 'jobs.close', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.budget.write', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_operator, 'jobs.consumption.write', v_fixture_admin, 'P059 disposable test fixture'),
     (v_fixture_operator, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture');
 
@@ -81,11 +82,12 @@ begin
           'jobs.status.write', 'jobs.forecast.write',
           'jobs.attachments.write', 'jobs.cancel',
           'jobs.read_team', 'jobs.assign_operators',
-          'jobs.quotation.write', 'jobs.quotation.share', 'jobs.close'
+          'jobs.quotation.write', 'jobs.quotation.share', 'jobs.close',
+          'jobs.budget.write'
         )
         and g.revoked_at is null
         and (g.expires_at is null or g.expires_at > now())
-    ) = 9
+    ) = 10
   order by p.id limit 1;
 
   select p.id into v_admin
@@ -168,15 +170,18 @@ begin
 
   select g.id into v_grant_id
   from public.job_action_permissions g
-  where g.user_id = v_engineer_new and g.action_key = 'jobs.attachments.write'
+  where g.user_id = v_engineer_new and g.action_key = 'jobs.budget.write'
     and g.revoked_at is null;
-  if v_grant_id is null then raise exception 'authorization_059_attachment_grant_missing'; end if;
+  if v_grant_id is null then raise exception 'authorization_059_budget_grant_missing'; end if;
+  if not public.has_job_action_permission('jobs.budget.write', v_reservation_id) then
+    raise exception 'authorization_059_budget_grant_initially_denied';
+  end if;
   update public.job_action_permissions
   set revoked_at = now(),
       revoked_by = v_admin,
       revocation_reason = 'P059 rollback-only revocation test'
   where id = v_grant_id;
-  if public.has_job_action_permission('jobs.attachments.write', v_reservation_id) then
+  if public.has_job_action_permission('jobs.budget.write', v_reservation_id) then
     raise exception 'authorization_059_revoked_grant_authorized';
   end if;
 
