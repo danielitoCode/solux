@@ -24,7 +24,7 @@ Backend Supabase es autoridad. La UI consulta `has_job_action_permission(action_
 - Consumo real: solo Operator asignado y `in_progress`.
 - Cotización: Admin o Engineer responsable; solo `pending`/ `confirmed`.
 - Asignación de Engineer: Admin activo con `jobs.assign_engineer`; no modifica reservas terminales.
-- Adjuntos: Engineer responsable en estado no terminal; Operator asignado durante `in_progress`.
+- Adjuntos: Engineer responsable u Operator asignado; denegados tras estado terminal.
 - La UI no reemplaza autorización backend. Un fallo al consultar permiso se interpreta como denegación.
 
 ## Cambios incluidos en 059
