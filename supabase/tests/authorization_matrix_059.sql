@@ -203,6 +203,10 @@ begin
   exception when others then
     if sqlerrm <> 'job_action_forbidden: jobs.forecast.write' then raise; end if;
   end;
+  update public.job_action_permissions
+  set expires_at = null
+  where id = v_grant_id;
+
 
   select g.id into v_grant_id
   from public.job_action_permissions g
