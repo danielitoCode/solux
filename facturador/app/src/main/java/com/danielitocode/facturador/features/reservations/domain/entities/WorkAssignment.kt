@@ -21,7 +21,7 @@ data class WorkAssignmentEvent(
 data class ReservationWorkAccess(
     val engineerId: String?,
     val activeOperatorIds: Set<String>,
-    val reservationStatus: ReservationStatus
+    val reservationStatus: ReservationStatus = ReservationStatus.PENDING
 ) {
     fun canManageLabor(userId: String): Boolean =
         engineerId == userId && reservationStatus !in TERMINAL_STATUSES
