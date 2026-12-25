@@ -175,6 +175,15 @@ begin
     raise exception 'authorization_059_terminal_operator_mutation_authorized';
   end if;
 
+  begin
+    update public.reservations
+    set notes = 'P059 terminal mutation attempt'
+    where id = v_reservation_id;
+    raise exception 'authorization_059_terminal_reservation_update_not_rejected';
+  exception when others then
+    if sqlerrm <> 'terminal_reservation_immutable' then raise; end if;
+  end;
+
   -- Admin assignment grant must not imply operational status permission.
   perform set_config('request.jwt.claim.sub', v_admin::text, true);
   if public.has_job_action_permission('jobs.status.write', v_reservation_id) then
