@@ -113,6 +113,28 @@ export function hasFeature(feature: FeatureKey, access: FeatureAccess = 'read'):
   return grant.canRead || grant.canWrite;
 }
 
+/** Consulta backend para autorización operativa contextual; feature grants no sustituyen jobs.*. */
+export async function canPerformJobAction(
+  actionKey: string,
+  reservationId: string | null = null
+): Promise<boolean> {
+  if (!user || !user.isActive || !actionKey.startsWith('jobs.')) return false;
+  try {
+    const { data, error } = await supabase.rpc('has_job_action_permission', {
+      p_action_key: actionKey,
+      p_reservation_id: reservationId
+    });
+    if (error) {
+      devLog('auth', 'job action authorization check failed', { actionKey, error });
+      return false;
+    }
+    return data === true;
+  } catch (error) {
+    devLog('auth', 'job action authorization check failed', { actionKey, error });
+    return false;
+  }
+}
+
 export async function refreshAuthPermissions() {
   if (refreshInFlight) return refreshInFlight;
 
