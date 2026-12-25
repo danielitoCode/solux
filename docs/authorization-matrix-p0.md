@@ -56,3 +56,27 @@ Backend Supabase es autoridad. La UI consulta `has_job_action_permission(action_
 - Validar cada mutación tras `completed` y `cancelled`.
 - Ejecutar pruebas unitarias Android y build/test Web.
 - Aplicar 059 en staging solo con autorización separada. No aplicar en producción.
+
+## Auditoría SECURITY DEFINER (staging, 2026-12-25)
+
+Security Advisor baseline: 11 funciones ejecutables por `anon` y 48 por `authenticated`. No se revocan permisos en bloque: las políticas RLS existentes invocan varios helpers como parte de sus predicados.
+
+### Exposición anon intencional
+
+- Formularios públicos: `create_contact_message`, `create_reservation`, `create_support_ticket`.
+- Seguimiento mediante código opaco: `get_reservation_by_tracking`, `get_reservation_materials_by_tracking`, `get_reservation_materials_total_by_tracking`, `get_ticket_by_tracking`, `get_ticket_messages_by_tracking`.
+- Helpers de políticas públicas: `current_user_role` devuelve NULL sin usuario autenticado; `is_staff` devuelve false. Políticas de lectura pública los invocan para ocultar filas privadas. Revocar EXECUTE a anon rompería esas lecturas.
+
+### Exposición authenticated intencional
+
+- Helpers RLS/Storage: `current_user_role`, `current_operational_role`, `is_staff`, `has_feature`, `can_access_reservation_work`, `can_edit_reservation_consumables`, `can_manage_reservation_work`, `is_reservation_engineer`, `is_reservation_operator`, `has_job_action_permission`, `can_access_job_attachment`.
+- RPC operativas y financieras: mantienen EXECUTE para authenticated; cada escritura debe validar actor/rol/grant/contexto mediante la propia RPC, triggers o ambos.
+- Helpers internos de triggers: sin EXECUTE para anon/authenticated.
+
+### Controles revisados
+
+- `public` y `extensions` no conceden CREATE a anon ni authenticated; no se detectó posibilidad de shadowing por esos roles.
+- RPC críticas de reasignación, creación Engineer, asignación Operator, cierre y consulta de previsión revisadas contra perfil activo, asignación, grants y estado.
+- Migración 059 centraliza validación de grants vigentes, contexto y estados terminales.
+- No eliminar SECURITY DEFINER ni revocar EXECUTE indiscriminadamente: rompería RLS/Storage y flujos públicos.
+- Repetir Security Advisor después de aplicar 059. Objetivo: conservar únicamente las exposiciones intencionales documentadas; investigar cada delta.
