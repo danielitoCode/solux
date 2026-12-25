@@ -8,10 +8,49 @@ declare
   v_engineer_new uuid;
   v_admin uuid;
   v_operator uuid;
+  v_fixture_admin uuid := gen_random_uuid();
+  v_fixture_engineer_old uuid := gen_random_uuid();
+  v_fixture_engineer_new uuid := gen_random_uuid();
+  v_fixture_operator uuid := gen_random_uuid();
   v_reservation_id uuid := gen_random_uuid();
   v_result public.reservations;
   v_grant_id uuid;
 begin
+  -- Disposable branch fixtures. auth.users triggers create linked profiles;
+  -- the surrounding transaction removes all four users and grants on rollback.
+  insert into auth.users (
+    id, email, aud, role, raw_user_meta_data, email_confirmed_at, created_at, updated_at
+  ) values
+    (v_fixture_admin, 'p059-admin@example.test', 'authenticated', 'authenticated',
+      '{"full_name":"P059 Admin"}'::jsonb, now(), now(), now()),
+    (v_fixture_engineer_old, 'p059-engineer-old@example.test', 'authenticated', 'authenticated',
+      '{"full_name":"P059 Engineer Old"}'::jsonb, now(), now(), now()),
+    (v_fixture_engineer_new, 'p059-engineer-new@example.test', 'authenticated', 'authenticated',
+      '{"full_name":"P059 Engineer New"}'::jsonb, now(), now(), now()),
+    (v_fixture_operator, 'p059-operator@example.test', 'authenticated', 'authenticated',
+      '{"full_name":"P059 Operator"}'::jsonb, now(), now(), now());
+
+  update public.profiles set role = 'admin', operational_role = null
+  where id = v_fixture_admin;
+  update public.profiles set operational_role = 'engineer'
+  where id in (v_fixture_engineer_old, v_fixture_engineer_new);
+  update public.profiles set operational_role = 'operator'
+  where id = v_fixture_operator;
+
+  insert into public.job_action_permissions(user_id, action_key, granted_by, grant_reason)
+  values
+    (v_fixture_admin, 'jobs.assign_engineer', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_admin, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_old, 'jobs.status.write', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.status.write', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.forecast.write', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.attachments.write', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.cancel', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_engineer_new, 'jobs.assign_operators', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_operator, 'jobs.consumption.write', v_fixture_admin, 'P059 disposable test fixture'),
+    (v_fixture_operator, 'jobs.read_team', v_fixture_admin, 'P059 disposable test fixture');
+
   select p.id into v_engineer_old
   from public.profiles p
   where p.is_active
@@ -47,7 +86,8 @@ begin
 
   select p.id into v_admin
   from public.profiles p
-  where p.is_active and p.role = 'admin' and p.operational_role is null
+  where p.id = v_fixture_admin
+    and p.is_active and p.role = 'admin' and p.operational_role is null
     and exists (
       select 1 from public.job_action_permissions g
       where g.user_id = p.id and g.action_key = 'jobs.assign_engineer'
