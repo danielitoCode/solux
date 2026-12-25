@@ -3,7 +3,7 @@
   import { getReservationRepository, reservationWorkUseCases } from '$features/reservations/di';
   import type { Reservation, ReservationStatus } from '$features/reservations/domain/entities';
   import { devLog, devError } from '$infrastructure/ui/dev-logger';
-  import { getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
+  import { canPerformJobAction, getAuthUser } from '$features/auth/ui/stores/auth.store.svelte';
   import ResizableSplit from '$infrastructure/ui/ResizableSplit.svelte';
   import { intentLabel, sourceLabel } from '$infrastructure/ui/lead-labels';
   import ReservationMaterialsPanel from '$features/reservations/ui/components/ReservationMaterialsPanel.svelte';
@@ -45,10 +45,26 @@
 
   const isAdmin = $derived(getAuthUser()?.role === 'admin');
   const isEngineer = $derived(getAuthUser()?.operationalRole === 'engineer');
-  const canEditConsumables = $derived(
-    getAuthUser()?.operationalRole === 'engineer' ||
-    getAuthUser()?.operationalRole === 'operator'
-  );
+  const canEditConsumables = $derived(getAuthUser()?.operationalRole === 'operator');
+  let canChangeStatus = $state(false);
+  let canCancelStatus = $state(false);
+  let permissionRequest = 0;
+
+  $effect(() => {
+    const current = selected;
+    const request = ++permissionRequest;
+    canChangeStatus = false;
+    canCancelStatus = false;
+    if (!current || !getAuthUser()?.isActive) return;
+    void Promise.all([
+      canPerformJobAction('jobs.status.write', current.id),
+      canPerformJobAction('jobs.cancel', current.id)
+    ]).then(([statusAllowed, cancelAllowed]) => {
+      if (request !== permissionRequest) return;
+      canChangeStatus = statusAllowed;
+      canCancelStatus = cancelAllowed;
+    });
+  });
 
   const counts = $derived(
     STATUSES.reduce(
@@ -124,7 +140,11 @@
   };
 
   async function changeStatus(r: Reservation, status: ReservationStatus) {
-    if (!isEngineer) return;
+    const action = status === 'cancelled' ? 'jobs.cancel' : 'jobs.status.write';
+    if (!isEngineer || !(await canPerformJobAction(action, r.id))) {
+      error = `Permiso ${action} requerido para esta reserva.`;
+      return;
+    }
     if (updatingIds.includes(r.id) || cancelling || loading || r.status === status) return;
     error = '';
     if (!ALLOWED_TRANSITIONS[r.status].includes(status)) {
@@ -161,8 +181,11 @@
   }
 
   async function confirmCancellation() {
-    if (!isEngineer) return;
     const target = cancellationTarget;
+    if (!isEngineer || !target || !(await canPerformJobAction('jobs.cancel', target.id))) {
+      error = 'Permiso jobs.cancel requerido para esta reserva.';
+      return;
+    }
     const charge = Number(cancellationCharge);
     if (cancelling || updatingIds.length > 0 || loading) return;
     if (!target || !cancellationReason.trim() || !Number.isFinite(charge) || charge < 0) {
@@ -323,7 +346,7 @@
             <h2>{selected.customerName}</h2>
           </div>
           <div class="actions">
-            {#if isEngineer}
+            {#if isEngineer && (canChangeStatus || canCancelStatus)}
               <label class="field-inline">
                 <span>Estado</span>
                 <select
@@ -335,8 +358,9 @@
                     <option
                       value={s}
                       disabled={
-                        (s === 'completed' && selected.status !== 'completed') ||
-                        ((selected.status === 'completed' || selected.status === 'cancelled') && s !== selected.status)
+                        !ALLOWED_TRANSITIONS[selected.status].includes(s) ||
+                        (s === 'completed') ||
+                        (s === 'cancelled' ? !canCancelStatus : !canChangeStatus)
                       }
                     >{statusLabel[s]}</option>
                   {/each}
@@ -395,6 +419,7 @@
           <WorkAssignmentPanel
             reservationId={selected.id}
             assignedTo={selected.assignedTo ?? null}
+            status={selected.status}
             onChanged={load}
           />
         {/if}
