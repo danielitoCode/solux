@@ -156,11 +156,6 @@ begin
   if public.has_job_action_permission('jobs.read_team', v_reservation_id) is distinct from true then
     raise exception 'authorization_059_terminal_read_denied';
   end if;
-  foreach v_grant_id in array array[
-    null::uuid
-  ] loop
-    null;
-  end loop;
   if public.has_job_action_permission('jobs.status.write', v_reservation_id)
      or public.has_job_action_permission('jobs.close', v_reservation_id)
      or public.has_job_action_permission('jobs.cancel', v_reservation_id)
