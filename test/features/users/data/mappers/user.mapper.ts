@@ -10,6 +10,7 @@ describe('user.mapper', () => {
       full_name: 'Ventas',
       phone: null,
       role: 'sales',
+      operational_role: null,
       is_active: true,
       created_at: '2026-01-01',
       updated_at: '2026-01-02'

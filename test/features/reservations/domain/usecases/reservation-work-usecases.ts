@@ -37,7 +37,7 @@ describe('reservation-work-usecases', () => {
     expect((await new GetReservationCloseoutData(repo).execute('res-1')).closeout).toBeNull();
   });
   it('CloseReservationJob', async () => {
-    const input = { reservationId: 'res-1', laborCharge: 1, otherCharge: 0, notes: '', operationKey: 'k' };
+    const input = { reservationId: 'res-1', laborCharge: 1, otherCharge: 0, notes: '', operationKey: 'k', exchangeRate: 500, exchangeRateAt: '2026-12-23T16:00:00.000Z', exchangeRateSource: 'DIRECTORIO_CUBANO' };
     vi.mocked(repo.closeJob).mockResolvedValue(undefined);
     await new CloseReservationJob(repo).execute(input);
     expect(repo.closeJob).toHaveBeenCalledWith(input);

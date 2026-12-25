@@ -9,10 +9,24 @@ describe('support.mapper', () => {
       customer_phone: null, subject: 'S', description: 'D', status: 'open', priority: 'medium',
       related_reservation_id: null, assigned_to: null, source: null, intent: '  ',
       created_at: '2026-01-01', updated_at: '2026-01-02', resolved_at: null
-    } as SupportTicketDto);
+    });
     expect(t.source).toBe('direct');
     expect(t.intent).toBe('maintain');
   });
+
+  it('accepts redacted personal fields from tracking RPC', () => {
+    const t = mapTicketDto({
+      id: 't1', tracking_code: 'SLX-1', customer_name: 'L', customer_email: null,
+      customer_phone: null, subject: 'S', description: 'D', status: 'open', priority: 'medium',
+      related_reservation_id: null, assigned_to: null, created_at: '2026-01-01',
+      updated_at: '2026-01-02', resolved_at: null
+    });
+    expect(t.customerEmail).toBe('');
+    expect(t.customerPhone).toBeUndefined();
+    expect(t.relatedReservationId).toBeUndefined();
+    expect(t.assignedTo).toBeUndefined();
+  });
+
   it('mapMessageDto', () => {
     const m = mapMessageDto({
       id: 'm1', ticket_id: 't1', author: 'agent', author_name: 'A', body: 'Hi',

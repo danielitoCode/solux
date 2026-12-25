@@ -1,0 +1,65 @@
+name: Facturador Android CI
+
+# CI estable: pruebas JVM y compilación. No requiere emulador.
+on:
+  push:
+    paths:
+      - "facturador/**"
+      - ".github/workflows/facturador-ci.yml"
+      - ".github/workflows/facturador-e2e.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: facturador-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Unit tests + assemble debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: facturador
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
+
+      - name: Publish unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: facturador-unit-test-results
+          path: facturador/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Assemble debug
+        run: ./gradlew :app:assembleDebug --stacktrace
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
+
+      - name: Publish debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: facturador-debug-apk
+          path: facturador/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
