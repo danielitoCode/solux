@@ -120,7 +120,7 @@ export async function canPerformJobAction(
 ): Promise<boolean> {
   if (!user || !user.isActive || !actionKey.startsWith('jobs.')) return false;
   try {
-    const { data, error } = await supabase.rpc('has_job_action_permission', {
+    const { data, error } = await (supabase as any).rpc('has_job_action_permission', {
       p_action_key: actionKey,
       p_reservation_id: reservationId
     });
