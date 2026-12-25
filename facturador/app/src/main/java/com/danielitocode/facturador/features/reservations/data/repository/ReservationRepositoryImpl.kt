@@ -102,7 +102,7 @@ class ReservationRepositoryImpl(
             ReservationWorkAccess(
                 engineerId = reservation.assignedTo,
                 activeOperatorIds = activeOperatorIds,
-                reservationStatus = reservation.status
+                reservationStatus = ReservationStatus.fromDb(reservation.status)
             )
         } catch (error: Exception) {
             if (error is NoSuchElementException) throw error
