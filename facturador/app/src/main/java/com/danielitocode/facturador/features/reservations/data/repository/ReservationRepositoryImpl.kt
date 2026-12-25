@@ -12,6 +12,7 @@ import com.danielitocode.facturador.infrastructure.cache.ReservationCacheDao
 import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.cache.CachedReservationWorkAccessEntity
 import com.danielitocode.facturador.features.reservations.domain.entities.ReservationWorkAccess
+import com.danielitocode.facturador.features.reservations.domain.entities.ReservationStatus
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
 import com.danielitocode.facturador.infrastructure.sync.MutationTypes
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
@@ -60,15 +61,18 @@ class ReservationRepositoryImpl(
     override suspend fun getWorkAccess(reservationId: String): Result<ReservationWorkAccess> = runCatching {
         val userId = currentUserId()
         if (!networkMonitor.isOnline()) {
-            return@runCatching cache.getWorkAccess(reservationId, userId)?.let { cached ->
-                ReservationWorkAccess(
-                    engineerId = cached.engineerId,
-                    activeOperatorIds = cached.activeOperatorIds
-                        .split(',')
-                        .filter(String::isNotBlank)
-                        .toSet()
-                )
-            } ?: error("Sin conexión y sin permisos de trabajo en caché")
+            val cachedAccess = cache.getWorkAccess(reservationId, userId)
+                ?: error("Sin conexión y sin permisos de trabajo en caché")
+            val cachedReservation = cache.getById(reservationId, userId)
+                ?: error("Sin conexión y sin estado de trabajo en caché")
+            ReservationWorkAccess(
+                engineerId = cachedAccess.engineerId,
+                activeOperatorIds = cachedAccess.activeOperatorIds
+                    .split(',')
+                    .filter(String::isNotBlank)
+                    .toSet(),
+                reservationStatus = ReservationStatus.fromDb(cachedReservation.status)
+            )
         }
 
         try {
@@ -98,7 +102,8 @@ class ReservationRepositoryImpl(
             )
             ReservationWorkAccess(
                 engineerId = reservation.assignedTo,
-                activeOperatorIds = activeOperatorIds
+                activeOperatorIds = activeOperatorIds,
+                reservationStatus = reservation.status
             )
         } catch (error: Exception) {
             if (error is NoSuchElementException) throw error
@@ -107,15 +112,18 @@ class ReservationRepositoryImpl(
                 cache.deleteWorkAccess(reservationId, userId)
                 throw error
             }
-            cache.getWorkAccess(reservationId, userId)?.let { cached ->
-                ReservationWorkAccess(
-                    engineerId = cached.engineerId,
-                    activeOperatorIds = cached.activeOperatorIds
-                        .split(',')
-                        .filter(String::isNotBlank)
-                        .toSet()
-                )
-            } ?: throw error
+            val cachedAccess = cache.getWorkAccess(reservationId, userId)
+                ?: throw error
+            val cachedReservation = cache.getById(reservationId, userId)
+                ?: throw error
+            ReservationWorkAccess(
+                engineerId = cachedAccess.engineerId,
+                activeOperatorIds = cachedAccess.activeOperatorIds
+                    .split(',')
+                    .filter(String::isNotBlank)
+                    .toSet(),
+                reservationStatus = ReservationStatus.fromDb(cachedReservation.status)
+            )
         }
     }
 
