@@ -24,6 +24,10 @@ foreach ($command in @("supabase", "psql")) {
     }
 }
 
+Write-Host "Iniciando Supabase local..."
+supabase start
+if ($LASTEXITCODE -ne 0) { throw "supabase start falló: $LASTEXITCODE" }
+
 Write-Host "Reconstruyendo DB local y aplicando migraciones del repositorio..."
 supabase db reset
 if ($LASTEXITCODE -ne 0) { throw "supabase db reset falló: $LASTEXITCODE" }
