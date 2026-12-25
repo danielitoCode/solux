@@ -268,6 +268,17 @@ begin
 end;
 $$;
 
+-- These identity helpers are private to authenticated application flows.
+-- Anonymous clients have no reason to inspect staff identity or role state.
+revoke all on function public.current_user_role()
+  from public, anon;
+grant execute on function public.current_user_role()
+  to authenticated;
+revoke all on function public.is_staff()
+  from public, anon;
+grant execute on function public.is_staff()
+  to authenticated;
+
 revoke all on function public.job_action_role_allowed(uuid, text)
   from public, anon, authenticated;
 revoke all on function public.has_job_action_permission(text, uuid)
