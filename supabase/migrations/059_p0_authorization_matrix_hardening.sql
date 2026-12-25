@@ -142,6 +142,60 @@ begin
 end;
 $$;
 
+-- Reservation notes are operational writes too: require the responsible
+-- Engineer's active status-write grant, not merely an assigned role.
+create or replace function public.guard_operational_reservation_updates()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if old.assigned_to is distinct from new.assigned_to
+     and not public.has_job_action_permission('jobs.assign_engineer', null) then
+    raise exception 'only_admin_can_assign_engineer';
+  end if;
+
+  if old.status is distinct from new.status
+     and not public.has_job_action_permission(
+       case new.status::text
+         when 'completed' then 'jobs.close'
+         when 'cancelled' then 'jobs.cancel'
+         else 'jobs.status.write'
+       end,
+       old.id
+     ) then
+    raise exception 'only_assigned_engineer_can_change_status';
+  end if;
+
+  if old.notes is distinct from new.notes
+     and not public.has_job_action_permission('jobs.status.write', old.id) then
+    raise exception 'job_action_forbidden: jobs.status.write';
+  end if;
+
+  if exists (
+    select 1
+    from public.profiles p
+    join public.operational_roles r on r.code = p.operational_role and r.is_active = true
+    join public.operational_role_actions a
+      on a.operational_role_code = r.code
+     and a.action_key = 'jobs.assign_operators'
+    where p.id = auth.uid() and p.is_active = true
+  ) and (
+    (to_jsonb(new) - array['notes', 'status', 'updated_at'])
+    is distinct from
+    (to_jsonb(old) - array['notes', 'status', 'updated_at'])
+  ) then
+    raise exception 'engineer_reservation_fields_restricted';
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function public.guard_operational_reservation_updates()
+  from public, anon, authenticated;
+
 -- Terminal reservations are immutable except for the bookkeeping timestamp.
 create or replace function public.guard_terminal_reservation_update()
 returns trigger
