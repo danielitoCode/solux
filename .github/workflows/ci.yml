@@ -30,7 +30,7 @@ jobs:
         run: npm run build
 
   e2e-web:
-    name: Playwright public reservation E2E (local Supabase)
+    name: Playwright public and operational lifecycle E2E (local Supabase)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -49,6 +49,7 @@ jobs:
           supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor
           supabase db reset
           eval "$(supabase status -o env)"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
           echo "VITE_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
           echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
@@ -58,7 +59,7 @@ jobs:
           node --input-type=module -e "import fs from 'node:fs'; const f=JSON.parse(fs.readFileSync('artifacts/e2e/local-fixtures.json')); for (const role of ['admin','engineer','operator']) { console.log('E2E_'+role.toUpperCase()+'_EMAIL='+f.users[role].email); console.log('E2E_'+role.toUpperCase()+'_PASSWORD='+f.users[role].password); } console.log('E2E_CONSUMABLE_PRODUCT_ID='+f.consumableProductId);" >> "$GITHUB_ENV"
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run public reservation E2E
+      - name: Run public and operational lifecycle E2E
         run: npm run test:e2e
       - name: Upload browser evidence
         if: always()
@@ -68,4 +69,5 @@ jobs:
           path: |
             artifacts/playwright-report/
             artifacts/playwright-results/
+            artifacts/e2e/
           if-no-files-found: ignore
