@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import contract from '../contracts/reservation-lifecycle.v1.json';
+import { readFileSync } from 'node:fs';
+const contract = JSON.parse(readFileSync('e2e/contracts/reservation-lifecycle.v1.json', 'utf8'));
 
 test('cliente crea reserva pública y recibe código de tracking', async ({ page }) => {
   const reservation = contract.reservation;
