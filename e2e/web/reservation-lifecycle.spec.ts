@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import contract from '../contracts/reservation-lifecycle.v1.json';
+const contract = JSON.parse(await readFile('e2e/contracts/reservation-lifecycle.v1.json', 'utf8'));
 const fixtures = JSON.parse(await readFile('artifacts/e2e/local-fixtures.json', 'utf8'));
 
 const url = process.env.VITE_SUPABASE_URL ?? process.env.API_URL!;
