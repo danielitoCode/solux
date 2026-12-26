@@ -1,6 +1,16 @@
 name: Solux Web + Android lifecycle parity E2E
 
 on:
+  push:
+    branches:
+      - test/p0-reservation-android-payment
+    paths:
+      - "e2e/**"
+      - "facturador/app/src/androidTest/**"
+      - "facturador/app/build.gradle.kts"
+      - "facturador/app/src/debug/AndroidManifest.xml"
+      - "supabase/**"
+      - ".github/workflows/facturador-e2e.yml"
   workflow_dispatch:
 
 jobs:
