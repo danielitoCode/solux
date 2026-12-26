@@ -2,11 +2,11 @@
   "contractVersion": 1,
   "fixtureSet": "solux-p0-reservation-payment-v1",
   "clock": {
-    "now": "2026-01-15T15:00:00.000Z",
-    "reservationDate": "2026-01-20",
-    "exchangeRateAt": "2026-01-15T14:00:00.000Z",
+    "now": "2030-01-15T15:00:00.000Z",
+    "reservationDate": "2030-01-20",
+    "exchangeRateAt": "2030-01-15T14:00:00.000Z",
     "exchangeRateSource": "DIRECTORIO_CUBANO",
-    "cupPerUsd": 400.0
+    "cupPerUsd": 400
   },
   "identities": {
     "publicCustomer": {
@@ -36,7 +36,7 @@
     "customerEmail": "e2e.customer@solux.invalid",
     "customerPhone": "+15550001001",
     "serviceCategory": "Instalación",
-    "preferredDate": "2026-01-20",
+    "preferredDate": "2030-01-20",
     "preferredTimeSlot": "morning",
     "address": "100 Test Street, Dallas, TX",
     "notes": "Fixture determinista P0",
@@ -44,16 +44,16 @@
     "trackingCode": "E2EP0FIXTURE01"
   },
   "estimate": {
-    "consumablesCup": 800.0,
-    "laborUsd": 50.0,
-    "expectedConsumablesUsd": 2.0,
-    "expectedTotalUsd": 52.0
+    "consumablesCup": 800,
+    "laborUsd": 50,
+    "expectedConsumablesUsd": 2,
+    "expectedTotalUsd": 52
   },
   "closeout": {
-    "consumablesCostCup": 800.0,
-    "consumablesChargeCup": 1000.0,
-    "laborChargeUsd": 60.0,
-    "otherChargeUsd": 5.0,
+    "consumablesCostCup": 800,
+    "consumablesChargeCup": 1000,
+    "laborChargeUsd": 60,
+    "otherChargeUsd": 5,
     "expectedConsumablesChargeUsd": 2.5,
     "expectedTotalChargeUsd": 67.5,
     "expectedStatus": "completed",
@@ -63,9 +63,9 @@
   "payments": [
     {
       "operationKey": "e2e-p0-payment-partial-0001",
-      "amount": 30.0,
+      "amount": 30,
       "currency": "USD",
-      "expectedPaidAfter": 30.0,
+      "expectedPaidAfter": 30,
       "expectedBalanceAfter": 37.5
     },
     {
@@ -73,7 +73,7 @@
       "amount": 37.5,
       "currency": "USD",
       "expectedPaidAfter": 67.5,
-      "expectedBalanceAfter": 0.0
+      "expectedBalanceAfter": 0
     }
   ],
   "invariants": [
