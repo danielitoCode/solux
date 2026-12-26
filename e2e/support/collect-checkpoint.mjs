@@ -22,6 +22,9 @@ async function requiredOne(table, columns = '*') {
 const reservationResult = await db.from('reservations').select('*').eq('id', reservationId).single();
 if (reservationResult.error) throw reservationResult.error;
 const reservation = reservationResult.data;
+const { data: activeAssignments, error: assignmentError } = await db.from('reservation_operators')
+  .select('operator_id').eq('reservation_id', reservationId).is('removed_at', null);
+if (assignmentError) throw assignmentError;
 const survey = await requiredOne('reservation_technical_surveys');
 const laborRows = await one('labor_estimates');
 const estimateRows = await one('reservation_consumable_estimates');
@@ -45,6 +48,7 @@ const checkpoint = {
   reservationId,
   status: reservation.status,
   assignedEngineerId: reservation.assigned_to,
+  assignedOperatorId: activeAssignments?.[0]?.operator_id ?? null,
   survey: survey.survey_data,
   forecast: {
     consumablesCup: Number(forecastCup.toFixed(2)),
