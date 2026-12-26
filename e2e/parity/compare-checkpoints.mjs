@@ -13,8 +13,14 @@ for (const [platform, value] of [['web', web], ['android', android]]) {
   for (const key of required) {
     if (!(key in value)) throw new Error(`${platform} checkpoint missing required field: ${key}`);
   }
-  if (typeof value.reservationId !== 'string' || !value.reservationId) {
-    throw new Error(`${platform} checkpoint reservationId must be a non-empty UUID`);
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (typeof value.reservationId !== 'string' || !uuid.test(value.reservationId)) {
+    throw new Error(`${platform} checkpoint reservationId must be a valid UUID`);
+  }
+  for (const key of ['assignedEngineerId', 'assignedOperatorId']) {
+    if (typeof value[key] !== 'string' || !uuid.test(value[key])) {
+      throw new Error(`${platform} checkpoint ${key} must be a valid UUID`);
+    }
   }
 }
 if (web.contractVersion !== android.contractVersion || web.fixtureSet !== android.fixtureSet) {
