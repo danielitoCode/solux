@@ -51,6 +51,11 @@ jobs:
           eval "$(supabase status -o env)"
           echo "VITE_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Provision deterministic operational fixtures
+        run: |
+          node e2e/support/seed-local.mjs
+          node --input-type=module -e "import fs from 'node:fs'; const f=JSON.parse(fs.readFileSync('artifacts/e2e/local-fixtures.json')); for (const role of ['admin','engineer','operator']) { console.log('E2E_'+role.toUpperCase()+'_EMAIL='+f.users[role].email); console.log('E2E_'+role.toUpperCase()+'_PASSWORD='+f.users[role].password); } console.log('E2E_CONSUMABLE_PRODUCT_ID='+f.consumableProductId);" >> "$GITHUB_ENV"
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run public reservation E2E
