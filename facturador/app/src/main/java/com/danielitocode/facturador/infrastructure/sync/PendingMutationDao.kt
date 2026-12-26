@@ -24,8 +24,6 @@ interface PendingMutationDao {
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE actorUserId = :actorUserId AND status IN ('PENDING', 'FAILED')")
     suspend fun pendingCount(actorUserId: String): Int
 
-    // Solo se bloquea el cambio mientras una mutación de la cuenta actual está ejecutándose.
-    // Las mutaciones pendientes permanecen asociadas a actorUserId y pueden sincronizarse al volver.
     @Query("SELECT COUNT(*) FROM pending_mutations WHERE actorUserId = :actorUserId AND status = 'RUNNING'")
     suspend fun countRunning(actorUserId: String): Int
 
@@ -34,6 +32,17 @@ interface PendingMutationDao {
 
     @Query("SELECT * FROM pending_mutations WHERE actorUserId = :actorUserId AND status = 'REJECTED' ORDER BY updatedAtMs DESC LIMIT :limit")
     suspend fun listRejected(actorUserId: String, limit: Int = 50): List<PendingMutationEntity>
+
+    @Query("SELECT * FROM pending_mutations WHERE actorUserId = :actorUserId AND status = 'CONFLICT' ORDER BY createdAtMs ASC")
+    suspend fun listConflicts(actorUserId: String): List<PendingMutationEntity>
+
+    @Query("UPDATE pending_mutations SET status = 'RESOLVED', lastError = :resolution, updatedAtMs = :updatedAtMs WHERE id = :id AND actorUserId = :actorUserId AND status = 'CONFLICT'")
+    suspend fun resolveConflict(
+        id: Long,
+        actorUserId: String,
+        resolution: String,
+        updatedAtMs: Long = System.currentTimeMillis()
+    ): Int
 
     @Query("""
         UPDATE pending_mutations
