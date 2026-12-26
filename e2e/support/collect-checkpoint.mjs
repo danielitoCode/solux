@@ -93,6 +93,7 @@ if (checkpoint.assertions.closeoutCreatedPayment) {
   throw new Error('Payment timestamp predates or equals closeout; cannot prove closeout/payment separation');
 }
 if (!checkpoint.assertions.idempotentReplay) throw new Error('Payment idempotency replay duplicated or missing operation');
+if (!checkpoint.assertions.closeoutReplay) throw new Error('Closeout replay must leave exactly one persisted closeout');
 const near = (actual, expected, field) => {
   if (Math.abs(Number(actual) - expected) > 0.01) throw new Error(`${field}: expected ${expected}, persisted ${actual}`);
 };
