@@ -165,7 +165,6 @@ as $
       where r.id = p_reservation_id and r.status = 'in_progress'
     );
 $;
-
 create or replace function public.admin_assign_reservation_engineer(
   p_reservation_id uuid,
   p_engineer_id uuid
