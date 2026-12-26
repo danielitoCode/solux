@@ -86,5 +86,12 @@
     "Payments are independent financial operations and do not mutate reservation status.",
     "Replaying the same operation key does not duplicate financial operations.",
     "Web and Android parity compares persisted backend values, not identical UI journeys."
-  ]
+  ],
+  "survey": {
+    "panel_count": 1,
+    "base_count": 1,
+    "roof_type": "CONCRETE",
+    "welding_required": false,
+    "support_beam": null
+  }
 }
