@@ -19,13 +19,15 @@ Los importes del fixture son contrato de cálculo, no seed SQL. El aprovisionami
 
 ## Flujo y checkpoints
 
-1. Cliente anónimo crea reserva Web; status `pending`; tracking permite consulta pública sin exponer UUID ni PII adicional.
-2. Admin asigna Engineer.
-3. Engineer Android consulta reserva asignada; registra levantamiento, previsión y cotización preliminar.
-4. Admin asigna Operator; Operator registra consumo real según permisos.
-5. Engineer responsable cierra reserva con snapshot FX nuevo; backend crea exactamente un `customer_charge`, status `completed`.
-6. Registrar pagos parcial y final con `operation_key` estable; saldo final cero.
-7. Repetir pago con misma clave: sin duplicado. Confirmar estado operativo no cambia al pagar.
+1. Playwright crea reserva pública desde formulario Web; comprueba `pending`, tracking y seguimiento.
+2. Playwright autentica Admin/Engineer/Operator separados y asigna Engineer mediante RPC administrativa.
+3. Engineer guarda estado `confirmed`, levantamiento técnico, previsión versionada y cotización preliminar con snapshot FX.
+4. Engineer pasa a `in_progress` y asigna Operator; Operator registra consumo real vía RPC.
+5. Engineer responsable ejecuta cierre con snapshot FX nuevo; backend crea exactamente un `customer_charge`, status `completed`.
+6. Admin registra pagos parcial y final con `operation_key` estable; saldo final cero.
+7. Repetir cierre y pago con mismas claves: sin duplicados. Confirmar estado operativo no cambia al pagar.
+
+Playwright maneja formulario/seguimiento en navegador y ejecuta operaciones autenticadas mediante RPC Supabase. Android instrumentation ejecuta ciclo on-device con Supabase Kotlin SDK y tres sesiones Auth; no utiliza `service_role`. Ambos recorridos usan misma DB local y mismo set de usuarios/producto.
 
 ## Paridad
 
@@ -33,15 +35,16 @@ Comparar entre ejecuciones Web y Android: status/assignment, survey, quotation J
 
 ## Evidencia requerida
 
-- JUnit/Vitest/Playwright y Android instrumentation XML.
-- JSON de checkpoints por plataforma con `fixtureSet`, `contractVersion`, IDs, importes, snapshots, status y claves de idempotencia.
-- Diff de paridad generado desde checkpoints.
+- Reporte Playwright, Android instrumentation XML y logcat con ID de reserva Android.
+- JSON de checkpoints generado desde DB, no desde estado esperado en memoria.
+- Comparador Web/Android exige misma versión, asignaciones, levantamiento, importes, snapshots FX, cierre, pagos e invariantes; UUID de reserva se valida pero se excluye porque cada plataforma crea reserva independiente.
+- Workflow manual `Solux Web + Android lifecycle parity E2E` ejecuta ambos recorridos contra misma DB local y publica diff/evidencias.
 - Capturas UI solo como evidencia complementaria; no sustituyen verificaciones DB.
 
 ## Límites de seguridad
 
 - Solo Supabase local descartable; no staging ni producción.
 - No enviar WhatsApp ni ejecutar pasarela real. Registro de pagos es contable.
-- No usar `service_role` desde navegador o Android. Aprovisionamiento privilegiado exclusivamente en proceso local de test.
+- `service_role` solo en seeder/collector Node del runner local; nunca en navegador, APK o Android instrumentation.
 - No modificar estados terminales ni borrar datos fuera de la base local.
 - La API de tasas externa queda fuera del test: usar snapshot fijo del contrato.
