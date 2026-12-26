@@ -104,7 +104,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
     p_notes: 'Consumo real E2E'
   });
 
-  await rpc(engineer, 'close_reservation_job', {
+  const closeoutArgs = {
     p_operation_key: 'e2e-p0-closeout-web-0001',
     p_reservation_id: reservation.id,
     p_labor_charge: 60,
@@ -114,7 +114,9 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
     p_exchange_rate: 400,
     p_exchange_rate_at: new Date(Date.now() - 60_000).toISOString(),
     p_exchange_rate_source: 'DIRECTORIO_CUBANO'
-  });
+  };
+  await rpc(engineer, 'close_reservation_job', closeoutArgs);
+  await rpc(engineer, 'close_reservation_job', closeoutArgs);
   const { data: charge, error: chargeError } = await admin.from('financial_operations')
     .select('id,amount').eq('reservation_id', reservation.id)
     .eq('operation_type', 'customer_charge').single();
