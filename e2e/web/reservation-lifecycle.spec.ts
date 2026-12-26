@@ -64,15 +64,15 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
   await rpc(engineer, 'admin_save_business_estimate_v2', {
     p_reservation_id: reservation.id,
     p_labor: {
-      id: crypto.randomUUID(), panel_count: 1, panel_installation_amount: 50,
+      id: crypto.randomUUID(), panel_count: 1, panel_installation_amount: contract.estimate.laborUsd,
       base_installation_amount: 0, roof_adjustment_percent: 0, roof_adjustment_amount: 0,
       backup_installation_power_kw: null, backup_installation_amount: 0, grounding_amount: 0,
-      calculated_cost: 50, original_amount: 50, discount_amount: 0, final_amount: 50,
+      calculated_cost: contract.estimate.laborUsd, original_amount: contract.estimate.laborUsd, discount_amount: 0, final_amount: contract.estimate.laborUsd,
       policy_version: 'e2e-v1', created_by: engineerId
     },
     p_consumables: [{
       id: estimateId, product_id: fixtures.consumableProductId, description: 'E2E Cable Solar',
-      quantity: 1, unit: 'rollo', estimated_unit_cost: 800, notes: 'Previsión determinista'
+      quantity: 1, unit: 'rollo', estimated_unit_cost: contract.estimate.consumablesCup, notes: 'Previsión determinista'
     }],
     p_customer_materials: [],
     p_operation_key: `e2e-p0-business-estimate-web-${reservation.id}`,
@@ -84,10 +84,10 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
     p_reservation_id: reservation.id,
     p_quotation_data: {
       schema_version: 1, reservation_id: reservation.id,
-      labor_amount: '50.00', labor_currency: 'USD',
-      exchange_rate: '400.0000', exchange_rate_at: exchangeRateAt,
+      labor_amount: contract.estimate.laborUsd.toFixed(2), labor_currency: 'USD',
+      exchange_rate: contract.clock.cupPerUsd.toFixed(4), exchange_rate_at: exchangeRateAt,
       exchange_rate_source: 'DIRECTORIO_CUBANO',
-      lines: [{ product_id: fixtures.consumableProductId, description: 'E2E Cable Solar', quantity: 1, unit: 'rollo', unit_price: 800, currency: 'CUP', notes: '' }]
+      lines: [{ product_id: fixtures.consumableProductId, description: 'E2E Cable Solar', quantity: 1, unit: 'rollo', unit_price: contract.estimate.consumablesCup, currency: 'CUP', notes: '' }]
     },
     p_includes_breakdown: true,
     p_recipient: fixture.customerEmail
@@ -107,12 +107,12 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
   const closeoutArgs = {
     p_operation_key: `e2e-p0-closeout-web-${reservation.id}`,
     p_reservation_id: reservation.id,
-    p_labor_charge: 60,
-    p_other_charge: 5,
+    p_labor_charge: contract.closeout.laborChargeUsd,
+    p_other_charge: contract.closeout.otherChargeUsd,
     p_notes: 'Cierre E2E Web',
     p_confirm_materials: true,
-    p_exchange_rate: 400,
-    p_exchange_rate_at: new Date(Date.now() - 60_000).toISOString(),
+    p_exchange_rate: contract.clock.cupPerUsd,
+    p_exchange_rate_at: new Date(Date.now() + contract.clock.exchangeRateAtOffsetSeconds * 1000).toISOString(),
     p_exchange_rate_source: 'DIRECTORIO_CUBANO'
   };
   await rpc(engineer, 'close_reservation_job', closeoutArgs);
