@@ -61,7 +61,8 @@ const checkpoint = {
     laborUsd: Number(Number(quotationData.labor_amount).toFixed(2)),
     totalUsd: Number((quotationMaterialsCup / Number(quotationData.exchange_rate) + Number(quotationData.labor_amount)).toFixed(2)),
     exchangeRate: Number(quotationData.exchange_rate),
-    exchangeRateSource: quotationData.exchange_rate_source
+    exchangeRateSource: quotationData.exchange_rate_source,
+    exchangeRateAt: quotationData.exchange_rate_at
   },
   materials: {
     count: materials.length,
@@ -71,6 +72,8 @@ const checkpoint = {
   closeout: {
     totalChargeUsd: Number(totalChargeUsd.toFixed(2)),
     exchangeRate: Number(closeout.exchange_rate),
+    exchangeRateAt: closeout.exchange_rate_at,
+    exchangeRateSource: closeout.exchange_rate_source,
     customerChargeCount: chargeRows.length,
     closeoutCount: 1
   },
@@ -112,6 +115,13 @@ near(checkpoint.payments.paidUsd, 67.5, 'payments.paidUsd');
 near(checkpoint.payments.balanceUsd, 0, 'payments.balanceUsd');
 if (!checkpoint.assignedEngineerId || !checkpoint.assignedOperatorId) throw new Error('Engineer and Operator assignments must persist');
 if (checkpoint.quotation.exchangeRateSource !== 'DIRECTORIO_CUBANO') throw new Error('Quotation FX source mismatch');
+if (checkpoint.closeout.exchangeRateSource !== 'DIRECTORIO_CUBANO') throw new Error('Closeout FX source mismatch');
+const quotationSnapshotAt = Date.parse(checkpoint.quotation.exchangeRateAt);
+const closeoutSnapshotAt = Date.parse(checkpoint.closeout.exchangeRateAt);
+const now = Date.now();
+if (!Number.isFinite(quotationSnapshotAt) || !Number.isFinite(closeoutSnapshotAt) || quotationSnapshotAt > now || closeoutSnapshotAt > now || now - quotationSnapshotAt > 24 * 60 * 60 * 1000 || now - closeoutSnapshotAt > 24 * 60 * 60 * 1000 || closeoutSnapshotAt <= quotationSnapshotAt) {
+  throw new Error('Quotation and closeout must persist separate, fresh, chronological FX snapshots');
+}
 if (Number(survey.survey_data.panel_count) !== 1) throw new Error('Technical survey fixture mismatch');
 await mkdir('artifacts/e2e', { recursive: true });
 await writeFile(outputPath, JSON.stringify(checkpoint, null, 2));
