@@ -86,6 +86,10 @@ jobs:
       - name: Compare persisted Web and Android state
         run: node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
 
+      - name: Remove ephemeral local Auth credentials
+        if: always()
+        run: rm -f artifacts/e2e/local-fixtures.json
+
       - name: Publish parity evidence
         if: always()
         uses: actions/upload-artifact@v4
