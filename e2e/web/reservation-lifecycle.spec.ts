@@ -79,7 +79,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
     p_expected_version: 0
   });
 
-  const exchangeRateAt = new Date(Date.now() - 60_000).toISOString();
+  const exchangeRateAt = new Date(Date.now() + contract.clock.exchangeRateAtOffsetSeconds * 1000).toISOString();
   await rpc(engineer, 'save_reservation_quotation', {
     p_reservation_id: reservation.id,
     p_quotation_data: {
