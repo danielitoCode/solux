@@ -56,6 +56,7 @@ jobs:
       - name: Provision deterministic operational fixtures
         run: |
           node e2e/support/seed-local.mjs
+          node --input-type=module -e "import fs from 'node:fs'; const f=JSON.parse(fs.readFileSync('artifacts/e2e/local-fixtures.json')); console.log('::add-mask::'+f.password);"
       - name: Generate SvelteKit types
         run: npx svelte-kit sync
 
