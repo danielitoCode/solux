@@ -155,7 +155,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select (
       public.is_reservation_engineer(p_reservation_id)
       or public.is_reservation_operator(p_reservation_id)
@@ -164,7 +164,8 @@ as $
       select 1 from public.reservations r
       where r.id = p_reservation_id and r.status = 'in_progress'
     );
-$;
+$$;
+
 create or replace function public.admin_assign_reservation_engineer(
   p_reservation_id uuid,
   p_engineer_id uuid
