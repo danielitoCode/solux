@@ -1,18 +1,13 @@
-name: Facturador Android E2E
+name: Solux Web + Android lifecycle parity E2E
 
-# Ejecución manual en runner propio con dispositivo Android o emulador ya iniciado.
 on:
   workflow_dispatch:
 
 jobs:
-  instrumented:
-    name: Instrumented tests on Android device
+  parity:
+    name: Playwright + Android instrumentation against one disposable DB
     runs-on: [self-hosted, linux, android]
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: facturador
-
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,29 +18,68 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Verify Android device
+      - name: Install Web and Supabase CLI dependencies
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Start disposable Supabase and reset database
+        run: |
+          supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor
+          supabase db reset
+          eval "$(supabase status -o env)"
+          {
+            echo "API_URL=$API_URL"
+            echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "VITE_SUPABASE_URL=$API_URL"
+            echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "E2E_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "E2E_SUPABASE_ANON_KEY=$ANON_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Provision deterministic operational identities and catalog
+        run: |
+          node e2e/support/seed-local.mjs
+          node --input-type=module -e "import fs from 'node:fs'; const f=JSON.parse(fs.readFileSync('artifacts/e2e/local-fixtures.json')); for (const role of ['admin','engineer','operator']) { console.log('E2E_'+role.toUpperCase()+'_EMAIL='+f.users[role].email); console.log('E2E_'+role.toUpperCase()+'_PASSWORD='+f.users[role].password); } console.log('E2E_CONSUMABLE_PRODUCT_ID='+f.consumableProductId);" >> "$GITHUB_ENV"
+
+      - name: Verify Android device and reverse local Supabase port
         run: |
           adb start-server
-          adb devices
           adb get-state
+          adb reverse tcp:54321 tcp:54321
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Run Playwright public and operational lifecycle
+        run: npm run test:e2e
 
-      - name: Run instrumented tests
-        run: ./gradlew :app:connectedDebugAndroidTest --stacktrace
-        env:
-          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
+      - name: Run complete Android instrumented lifecycle
+        working-directory: facturador
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:connectedDebugAndroidTest --stacktrace
 
-      - name: Publish instrumented test results
+      - name: Collect persisted Android checkpoint
+        run: |
+          mkdir -p artifacts/e2e
+          adb shell run-as com.danielitocode.facturador.debug cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
+          node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
+
+      - name: Compare persisted Web and Android state
+        run: node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
+
+      - name: Publish parity evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: facturador-instrumented-test-results
+          name: solux-web-android-p0-parity-evidence
           path: |
+            artifacts/e2e/
+            artifacts/playwright-report/
+            artifacts/playwright-results/
             facturador/app/build/reports/androidTests/
             facturador/app/build/outputs/androidTest-results/
           if-no-files-found: ignore
