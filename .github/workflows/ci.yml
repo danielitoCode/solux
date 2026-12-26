@@ -56,7 +56,6 @@ jobs:
       - name: Provision deterministic operational fixtures
         run: |
           node e2e/support/seed-local.mjs
-          node --input-type=module -e "import fs from 'node:fs'; const f=JSON.parse(fs.readFileSync('artifacts/e2e/local-fixtures.json')); for (const role of ['admin','engineer','operator']) { console.log('E2E_'+role.toUpperCase()+'_EMAIL='+f.users[role].email); console.log('E2E_'+role.toUpperCase()+'_PASSWORD='+f.users[role].password); } console.log('E2E_CONSUMABLE_PRODUCT_ID='+f.consumableProductId);" >> "$GITHUB_ENV"
       - name: Generate SvelteKit types
         run: npx svelte-kit sync
 
@@ -66,7 +65,7 @@ jobs:
         run: npm run test:e2e
       - name: Remove ephemeral local Auth credentials
         if: always()
-        run: rm -f artifacts/e2e/local-fixtures.json
+        run: rm -f artifacts/e2e/local-fixtures.json facturador/e2e.local.properties
 
       - name: Upload browser evidence
         if: always()
