@@ -163,7 +163,7 @@ class ReservationLifecycleInstrumentedTest {
                         })
                     })
                     put("p_customer_materials", kotlinx.serialization.json.buildJsonArray {})
-                    put("p_operation_key", "e2e-p0-business-estimate-android-v1")
+                    put("p_operation_key", "e2e-p0-business-estimate-android-$reservationId")
                     put("p_expected_version", 0)
                 }
             )
@@ -227,7 +227,7 @@ class ReservationLifecycleInstrumentedTest {
             )
 
             val closeoutArgs = buildJsonObject {
-                put("p_operation_key", "e2e-p0-closeout-android-0001")
+                put("p_operation_key", "e2e-p0-closeout-android-$reservationId")
                 put("p_reservation_id", reservationId)
                 put("p_labor_charge", closeoutFixture.getValue("laborChargeUsd").jsonPrimitive.double)
                 put("p_other_charge", closeoutFixture.getValue("otherChargeUsd").jsonPrimitive.double)
@@ -247,13 +247,13 @@ class ReservationLifecycleInstrumentedTest {
             val chargeId = closeouts.single().getValue("financial_operation_id").toString().trim('"')
 
             val firstPayment = buildJsonObject {
-                put("p_operation_key", paymentFixtures[0].jsonObject.getValue("operationKey").jsonPrimitive.content + "-android")
+                put("p_operation_key", paymentFixtures[0].jsonObject.getValue("operationKey").jsonPrimitive.content + "-android-$reservationId")
                 put("p_charge_operation_id", chargeId)
                 put("p_amount", paymentFixtures[0].jsonObject.getValue("amount").jsonPrimitive.double)
                 put("p_description", "Android partial payment")
             }
             val finalPayment = buildJsonObject {
-                put("p_operation_key", paymentFixtures[1].jsonObject.getValue("operationKey").jsonPrimitive.content + "-android")
+                put("p_operation_key", paymentFixtures[1].jsonObject.getValue("operationKey").jsonPrimitive.content + "-android-$reservationId")
                 put("p_charge_operation_id", chargeId)
                 put("p_amount", paymentFixtures[1].jsonObject.getValue("amount").jsonPrimitive.double)
                 put("p_description", "Android final payment")
