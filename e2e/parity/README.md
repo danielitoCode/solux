@@ -1,20 +1,26 @@
 # Evidencia de paridad
 
-Cada runner publica `artifacts/e2e/<platform>-checkpoint.json`:
+El collector `e2e/support/collect-checkpoint.mjs` genera `artifacts/e2e/<platform>-checkpoint.json` consultando datos persistidos en Supabase local con `service_role` desde Node. No consume objetos esperados en memoria ni expone esa clave a browser/APK.
 
 ```json
 {
   "contractVersion": 1,
   "fixtureSet": "solux-p0-reservation-payment-v1",
   "platform": "web",
-  "reservationId": "UUID",
+  "reservationId": "UUID validado, no comparado entre plataformas",
   "status": "completed",
-  "assignedEngineerId": "UUID",
+  "assignedEngineerId": "UUID compartido",
+  "assignedOperatorId": "UUID compartido",
+  "survey": {"panel_count": 1, "base_count": 1, "roof_type": "CONCRETE"},
   "forecast": {"consumablesCup": 800, "laborUsd": 50, "exchangeRate": 400},
-  "closeout": {"totalChargeUsd": 67.5, "exchangeRate": 400, "customerChargeCount": 1},
+  "quotation": {"materialsCup": 800, "laborUsd": 50, "totalUsd": 52, "exchangeRate": 400},
+  "materials": {"count": 1, "quantity": 1, "costCup": 800},
+  "closeout": {"totalChargeUsd": 67.5, "exchangeRate": 400, "customerChargeCount": 1, "closeoutCount": 1},
   "payments": {"count": 2, "paidUsd": 67.5, "balanceUsd": 0},
   "assertions": {"closeoutCreatedPayment": false, "idempotentReplay": true}
 }
 ```
 
-El comparador excluye `platform`, timestamps no contractuales y metadatos UI. No excluye importes, UUID de fixture, asignación, estado, snapshots FX ni cardinalidad de operaciones. Un checkpoint ausente o de versión distinta falla cerrado.
+El comparador excluye `platform`, `reservationId` y timestamps no contractuales. Exige igualdad de identidades asignadas, levantamiento, previsión, cotización, consumo, cierre, pagos e invariantes. Valida formato no vacío de UUID en cada checkpoint. Diferencias numéricas o filas/cardinalidades fuera del contrato fallan antes de comparar.
+
+Evidencia completa: reporte Playwright, XML Android instrumentation, checkpoint JSON por plataforma y resultado del comparador. Un checkpoint ausente, incompleto o de versión distinta falla cerrado.
