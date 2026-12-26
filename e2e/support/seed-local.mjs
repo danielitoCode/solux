@@ -71,4 +71,14 @@ const output = {
 };
 await mkdir('artifacts/e2e', { recursive: true });
 await writeFile('artifacts/e2e/local-fixtures.json', JSON.stringify(output, null, 2));
+const localProperties = [
+  'e2e_admin_email=' + users.admin.email,
+  'e2e_admin_password=' + password,
+  'e2e_engineer_email=' + users.engineer.email,
+  'e2e_engineer_password=' + password,
+  'e2e_operator_email=' + users.operator.email,
+  'e2e_operator_password=' + password,
+  'e2e_consumable_product_id=' + product.id
+].join('\n') + '\n';
+await writeFile('facturador/e2e.local.properties', localProperties);
 console.log('Local E2E identities and consumable fixture provisioned.');
