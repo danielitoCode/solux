@@ -17,7 +17,7 @@ El collector `e2e/support/collect-checkpoint.mjs` genera `artifacts/e2e/<platfor
   "materials": {"count": 1, "quantity": 1, "costCup": 800},
   "closeout": {"totalChargeUsd": 67.5, "exchangeRate": 400, "customerChargeCount": 1, "closeoutCount": 1},
   "payments": {"count": 2, "paidUsd": 67.5, "balanceUsd": 0},
-  "assertions": {"closeoutCreatedPayment": false, "idempotentReplay": true}
+  "assertions": {"closeoutCreatedPayment": false, "closeoutReplay": true, "idempotentReplay": true}
 }
 ```
 
