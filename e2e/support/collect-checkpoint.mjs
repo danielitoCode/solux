@@ -91,6 +91,20 @@ if (checkpoint.assertions.closeoutCreatedPayment) {
   throw new Error('Payment timestamp predates or equals closeout; cannot prove closeout/payment separation');
 }
 if (!checkpoint.assertions.idempotentReplay) throw new Error('Payment idempotency replay duplicated or missing operation');
+const near = (actual, expected, field) => {
+  if (Math.abs(Number(actual) - expected) > 0.01) throw new Error(`${field}: expected ${expected}, persisted ${actual}`);
+};
+near(checkpoint.forecast.consumablesCup, 800, 'forecast.consumablesCup');
+near(checkpoint.forecast.laborUsd, 50, 'forecast.laborUsd');
+near(checkpoint.quotation.totalUsd, 52, 'quotation.totalUsd');
+near(checkpoint.materials.costCup, 800, 'materials.costCup');
+near(checkpoint.closeout.totalChargeUsd, 67.5, 'closeout.totalChargeUsd');
+near(checkpoint.closeout.exchangeRate, 400, 'closeout.exchangeRate');
+near(checkpoint.payments.paidUsd, 67.5, 'payments.paidUsd');
+near(checkpoint.payments.balanceUsd, 0, 'payments.balanceUsd');
+if (!checkpoint.assignedEngineerId || !checkpoint.assignedOperatorId) throw new Error('Engineer and Operator assignments must persist');
+if (checkpoint.quotation.exchangeRateSource !== 'DIRECTORIO_CUBANO') throw new Error('Quotation FX source mismatch');
+if (Number(survey.survey_data.panel_count) !== 1) throw new Error('Technical survey fixture mismatch');
 await mkdir('artifacts/e2e', { recursive: true });
 await writeFile(outputPath, JSON.stringify(checkpoint, null, 2));
 console.log(`Persisted ${platform} checkpoint: ${outputPath}`);
