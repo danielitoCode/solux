@@ -103,7 +103,10 @@ class BusinessEstimateRepositoryImpl(
             consumables = snapshot.consumables,
             customerMaterials = snapshot.customerMaterials,
             version = snapshot.version
-        )
+        )        check(mutationQueue.resolveConflictForReservation(
+            reservationId,
+            com.danielitocode.facturador.infrastructure.sync.ConflictResolution.USE_REMOTE
+        )) { "No existe mutación en conflicto para la reserva." }
     }
 
     override suspend fun resolveConflictKeepLocal(reservationId: String) {
@@ -121,6 +124,10 @@ class BusinessEstimateRepositoryImpl(
             )
         )
         enqueueSnapshot(reservationId)
+        check(mutationQueue.resolveConflictForReservation(
+            reservationId,
+            com.danielitocode.facturador.infrastructure.sync.ConflictResolution.KEEP_LOCAL
+        )) { "No existe mutación en conflicto para la reserva." }
     }
 
     override fun observeByReservation(reservationId: String): Flow<BusinessEstimate> {
