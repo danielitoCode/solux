@@ -1,6 +1,6 @@
 package com.danielitocode.facturador.infrastructure.sync
 
-import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import com.danielitocode.facturador.infrastructure.network.NetworkStatus
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -16,9 +16,9 @@ import kotlinx.serialization.json.JsonObject
  */
 class MutationQueue(
     private val dao: PendingMutationDao,
-    private val executor: MutationExecutor,
-    private val networkMonitor: NetworkMonitor,
-    private val syncScheduler: SyncScheduler,
+    private val executor: MutationExecution,
+    private val networkMonitor: NetworkStatus,
+    private val syncScheduler: SyncScheduling,
     private val offlineLeaseStore: OfflineLeaseStore
 ) {
 
