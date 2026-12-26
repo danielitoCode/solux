@@ -82,6 +82,8 @@ configurations.configureEach {
 }
 
 android {
+    sourceSets.getByName("androidTest").assets.srcDir("$rootDir/../e2e/contracts")
+
     namespace = "com.danielitocode.facturador"
     compileSdk {
         version = release(37)
