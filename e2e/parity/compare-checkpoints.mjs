@@ -8,7 +8,7 @@ if (!webPath || !androidPath) {
 
 const web = JSON.parse(readFileSync(webPath, 'utf8'));
 const android = JSON.parse(readFileSync(androidPath, 'utf8'));
-const required = ['contractVersion', 'fixtureSet', 'reservationId', 'status', 'assignedEngineerId', 'forecast', 'closeout', 'payments', 'assertions'];
+const required = ['contractVersion', 'fixtureSet', 'reservationId', 'status', 'assignedEngineerId', 'assignedOperatorId', 'survey', 'forecast', 'quotation', 'materials', 'closeout', 'payments', 'assertions'];
 for (const [platform, value] of [['web', web], ['android', android]]) {
   for (const key of required) {
     if (!(key in value)) throw new Error(`${platform} checkpoint missing required field: ${key}`);
@@ -33,7 +33,11 @@ const comparable = value => canonical({
   fixtureSet: value.fixtureSet,
   status: value.status,
   assignedEngineerId: value.assignedEngineerId,
+  assignedOperatorId: value.assignedOperatorId,
+  survey: value.survey,
   forecast: value.forecast,
+  quotation: value.quotation,
+  materials: value.materials,
   closeout: value.closeout,
   payments: value.payments,
   assertions: value.assertions
