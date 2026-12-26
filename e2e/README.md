@@ -29,7 +29,7 @@ Los importes del fixture son contrato de cálculo, no seed SQL. El aprovisionami
 
 ## Paridad
 
-Comparar entre ejecuciones Web y Android: reservation UUID/status/assignment, survey, quotation JSON y snapshot FX, consumos reales, closeout total y snapshot FX, customer_charge, pagos, paid amount y balance. Normalizar timestamps a UTC y decimales a escala de DB antes de comparar.
+Comparar entre ejecuciones Web y Android: status/assignment, survey, quotation JSON y snapshot FX, consumos reales, closeout total y snapshot FX, customer_charge, pagos, paid amount y balance. UUID de reserva puede diferir porque la RPC pública genera UUID en servidor y Android usa UUID cliente; cada checkpoint debe aportar UUID válido, pero comparador omite ese campo. Usar mismo set de identidades y fixture lógico. Normalizar timestamps a UTC y decimales a escala de DB antes de comparar.
 
 ## Evidencia requerida
 
