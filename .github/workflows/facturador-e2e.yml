@@ -13,6 +13,10 @@ on:
       - ".github/workflows/facturador-e2e.yml"
   workflow_dispatch:
 
+concurrency:
+  group: solux-p0-parity-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   parity:
     name: Playwright + Android instrumentation against one disposable DB
