@@ -56,10 +56,18 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
 
-      - name: Publish debug APK
+      - name: Assemble debug instrumentation APK
+        run: ./gradlew :app:assembleDebugAndroidTest --stacktrace
+        working-directory: facturador
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
+
+      - name: Publish debug APKs
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: facturador-debug-apk
-          path: facturador/app/build/outputs/apk/debug/*.apk
+          name: facturador-debug-apks
+          path: |
+            facturador/app/build/outputs/apk/debug/*.apk
+            facturador/app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
