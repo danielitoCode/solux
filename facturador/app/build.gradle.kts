@@ -15,6 +15,13 @@ val localProperties = Properties().apply {
     }
 }
 
+val localE2eProperties = Properties().apply {
+    val file = rootProject.file("e2e.local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
 fun prop(key: String, default: String = ""): String =
     (localProperties.getProperty(key) ?: default).replace("\"", "\\\"")
 
@@ -121,13 +128,13 @@ android {
         val localE2eInstrumentationArgs = mapOf(
             "e2e_supabase_url" to System.getenv("E2E_SUPABASE_URL"),
             "e2e_anon_key" to System.getenv("E2E_SUPABASE_ANON_KEY"),
-            "e2e_admin_email" to System.getenv("E2E_ADMIN_EMAIL"),
-            "e2e_admin_password" to System.getenv("E2E_ADMIN_PASSWORD"),
-            "e2e_engineer_email" to System.getenv("E2E_ENGINEER_EMAIL"),
-            "e2e_engineer_password" to System.getenv("E2E_ENGINEER_PASSWORD"),
-            "e2e_operator_email" to System.getenv("E2E_OPERATOR_EMAIL"),
-            "e2e_operator_password" to System.getenv("E2E_OPERATOR_PASSWORD"),
-            "e2e_consumable_product_id" to System.getenv("E2E_CONSUMABLE_PRODUCT_ID")
+            "e2e_admin_email" to localE2eProperties.getProperty("e2e_admin_email"),
+            "e2e_admin_password" to localE2eProperties.getProperty("e2e_admin_password"),
+            "e2e_engineer_email" to localE2eProperties.getProperty("e2e_engineer_email"),
+            "e2e_engineer_password" to localE2eProperties.getProperty("e2e_engineer_password"),
+            "e2e_operator_email" to localE2eProperties.getProperty("e2e_operator_email"),
+            "e2e_operator_password" to localE2eProperties.getProperty("e2e_operator_password"),
+            "e2e_consumable_product_id" to localE2eProperties.getProperty("e2e_consumable_product_id")
         )
         localE2eInstrumentationArgs.forEach { (key, value) ->
             if (!value.isNullOrBlank()) {
