@@ -1,8 +1,0 @@
-{
-  "users": {
-    "admin": {"id": "provided-by-seeder", "email": "e2e.admin@solux.invalid", "password": "provided-by-seeder"},
-    "engineer": {"id": "provided-by-seeder", "email": "e2e.engineer@solux.invalid", "password": "provided-by-seeder"},
-    "operator": {"id": "provided-by-seeder", "email": "e2e.operator@solux.invalid", "password": "provided-by-seeder"}
-  },
-  "consumableProductId": "provided-by-seeder"
-}
