@@ -54,6 +54,7 @@ const checkpoint = {
   forecast: {
     consumablesCup: Number(forecastCup.toFixed(2)),
     laborUsd: Number(laborUsd.toFixed(2)),
+    totalUsd: Number((forecastCup / Number(quotationData.exchange_rate) + laborUsd).toFixed(2)),
     exchangeRate: Number(quotationData.exchange_rate)
   },
   quotation: {
@@ -102,6 +103,7 @@ const near = (actual, expected, field) => {
 };
 near(checkpoint.forecast.consumablesCup, 800, 'forecast.consumablesCup');
 near(checkpoint.forecast.laborUsd, 50, 'forecast.laborUsd');
+near(checkpoint.forecast.totalUsd, 52, 'forecast.totalUsd');
 near(checkpoint.forecast.exchangeRate, 400, 'forecast.exchangeRate');
 near(checkpoint.quotation.totalUsd, 52, 'quotation.totalUsd');
 near(checkpoint.quotation.exchangeRate, 400, 'quotation.exchangeRate');
