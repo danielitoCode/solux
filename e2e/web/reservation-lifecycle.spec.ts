@@ -75,7 +75,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
       quantity: 1, unit: 'rollo', estimated_unit_cost: 800, notes: 'Previsión determinista'
     }],
     p_customer_materials: [],
-    p_operation_key: 'e2e-p0-business-estimate-web-v1',
+    p_operation_key: `e2e-p0-business-estimate-web-${reservation.id}`,
     p_expected_version: 0
   });
 
@@ -105,7 +105,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
   });
 
   const closeoutArgs = {
-    p_operation_key: 'e2e-p0-closeout-web-0001',
+    p_operation_key: `e2e-p0-closeout-web-${reservation.id}`,
     p_reservation_id: reservation.id,
     p_labor_charge: 60,
     p_other_charge: 5,
@@ -123,11 +123,11 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
   if (chargeError) throw chargeError;
 
   await rpc(adminClient, 'record_customer_payment', {
-    p_operation_key: contract.payments[0].operationKey,
+    p_operation_key: `${contract.payments[0].operationKey}-web-${reservation.id}`,
     p_charge_operation_id: charge.id, p_amount: 30, p_description: 'Pago parcial E2E'
   });
   await rpc(adminClient, 'record_customer_payment', {
-    p_operation_key: contract.payments[1].operationKey,
+    p_operation_key: `${contract.payments[1].operationKey}-web-${reservation.id}`,
     p_charge_operation_id: charge.id, p_amount: 37.5, p_description: 'Pago final E2E'
   });
   await rpc(adminClient, 'record_customer_payment', {
