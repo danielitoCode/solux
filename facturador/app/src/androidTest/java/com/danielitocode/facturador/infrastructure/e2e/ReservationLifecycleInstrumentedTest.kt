@@ -12,7 +12,12 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -22,7 +27,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -44,6 +48,16 @@ class ReservationLifecycleInstrumentedTest {
         )
         val missing = keys.filter { args.getString(it).isNullOrBlank() }
         assumeTrue("Missing local E2E args: ${missing.joinToString()}", missing.isEmpty())
+
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val contractText = context.assets.open("reservation-lifecycle.v1.json").bufferedReader().use { it.readText() }
+        val contract = Json.parseToJsonElement(contractText).jsonObject
+        val reservationFixture = contract.getValue("reservation").jsonObject
+        val surveyFixture = contract.getValue("survey").jsonObject
+        val estimateFixture = contract.getValue("estimate").jsonObject
+        val closeoutFixture = contract.getValue("closeout").jsonObject
+        val paymentFixtures = contract.getValue("payments").jsonArray
+        val cupPerUsd = contract.getValue("clock").jsonObject.getValue("cupPerUsd").jsonPrimitive.double
 
         val url = requireNotNull(args.getString("e2e_supabase_url"))
         require(url.startsWith("http://127.0.0.1:") || url.startsWith("http://10.0.2.2:")) {
@@ -77,14 +91,14 @@ class ReservationLifecycleInstrumentedTest {
                 function = "admin_create_reservation",
                 parameters = buildJsonObject {
                     put("p_id", reservationId)
-                    put("p_customer_name", "SOLUX Android E2E")
+                    put("p_customer_name", reservationFixture.getValue("customerName").jsonPrimitive.content)
                     put("p_customer_email", customerEmail)
-                    put("p_customer_phone", "+15550001002")
-                    put("p_service_category", "solar_panels")
-                    put("p_preferred_date", LocalDate.now().plusDays(7).toString())
-                    put("p_preferred_time_slot", "morning")
-                    put("p_address", "Android E2E local fixture")
-                    put("p_notes", "Engineer on-site creation")
+                    put("p_customer_phone", reservationFixture.getValue("customerPhone").jsonPrimitive.content)
+                    put("p_service_category", reservationFixture.getValue("serviceCategory").jsonPrimitive.content)
+                    put("p_preferred_date", reservationFixture.getValue("preferredDate").jsonPrimitive.content)
+                    put("p_preferred_time_slot", reservationFixture.getValue("preferredTimeSlot").jsonPrimitive.content)
+                    put("p_address", reservationFixture.getValue("address").jsonPrimitive.content)
+                    put("p_notes", reservationFixture.getValue("notes").jsonPrimitive.content)
                 }
             )
             val created = engineer.from("reservations").select {
@@ -105,10 +119,10 @@ class ReservationLifecycleInstrumentedTest {
                 parameters = buildJsonObject {
                     put("p_reservation_id", reservationId)
                     put("p_survey_data", buildJsonObject {
-                        put("panel_count", 1)
-                        put("base_count", 1)
-                        put("roof_type", "CONCRETE")
-                        put("welding_required", false)
+                        put("panel_count", surveyFixture.getValue("panel_count").jsonPrimitive.int)
+                        put("base_count", surveyFixture.getValue("base_count").jsonPrimitive.int)
+                        put("roof_type", surveyFixture.getValue("roof_type").jsonPrimitive.content)
+                        put("welding_required", surveyFixture.getValue("welding_required").jsonPrimitive.content.toBoolean())
                         put("support_beam", JsonNull)
                     })
                 }
@@ -122,17 +136,17 @@ class ReservationLifecycleInstrumentedTest {
                     put("p_labor", buildJsonObject {
                         put("id", UUID.randomUUID().toString())
                         put("panel_count", 1)
-                        put("panel_installation_amount", 50)
+                        put("panel_installation_amount", estimateFixture.getValue("laborUsd").jsonPrimitive.double)
                         put("base_installation_amount", 0)
                         put("roof_adjustment_percent", 0)
                         put("roof_adjustment_amount", 0)
                         put("backup_installation_power_kw", JsonNull)
                         put("backup_installation_amount", 0)
                         put("grounding_amount", 0)
-                        put("calculated_cost", 50)
-                        put("original_amount", 50)
+                        put("calculated_cost", estimateFixture.getValue("laborUsd").jsonPrimitive.double)
+                        put("original_amount", estimateFixture.getValue("laborUsd").jsonPrimitive.double)
                         put("discount_amount", 0)
-                        put("final_amount", 50)
+                        put("final_amount", estimateFixture.getValue("laborUsd").jsonPrimitive.double)
                         put("policy_version", "e2e-v1")
                         put("created_by", engineerId)
                     })
@@ -143,7 +157,7 @@ class ReservationLifecycleInstrumentedTest {
                             put("description", "E2E Cable Solar")
                             put("quantity", 1)
                             put("unit", "rollo")
-                            put("estimated_unit_cost", 800)
+                            put("estimated_unit_cost", estimateFixture.getValue("consumablesCup").jsonPrimitive.double)
                             put("notes", "Forecast Android")
                         })
                     })
@@ -161,9 +175,9 @@ class ReservationLifecycleInstrumentedTest {
                     put("p_quotation_data", buildJsonObject {
                         put("schema_version", 1)
                         put("reservation_id", reservationId)
-                        put("labor_amount", "50.00")
+                        put("labor_amount", estimateFixture.getValue("laborUsd").jsonPrimitive.double.toString())
                         put("labor_currency", "USD")
-                        put("exchange_rate", "400.0000")
+                        put("exchange_rate", cupPerUsd.toString())
                         put("exchange_rate_at", quotationAt)
                         put("exchange_rate_source", "DIRECTORIO_CUBANO")
                         put("lines", kotlinx.serialization.json.buildJsonArray {
@@ -172,7 +186,7 @@ class ReservationLifecycleInstrumentedTest {
                                 put("description", "E2E Cable Solar")
                                 put("quantity", 1)
                                 put("unit", "rollo")
-                                put("unit_price", 800)
+                                put("unit_price", estimateFixture.getValue("consumablesCup").jsonPrimitive.double)
                                 put("currency", "CUP")
                                 put("notes", "")
                             })
@@ -204,7 +218,7 @@ class ReservationLifecycleInstrumentedTest {
                     put("p_reservation_id", reservationId)
                     put("p_product_id", productId)
                     put("p_quantity", 1)
-                    put("p_unit_cost", 800)
+                    put("p_unit_cost", estimateFixture.getValue("consumablesCup").jsonPrimitive.double)
                     put("p_adjustment_type", "none")
                     put("p_adjustment_percent", 0)
                     put("p_notes", "Actual consumption Android")
@@ -214,11 +228,11 @@ class ReservationLifecycleInstrumentedTest {
             val closeoutArgs = buildJsonObject {
                 put("p_operation_key", "e2e-p0-closeout-android-0001")
                 put("p_reservation_id", reservationId)
-                put("p_labor_charge", 60)
-                put("p_other_charge", 5)
+                put("p_labor_charge", closeoutFixture.getValue("laborChargeUsd").jsonPrimitive.double)
+                put("p_other_charge", closeoutFixture.getValue("otherChargeUsd").jsonPrimitive.double)
                 put("p_notes", "Android E2E closeout")
                 put("p_confirm_materials", true)
-                put("p_exchange_rate", 400)
+                put("p_exchange_rate", cupPerUsd)
                 put("p_exchange_rate_at", Instant.now().minusSeconds(60).toString())
                 put("p_exchange_rate_source", "DIRECTORIO_CUBANO")
             }
@@ -232,15 +246,15 @@ class ReservationLifecycleInstrumentedTest {
             val chargeId = closeouts.single().getValue("financial_operation_id").toString().trim('"')
 
             val firstPayment = buildJsonObject {
-                put("p_operation_key", "e2e-p0-payment-android-partial-0001")
+                put("p_operation_key", paymentFixtures[0].jsonObject.getValue("operationKey").jsonPrimitive.content + "-android")
                 put("p_charge_operation_id", chargeId)
-                put("p_amount", 30)
+                put("p_amount", paymentFixtures[0].jsonObject.getValue("amount").jsonPrimitive.double)
                 put("p_description", "Android partial payment")
             }
             val finalPayment = buildJsonObject {
-                put("p_operation_key", "e2e-p0-payment-android-final-0002")
+                put("p_operation_key", paymentFixtures[1].jsonObject.getValue("operationKey").jsonPrimitive.content + "-android")
                 put("p_charge_operation_id", chargeId)
-                put("p_amount", 37.5)
+                put("p_amount", paymentFixtures[1].jsonObject.getValue("amount").jsonPrimitive.double)
                 put("p_description", "Android final payment")
             }
             admin.postgrest.rpc(function = "record_customer_payment", parameters = firstPayment)
