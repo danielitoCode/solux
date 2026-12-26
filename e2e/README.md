@@ -13,7 +13,7 @@ Web y Android deben validar los mismos resultados persistidos en Supabase. No se
 - Consumibles: 800 CUP previstos; mano de obra prevista: 50 USD.
 - Cierre: 1.000 CUP cargo consumibles, 60 USD mano de obra, 5 USD otros; total esperado: 67,50 USD.
 - Pagos: 30 USD + 37,50 USD; saldo final 0 USD.
-- Identidades y UUID reservados para E2E. Correos bajo `.invalid`; nunca usar cuentas reales.
+- Identidades lógicas y correos bajo `.invalid`; el seeder crea UUID Auth/producto al iniciar DB. Cada plataforma genera UUID de reserva independiente; collector los registra y valida. Nunca usar cuentas reales.
 
 Los importes del fixture son contrato de cálculo, no seed SQL. El aprovisionamiento debe crear identidades Auth y grants en Supabase local desechable. No reutilizar fixture en staging/producción.
 
