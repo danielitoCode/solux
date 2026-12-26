@@ -1,11 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const url = process.env.API_URL ?? process.env.SUPABASE_URL;
 const serviceKey = process.env.SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !serviceKey) throw new Error('Local Supabase API_URL and SERVICE_ROLE_KEY are required');
 
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const contract = JSON.parse(await readFile('e2e/contracts/reservation-lifecycle.v1.json', 'utf8'));
 const password = process.env.E2E_TEST_PASSWORD ?? 'Solux-E2E-Local-Only-2026!';
 const users = {
   admin: { email: 'e2e.admin@solux.invalid', full_name: 'SOLUX E2E Admin', role: 'admin', operational_role: null },
@@ -53,8 +54,8 @@ const { data: product, error: productError } = await admin.from('consumable_prod
     category: 'E2E',
     unit: 'rollo',
     description: 'Fixture exclusivo de DB local descartable',
-    default_cost: 800,
-    default_markup_percent: 25,
+    default_cost: contract.estimate.consumablesCup,
+    default_markup_percent: (contract.closeout.consumablesChargeCup / contract.closeout.consumablesCostCup - 1) * 100,
     is_active: true
   })
   .select('id')
