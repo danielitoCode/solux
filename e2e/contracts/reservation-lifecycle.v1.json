@@ -1,0 +1,90 @@
+{
+  "contractVersion": 1,
+  "fixtureSet": "solux-p0-reservation-payment-v1",
+  "clock": {
+    "now": "2026-01-15T15:00:00.000Z",
+    "reservationDate": "2026-01-20",
+    "exchangeRateAt": "2026-01-15T14:00:00.000Z",
+    "exchangeRateSource": "DIRECTORIO_CUBANO",
+    "cupPerUsd": 400.0
+  },
+  "identities": {
+    "publicCustomer": {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "email": "e2e.customer@solux.invalid",
+      "name": "E2E Customer"
+    },
+    "admin": {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "email": "e2e.admin@solux.invalid",
+      "role": "admin"
+    },
+    "engineer": {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "email": "e2e.engineer@solux.invalid",
+      "role": "engineer"
+    },
+    "operator": {
+      "id": "10000000-0000-4000-8000-000000000004",
+      "email": "e2e.operator@solux.invalid",
+      "role": "operator"
+    }
+  },
+  "reservation": {
+    "id": "20000000-0000-4000-8000-000000000001",
+    "customerName": "E2E Customer",
+    "customerEmail": "e2e.customer@solux.invalid",
+    "customerPhone": "+15550001001",
+    "serviceCategory": "Instalación",
+    "preferredDate": "2026-01-20",
+    "preferredTimeSlot": "morning",
+    "address": "100 Test Street, Dallas, TX",
+    "notes": "Fixture determinista P0",
+    "initialStatus": "pending",
+    "trackingCode": "E2EP0FIXTURE01"
+  },
+  "estimate": {
+    "consumablesCup": 800.0,
+    "laborUsd": 50.0,
+    "expectedConsumablesUsd": 2.0,
+    "expectedTotalUsd": 52.0
+  },
+  "closeout": {
+    "consumablesCostCup": 800.0,
+    "consumablesChargeCup": 1000.0,
+    "laborChargeUsd": 60.0,
+    "otherChargeUsd": 5.0,
+    "expectedConsumablesChargeUsd": 2.5,
+    "expectedTotalChargeUsd": 67.5,
+    "expectedStatus": "completed",
+    "createsCustomerCharge": true,
+    "createsCustomerPayment": false
+  },
+  "payments": [
+    {
+      "operationKey": "e2e-p0-payment-partial-0001",
+      "amount": 30.0,
+      "currency": "USD",
+      "expectedPaidAfter": 30.0,
+      "expectedBalanceAfter": 37.5
+    },
+    {
+      "operationKey": "e2e-p0-payment-final-0002",
+      "amount": 37.5,
+      "currency": "USD",
+      "expectedPaidAfter": 67.5,
+      "expectedBalanceAfter": 0.0
+    }
+  ],
+  "invariants": [
+    "Web public creation starts pending and exposes tracking code without exposing reservation UUID.",
+    "Android creation is an Engineer on-site flow; it is not a customer self-service flow.",
+    "Engineer-created reservation is assigned to the creating Engineer.",
+    "Forecast and closeout use independent immutable exchange-rate snapshots.",
+    "Saving survey, forecast or quotation does not advance operational status.",
+    "Closeout creates one customer_charge and never creates customer_payment.",
+    "Payments are independent financial operations and do not mutate reservation status.",
+    "Replaying the same operation key does not duplicate financial operations.",
+    "Web and Android parity compares persisted backend values, not identical UI journeys."
+  ]
+}
