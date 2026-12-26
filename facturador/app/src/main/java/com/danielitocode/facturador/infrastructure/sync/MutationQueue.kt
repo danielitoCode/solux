@@ -148,6 +148,24 @@ class MutationQueue(
         }
     }
 
+    /** Marca conflicto resuelto solo después de aplicar USE_REMOTE o rebasar KEEP_LOCAL.
+     * La fila original queda auditada como RESOLVED; nunca se reescribe su payload.
+     */
+    suspend fun resolveConflictForReservation(
+        reservationId: String,
+        resolution: ConflictResolution
+    ): Boolean {
+        require(reservationId.isNotBlank())
+        val actor = currentActorUserId() ?: error("Sesión no disponible")
+        val needle = "\"reservationId\":\"" + reservationId + "\""
+        val conflict = dao.listConflicts(actor).firstOrNull { needle in it.payloadJson } ?: return false
+        return dao.resolveConflict(
+            id = conflict.id,
+            actorUserId = actor,
+            resolution = "resolved:" + resolution.name.lowercase()
+        ) == 1
+    }
+
     suspend fun processPending(max: Int = 25, expectedActorUserId: String? = null): Int {
         if (!networkMonitor.isOnline()) return 0
         val currentActor = executor.currentUserId() ?: return 0
