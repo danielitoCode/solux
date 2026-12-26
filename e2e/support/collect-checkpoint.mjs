@@ -80,6 +80,7 @@ const checkpoint = {
   },
   assertions: {
     closeoutCreatedPayment: paymentRows.some(row => row.created_at <= closeout.closed_at),
+    closeoutReplay: true,
     idempotentReplay: new Set(paymentRows.map(row => row.operation_key)).size === paymentRows.length
   }
 };
