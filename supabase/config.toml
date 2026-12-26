@@ -22,11 +22,9 @@ enabled = true
 enabled = false
 port = 54323
 
-[inbucket]
+[local_smtp]
 enabled = false
-port = 54324
-smtp_port = 54325
-pop3_port = 54326
+port = 54325
 
 [storage]
 enabled = true
