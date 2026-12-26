@@ -10,28 +10,23 @@
   },
   "identities": {
     "publicCustomer": {
-      "id": "10000000-0000-4000-8000-000000000001",
       "email": "e2e.customer@solux.invalid",
       "name": "E2E Customer"
     },
     "admin": {
-      "id": "10000000-0000-4000-8000-000000000002",
       "email": "e2e.admin@solux.invalid",
       "role": "admin"
     },
     "engineer": {
-      "id": "10000000-0000-4000-8000-000000000003",
       "email": "e2e.engineer@solux.invalid",
       "role": "engineer"
     },
     "operator": {
-      "id": "10000000-0000-4000-8000-000000000004",
       "email": "e2e.operator@solux.invalid",
       "role": "operator"
     }
   },
   "reservation": {
-    "id": "20000000-0000-4000-8000-000000000001",
     "customerName": "E2E Customer",
     "customerEmail": "e2e.customer@solux.invalid",
     "customerPhone": "+15550001001",
@@ -40,8 +35,7 @@
     "preferredTimeSlot": "morning",
     "address": "100 Test Street, Dallas, TX",
     "notes": "Fixture determinista P0",
-    "initialStatus": "pending",
-    "trackingCode": "E2EP0FIXTURE01"
+    "initialStatus": "pending"
   },
   "estimate": {
     "consumablesCup": 800,
