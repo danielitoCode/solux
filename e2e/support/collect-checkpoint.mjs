@@ -30,6 +30,7 @@ const laborRows = await one('labor_estimates');
 const estimateRows = await one('reservation_consumable_estimates');
 const quotation = await requiredOne('reservation_quotations');
 const materials = await one('reservation_materials');
+const closeoutRowsCount = (await one('job_closeouts')).length;
 const closeout = await requiredOne('job_closeouts');
 const operations = await one('financial_operations');
 const chargeRows = operations.filter(row => row.operation_type === 'customer_charge' && row.status === 'posted');
@@ -80,7 +81,7 @@ const checkpoint = {
   },
   assertions: {
     closeoutCreatedPayment: paymentRows.some(row => row.created_at <= closeout.closed_at),
-    closeoutReplay: true,
+    closeoutReplay: closeout.reservation_id === reservationId && closeoutRowsCount === 1,
     idempotentReplay: new Set(paymentRows.map(row => row.operation_key)).size === paymentRows.length
   }
 };
