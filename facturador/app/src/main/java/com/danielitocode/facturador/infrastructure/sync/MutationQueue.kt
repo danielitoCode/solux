@@ -212,6 +212,9 @@ class MutationQueue(
                     attempts = item.attempts + 1,
                     lastError = error.take(500)
                 )
+                // Un conflicto rompe la secuencia: no ejecutar snapshots posteriores
+                // sobre una base remota cuyo estado ya diverge del estado local.
+                if (status == MutationStatus.CONFLICT) return done
             }
         }
         return done
