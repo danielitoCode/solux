@@ -99,10 +99,15 @@ const near = (actual, expected, field) => {
 };
 near(checkpoint.forecast.consumablesCup, 800, 'forecast.consumablesCup');
 near(checkpoint.forecast.laborUsd, 50, 'forecast.laborUsd');
+near(checkpoint.forecast.exchangeRate, 400, 'forecast.exchangeRate');
 near(checkpoint.quotation.totalUsd, 52, 'quotation.totalUsd');
+near(checkpoint.quotation.exchangeRate, 400, 'quotation.exchangeRate');
 near(checkpoint.materials.costCup, 800, 'materials.costCup');
 near(checkpoint.closeout.totalChargeUsd, 67.5, 'closeout.totalChargeUsd');
 near(checkpoint.closeout.exchangeRate, 400, 'closeout.exchangeRate');
+near(checkpoint.closeout.customerChargeCount, 1, 'closeout.customerChargeCount');
+near(checkpoint.closeout.closeoutCount, 1, 'closeout.closeoutCount');
+near(checkpoint.payments.count, 2, 'payments.count');
 near(checkpoint.payments.paidUsd, 67.5, 'payments.paidUsd');
 near(checkpoint.payments.balanceUsd, 0, 'payments.balanceUsd');
 if (!checkpoint.assignedEngineerId || !checkpoint.assignedOperatorId) throw new Error('Engineer and Operator assignments must persist');
