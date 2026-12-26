@@ -23,6 +23,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
+interface MutationExecution {
+    suspend fun currentUserId(): String?
+    suspend fun execute(type: String, payloadJson: String, expectedActorUserId: String): Result<Unit>
+}
+
 /**
  * Ejecuta mutaciones pendientes contra Supabase usando los remote datasources existentes.
  */
@@ -36,11 +41,11 @@ class MutationExecutor(
     private val technicalSurveyRemote: ReservationTechnicalSurveyRemoteDataSource,
     private val cacheCleaner: UserScopedCacheCleaner,
     private val json: Json = Json { ignoreUnknownKeys = true }
-) {
+) : MutationExecution {
 
-    suspend fun currentUserId(): String? = reservationRemote.currentUserId()
+    override suspend fun currentUserId(): String? = reservationRemote.currentUserId()
 
-    suspend fun execute(
+    override suspend fun execute(
         type: String,
         payloadJson: String,
         expectedActorUserId: String
