@@ -100,7 +100,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
   });
   await rpc(operator, 'add_reservation_material', {
     p_reservation_id: reservation.id, p_product_id: fixtures.consumableProductId,
-    p_quantity: 1, p_unit_cost: 800, p_adjustment_type: 'none', p_adjustment_percent: 0,
+    p_quantity: 1, p_unit_cost: contract.estimate.consumablesCup, p_adjustment_type: 'none', p_adjustment_percent: 0,
     p_notes: 'Consumo real E2E'
   });
 
