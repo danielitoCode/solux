@@ -23,7 +23,12 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Web and Supabase CLI dependencies
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install Web dependencies and Chromium
         run: |
           npm install
           npx playwright install --with-deps chromium
