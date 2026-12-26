@@ -20,7 +20,7 @@ concurrency:
 jobs:
   parity:
     name: Playwright + Android instrumentation against one disposable DB
-    runs-on: [self-hosted, linux, android]
+    runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
       - name: Checkout
@@ -69,29 +69,27 @@ jobs:
       - name: Generate SvelteKit types
         run: npx svelte-kit sync
 
-      - name: Verify Android device and reverse local Supabase port
-        run: |
-          adb start-server
-          adb get-state
-          adb reverse tcp:54321 tcp:54321
-
       - name: Run Playwright public and operational lifecycle
         run: npm run test:e2e
 
-      - name: Run complete Android instrumented lifecycle
-        working-directory: facturador
-        run: |
-          chmod +x gradlew
-          ./gradlew :app:connectedDebugAndroidTest --stacktrace
-
-      - name: Collect persisted Android checkpoint
-        run: |
-          mkdir -p artifacts/e2e
-          adb shell run-as com.danielitocode.facturador.debug cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
-          node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
-
-      - name: Compare persisted Web and Android state
-        run: node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
+      - name: Run Android instrumented lifecycle and compare persisted state
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb reverse tcp:54321 tcp:54321
+            cd facturador
+            chmod +x gradlew
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace
+            cd ..
+            adb shell run-as com.danielitocode.facturador.debug cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
+            node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
+            node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
 
       - name: Remove ephemeral local Auth credentials
         if: always()
