@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonObject
@@ -58,7 +59,9 @@ class ReservationLifecycleInstrumentedTest {
         val estimateFixture = contract.getValue("estimate").jsonObject
         val closeoutFixture = contract.getValue("closeout").jsonObject
         val paymentFixtures = contract.getValue("payments").jsonArray
-        val cupPerUsd = contract.getValue("clock").jsonObject.getValue("cupPerUsd").jsonPrimitive.double
+        val clockFixture = contract.getValue("clock").jsonObject
+        val cupPerUsd = clockFixture.getValue("cupPerUsd").jsonPrimitive.double
+        val exchangeRateAtOffsetSeconds = clockFixture.getValue("exchangeRateAtOffsetSeconds").jsonPrimitive.long
 
         val url = requireNotNull(args.getString("e2e_supabase_url"))
         require(url.startsWith("http://127.0.0.1:") || url.startsWith("http://10.0.2.2:")) {
@@ -136,7 +139,7 @@ class ReservationLifecycleInstrumentedTest {
                     put("p_reservation_id", reservationId)
                     put("p_labor", buildJsonObject {
                         put("id", UUID.randomUUID().toString())
-                        put("panel_count", 1)
+                        put("panel_count", surveyFixture.getValue("panel_count").jsonPrimitive.int)
                         put("panel_installation_amount", estimateFixture.getValue("laborUsd").jsonPrimitive.double)
                         put("base_installation_amount", 0)
                         put("roof_adjustment_percent", 0)
@@ -168,7 +171,7 @@ class ReservationLifecycleInstrumentedTest {
                 }
             )
 
-            val quotationAt = Instant.now().minusSeconds(60).toString()
+            val quotationAt = Instant.now().plusSeconds(exchangeRateAtOffsetSeconds).toString()
             engineer.postgrest.rpc(
                 function = "save_reservation_quotation",
                 parameters = buildJsonObject {
