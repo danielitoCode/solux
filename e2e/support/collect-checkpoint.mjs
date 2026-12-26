@@ -80,7 +80,7 @@ const checkpoint = {
   },
   assertions: {
     closeoutCreatedPayment: paymentRows.some(row => row.created_at <= closeout.closed_at),
-    idempotentReplay: paymentRows.filter(row => row.operation_key === 'e2e-p0-payment-final-0002').length === 1
+    idempotentReplay: new Set(paymentRows.map(row => row.operation_key)).size === paymentRows.length
   }
 };
 if (reservation.status !== 'completed') throw new Error(`Expected completed, got ${reservation.status}`);
