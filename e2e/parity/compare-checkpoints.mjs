@@ -42,9 +42,21 @@ const comparable = value => canonical({
   assignedOperatorId: value.assignedOperatorId,
   survey: value.survey,
   forecast: value.forecast,
-  quotation: value.quotation,
+  quotation: {
+    materialsCup: value.quotation.materialsCup,
+    laborUsd: value.quotation.laborUsd,
+    totalUsd: value.quotation.totalUsd,
+    exchangeRate: value.quotation.exchangeRate,
+    exchangeRateSource: value.quotation.exchangeRateSource
+  },
   materials: value.materials,
-  closeout: value.closeout,
+  closeout: {
+    totalChargeUsd: value.closeout.totalChargeUsd,
+    exchangeRate: value.closeout.exchangeRate,
+    exchangeRateSource: value.closeout.exchangeRateSource,
+    customerChargeCount: value.closeout.customerChargeCount,
+    closeoutCount: value.closeout.closeoutCount
+  },
   payments: value.payments,
   assertions: value.assertions
 });
