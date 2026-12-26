@@ -103,7 +103,8 @@ class BusinessEstimateRepositoryImpl(
             consumables = snapshot.consumables,
             customerMaterials = snapshot.customerMaterials,
             version = snapshot.version
-        )        check(mutationQueue.resolveConflictForReservation(
+        )
+        check(mutationQueue.resolveConflictForReservation(
             reservationId,
             com.danielitocode.facturador.infrastructure.sync.ConflictResolution.USE_REMOTE
         )) { "No existe mutación en conflicto para la reserva." }
