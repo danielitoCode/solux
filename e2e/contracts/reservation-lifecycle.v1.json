@@ -2,9 +2,9 @@
   "contractVersion": 1,
   "fixtureSet": "solux-p0-reservation-payment-v1",
   "clock": {
-    "now": "2030-01-15T15:00:00.000Z",
-    "reservationDate": "2030-01-20",
-    "exchangeRateAt": "2030-01-15T14:00:00.000Z",
+    "now": "2026-12-25T15:00:00.000Z",
+    "reservationDate": "2027-01-20",
+    "exchangeRateAt": "2026-12-24T14:00:00.000Z",
     "exchangeRateSource": "DIRECTORIO_CUBANO",
     "cupPerUsd": 400
   },
@@ -36,7 +36,7 @@
     "customerEmail": "e2e.customer@solux.invalid",
     "customerPhone": "+15550001001",
     "serviceCategory": "Instalación",
-    "preferredDate": "2030-01-20",
+    "preferredDate": "2027-01-20",
     "preferredTimeSlot": "morning",
     "address": "100 Test Street, Dallas, TX",
     "notes": "Fixture determinista P0",
