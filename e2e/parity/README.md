@@ -12,7 +12,7 @@ El collector `e2e/support/collect-checkpoint.mjs` genera `artifacts/e2e/<platfor
   "assignedEngineerId": "UUID compartido",
   "assignedOperatorId": "UUID compartido",
   "survey": {"panel_count": 1, "base_count": 1, "roof_type": "CONCRETE"},
-  "forecast": {"consumablesCup": 800, "laborUsd": 50, "exchangeRate": 400},
+  "forecast": {"consumablesCup": 800, "laborUsd": 50, "totalUsd": 52, "exchangeRate": 400},
   "quotation": {"materialsCup": 800, "laborUsd": 50, "totalUsd": 52, "exchangeRate": 400, "exchangeRateSource": "DIRECTORIO_CUBANO", "exchangeRateAt": "UTC timestamp"},
   "materials": {"count": 1, "quantity": 1, "costCup": 800},
   "closeout": {"totalChargeUsd": 67.5, "exchangeRate": 400, "exchangeRateSource": "DIRECTORIO_CUBANO", "exchangeRateAt": "UTC timestamp", "customerChargeCount": 1, "closeoutCount": 1},
