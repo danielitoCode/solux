@@ -237,7 +237,7 @@ class ReservationLifecycleInstrumentedTest {
                 put("p_notes", "Android E2E closeout")
                 put("p_confirm_materials", true)
                 put("p_exchange_rate", cupPerUsd)
-                put("p_exchange_rate_at", Instant.now().minusSeconds(60).toString())
+                put("p_exchange_rate_at", Instant.now().plusSeconds(exchangeRateAtOffsetSeconds).toString())
                 put("p_exchange_rate_source", "DIRECTORIO_CUBANO")
             }
             engineer.postgrest.rpc(function = "close_reservation_job", parameters = closeoutArgs)
