@@ -8,12 +8,14 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 
+interface SyncScheduling { fun enqueueNow() }
+
 class SyncScheduler(
     context: Context
-) {
+) : SyncScheduling {
     private val workManager = WorkManager.getInstance(context.applicationContext)
 
-    fun enqueueNow() {
+    override fun enqueueNow() {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
