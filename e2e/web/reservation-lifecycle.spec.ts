@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import contract from '../contracts/reservation-lifecycle.v1.json';
-import fixtures from '../support/local-fixtures.json';
+const fixtures = JSON.parse(await readFile('artifacts/e2e/local-fixtures.json', 'utf8'));
 
 const url = process.env.VITE_SUPABASE_URL ?? process.env.API_URL!;
 const anonKey = process.env.VITE_SUPABASE_ANON_KEY!;
@@ -134,7 +135,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
 
   await mkdir('artifacts/e2e', { recursive: true });
   await writeFile('artifacts/e2e/web-reservation-id.txt', reservation.id);
+  execFileSync('node', ['e2e/support/collect-checkpoint.mjs', 'web', reservation.id], { env: process.env, stdio: 'inherit' });
   await page.goto(`/seguimiento?code=${trackingCode}`);
   await expect(page.getByText(/Completada|completed/i)).toBeVisible();
-  await page.context().close();
 });
