@@ -34,7 +34,7 @@ for (const [key, profile] of Object.entries(users)) {
 const grants = [
   [ids.admin, 'jobs.assign_engineer'],
   [ids.admin, 'jobs.read_team'],
-  ...['jobs.create','jobs.read_team','jobs.assign_operators','jobs.budget.write','jobs.forecast.write','jobs.status.write','jobs.close'].map(action => [ids.engineer, action]),
+  ...['jobs.read_team','jobs.assign_operators','jobs.budget.write','jobs.forecast.write','jobs.status.write','jobs.close'].map(action => [ids.engineer, action]),
   [ids.operator, 'jobs.read_team'],
   [ids.operator, 'jobs.consumption.write']
 ];
