@@ -13,15 +13,24 @@ for (const [platform, value] of [['web', web], ['android', android]]) {
   for (const key of required) {
     if (!(key in value)) throw new Error(`${platform} checkpoint missing required field: ${key}`);
   }
+  if (typeof value.reservationId !== 'string' || !value.reservationId) {
+    throw new Error(`${platform} checkpoint reservationId must be a non-empty UUID`);
+  }
 }
 if (web.contractVersion !== android.contractVersion || web.fixtureSet !== android.fixtureSet) {
   throw new Error('Contract version or fixture set mismatch');
 }
 
-const comparable = value => ({
+const canonical = value => {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  }
+  return value;
+};
+const comparable = value => canonical({
   contractVersion: value.contractVersion,
   fixtureSet: value.fixtureSet,
-  reservationId: value.reservationId,
   status: value.status,
   assignedEngineerId: value.assignedEngineerId,
   forecast: value.forecast,
@@ -29,10 +38,8 @@ const comparable = value => ({
   payments: value.payments,
   assertions: value.assertions
 });
-const left = JSON.stringify(comparable(web));
-const right = JSON.stringify(comparable(android));
-if (left !== right) {
-  console.error('Web/Android persisted-state mismatch');
+if (JSON.stringify(comparable(web)) !== JSON.stringify(comparable(android))) {
+  console.error('Web/Android persisted-state mismatch (reservation UUIDs intentionally platform-specific)');
   console.error(JSON.stringify({ web: comparable(web), android: comparable(android) }, null, 2));
   process.exit(1);
 }
