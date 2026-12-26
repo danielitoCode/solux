@@ -8,7 +8,7 @@ Web y Android deben validar los mismos resultados persistidos en Supabase. No se
 
 ## Datos deterministas
 
-- Fecha lógica: 2026-01-15 UTC; visita: 2026-01-20.
+- Fecha de visita fija: 2035-01-20. Snapshot FX generado por runner con offset de -300 s para cumplir frescura de cierre.
 - Tasa fija de prueba: 400 CUP/USD, fuente `DIRECTORIO_CUBANO`.
 - Consumibles: 800 CUP previstos; mano de obra prevista: 50 USD.
 - Cierre: 1.000 CUP cargo consumibles, 60 USD mano de obra, 5 USD otros; total esperado: 67,50 USD.
