@@ -17,10 +17,6 @@ concurrency:
   group: solux-p0-parity-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  id-token: write
-
 jobs:
   parity:
     name: Playwright + Android instrumentation against one disposable DB
@@ -40,12 +36,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-37"
 
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
@@ -82,46 +72,31 @@ jobs:
       - name: Run Playwright public and operational lifecycle
         run: npm run test:e2e
 
-      - name: Configure emulator.wtf credentials
-        uses: emulator-wtf/actions/configure-credentials@v1.3.0
-        with:
-          oidc-configuration-id: ${{ vars.EMULATOR_WTF_OIDC_CONFIGURATION_ID }}
-
-      - name: Start cloud Android emulator
-        uses: emulator-wtf/actions/use-emulator@v1.3.0
-        id: emulator
-        with:
-          devices: |
-            model=Pixel2,version=35,gpu=auto
-          max-time-limit: 45m
-          egress-tunnel: true
-          egress-localhost-fwd-ip: 192.168.200.1
-          outputs-dir: artifacts/e2e/emulator-wtf
-
       - name: Run Android instrumented lifecycle and compare persisted state
+        uses: reactivecircus/android-emulator-runner@v2
         env:
-          ADB_ATTACHED_JSON: ${{ steps.emulator.outputs.adb_attached_json }}
-        run: |
-          set -euo pipefail
-          adb devices -l
-          mapfile -t devices < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
-          if [ "${#devices[@]}" -ne 1 ]; then
-            echo "Expected exactly one emulator.wtf device; found ${#devices[@]}."
-            exit 1
-          fi
-          export ANDROID_SERIAL="${devices[0]}"
-          adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed | grep -q '^1$'
-          echo "Attached emulator: $ANDROID_SERIAL"
-
-          # The egress tunnel exposes the runner's localhost to the emulator.
-          export E2E_SUPABASE_URL=http://192.168.200.1:54321
-          cd facturador
-          chmod +x gradlew
-          ./gradlew :app:connectedDebugAndroidTest --stacktrace
-          cd ..
-          adb -s "$ANDROID_SERIAL" shell run-as com.danielitocode.facturador.debug cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
-          node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
-          node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          pre-emulator-launch-script: adb start-server
+          script: |
+            adb devices -l
+            timeout 120 bash -c 'until adb -s emulator-5554 get-state 2>/dev/null | grep -q device; do sleep 2; done'
+            timeout 180 bash -c 'until adb -s emulator-5554 shell service check package 2>/dev/null | grep -q found; do sleep 2; done'
+            adb reverse tcp:54321 tcp:54321
+            cd facturador
+            chmod +x gradlew
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace
+            cd ..
+            adb shell run-as com.danielitocode.facturador.debug cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
+            node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
+            node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
 
       - name: Remove ephemeral local Auth credentials
         if: always()
