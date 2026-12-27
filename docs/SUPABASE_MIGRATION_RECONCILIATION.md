@@ -229,3 +229,21 @@ Consulta de catálogo PostgreSQL realizada el 2026-12-27:
 - `anon`, `authenticated` y `PUBLIC` no tienen privilegio CREATE sobre schema `public`; reduce riesgo de shadowing pese a `search_path=public`.
 - Funciones de negocio sensibles verifican rol/permisos dentro del cuerpo o delegan en `has_job_action_permission`; falta una matriz automatizada que pruebe cada firma con Admin, Engineer, Operator, Sales, anon y usuario sin grants.
 - No se revocaron permisos ni se alteraron funciones durante esta auditoría. No modificar funciones trigger en bloque.
+
+
+## 11. Cierre de conciliación local/staging — 2026-12-27
+
+**Decisión operativa:** no reconstruir ni actualizar `statements` para `001–050`. Las migraciones fueron ejecutadas manualmente y su aplicación fue confirmada por el responsable. No reejecutarlas.
+
+- Historial staging contiene 58 versiones: `001–050` y ocho versiones timestamped correspondientes a `051–058`.
+- Versiones y nombres `001–050` coinciden con los archivos locales de `ui-updates`.
+- Las cuatro diferencias de nombre de `054–057` fueron corregidas en staging para coincidir con filenames locales.
+- Las ocho versiones timestamped `051–058` conservan sus elementos `statements` existentes.
+- Las filas `001–050` conservan `statements = '{}'`; no se rellenan porque no se volverán a ejecutar ni se necesita reconstruir ese campo para integrar código.
+- Se verificó localmente `supabase migration list --local`: 58 versiones alineadas con el historial remoto.
+- No se modificaron archivos SQL, esquema, datos de negocio ni configuración de producción durante esta conciliación.
+- El manifiesto `solux_migration_manifest_001_050.json` registra hashes SHA-256, blobs Git, bytes y conteo léxico de sentencias para los 50 archivos originales. Es evidencia de integridad de archivos, no una orden de replay.
+
+**Criterio de integración:** Supabase local y staging se consideran compatibles para continuar integración; diferencias históricas de nombres/metadatos quedan documentadas. No ejecutar `migration repair`, `db push`, SQL histórico ni actualización de `statements` como parte del merge de Git.
+
+Esta sección sustituye instrucciones anteriores de esta auditoría que proponían insertar/reconstruir historial o ejecutar `migration repair`. Las observaciones de auditoría sobre objetos concretos permanecen como evidencia histórica; no implican autorización para alterar esquema durante el merge.
