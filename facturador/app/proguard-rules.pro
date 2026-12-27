@@ -1,7 +1,7 @@
 # =============================================================================
 # Facturador — R8 / ProGuard (release) — v2
 # FASE 1: elimina keeps globales de librerias; conserva reglas funcionales especificas.
-# Los keeps globales de la app y ViewModel quedan para fase 2.
+# FASE 2A: retirados keeps globales de ViewModel; pendiente estrechar keep de la app.
 # =============================================================================
 
 -keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions
@@ -10,7 +10,7 @@
 -renamesourcefileattribute SourceFile
 
 # -----------------------------------------------------------------------------
-# App (se mantiene entera en fase 1; estrechar en fase 2)
+# App (se mantiene entera temporalmente; estrechar tras validar KSP/reflexion)
 # -----------------------------------------------------------------------------
 -keep class com.danielitocode.facturador.** { *; }
 -keep interface com.danielitocode.facturador.** { *; }
@@ -83,8 +83,8 @@
 -keep class * implements org.koin.core.component.KoinComponent { *; }
 -dontwarn okio.**
 
--keep class * extends androidx.lifecycle.ViewModel { *; }
--keep class * extends androidx.lifecycle.AndroidViewModel { *; }
+# Koin registra ViewModels mediante factories con referencias directas a clases.
+# Lifecycle conserva constructores requeridos mediante sus consumer rules.
 
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;
@@ -96,9 +96,6 @@
 -keep class com.danielitocode.facturador.BuildConfig { *; }
 
 # =============================================================================
-# FASE 2 (opcional, solo con la release ya estable; probar UNA a la vez)
-# Candidatas a revisar tras validar release:
-#   - ViewModel / AndroidViewModel
-# Y estrechar el keep de com.danielitocode.facturador.** a:
-#   @Serializable, entidades/DAOs Room, SyncWorker, BuildConfig.
+# FASE 2B: estrechar keep de com.danielitocode.facturador.** tras validar
+# modelos @Serializable, implementaciones Room/KSP y puntos de entrada dinamicos.
 # =============================================================================
