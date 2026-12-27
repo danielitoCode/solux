@@ -71,8 +71,6 @@
 # -----------------------------------------------------------------------------
 -keep class * implements io.ktor.client.HttpClientEngineContainer { *; }
 -keepclassmembers class io.ktor.** { volatile <fields>; }
--keep class io.ktor.** { *; }
--keep class io.github.jan.supabase.** { *; }
 
 # dontwarn PUNTUALES. No usar io.ktor.** ni io.github.jan.supabase.**: ocultan
 # clases que faltan de verdad. Añade aqui solo lo que pida missing_rules.txt.
@@ -82,11 +80,7 @@
 # -----------------------------------------------------------------------------
 # Resto de librerias (de momento se mantienen igual que antes)
 # -----------------------------------------------------------------------------
--keep class org.koin.** { *; }
 -keep class * implements org.koin.core.component.KoinComponent { *; }
--keep class coil3.** { *; }
--keep class com.airbnb.lottie.** { *; }
--keep class okhttp3.** { *; }
 -dontwarn okio.**
 
 -keep class * extends androidx.lifecycle.ViewModel { *; }
