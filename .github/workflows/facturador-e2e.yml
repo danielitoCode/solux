@@ -20,7 +20,7 @@ concurrency:
 jobs:
   parity:
     name: Playwright + Android instrumentation against one disposable DB
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
       - name: Checkout
