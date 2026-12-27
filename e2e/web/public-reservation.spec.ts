@@ -20,14 +20,14 @@ test('cliente crea reserva pública y recibe código de tracking', async ({ page
   } catch (error) {
     const alerts = await page.getByRole('alert').allTextContents();
     throw new Error(
-      `No se registró la reserva. Errores del formulario: ${alerts.join(' | ') || 'No hay mensajes de error visibles'}`,
+      `No se registró la reserva. Errores del formulario: ${alerts.join(' | ') || 'No hay mensajes de error visibles'}. DOM: ${(await page.locator('body').innerText()).slice(0, 3000)}`,
       { cause: error }
     );
   }
 
   const code = page.locator('.code-value');
   await expect(code).toBeVisible();
-  await expect(code).toContainText(/^SLX-[A-F0-9]{8}$/);
+  await expect(code).toContainText(/^SLX-[A-F0-9]{32}$/);
 
   const trackingLink = page.getByRole('link', { name: 'Ver seguimiento' });
   await expect(trackingLink).toHaveAttribute('href', /^\/seguimiento\?code=SLX-/);
