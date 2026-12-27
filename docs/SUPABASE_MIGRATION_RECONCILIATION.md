@@ -207,8 +207,8 @@ El conector Supabase disponible no expone listado/restauración ni metadata de b
 - `supabase/migrations/003_seed_moved_to_seed_sql.sql` conserva el slot/versionado `003` como migración vacía; evita volver a ejecutar INSERTs históricos.
 - No ejecutar `supabase db push` hasta completar conciliación y revisar el listado local/remoto.
 - Historial remoto actual: ocho versiones timestamped: `20261223160710`, `20261223161346`, `20261223161411`, `20261224194108`, `20261224194115`, `20261224201553`, `20261224232124`, `20261225000127`.
-- Historial local versionado: `001–058`. La conciliación prevista consiste en marcar las ocho versiones timestamped como `reverted` en metadata y marcar `001–058` como `applied`, sin ejecutar SQL. Debe hacerse con `supabase migration repair`, nunca con INSERT/DELETE manual sobre `schema_migrations`.
-- Antes de ejecutar repair: verificar que CLI enlaza exclusivamente con staging `tcwmardhrdappdpygyha`, guardar salida de `supabase migration list --remote` y confirmar respaldo/restauración disponible. Después, repetir `supabase migration list --remote` y comprobar correspondencia exacta 001–058.
+- Los archivos locales `051–058` se renombraron para usar exactamente las ocho versiones timestamped ya registradas en staging. Así se preservan filas y SQL histórico de `schema_migrations`; no se revierten ni recrean. Solo falta marcar `001`, `002`, `003`, `004–050` como `applied` mediante `supabase migration repair`, sin ejecutar SQL. Nunca usar INSERT/DELETE manual sobre `schema_migrations`.
+- Antes de ejecutar repair: verificar que CLI enlaza exclusivamente con staging `tcwmardhrdappdpygyha`, guardar salida de `supabase migration list --remote` y confirmar respaldo/restauración disponible. Ejecutar repair únicamente para versiones locales `001–050`; después repetir `supabase migration list --remote` y comprobar correspondencia exacta entre `001–050` y ocho timestamps existentes.
 
 ## 10. Auditoría SECURITY DEFINER — staging
 
