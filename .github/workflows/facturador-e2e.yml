@@ -81,10 +81,14 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 1200
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          pre-emulator-launch-script: adb start-server
           script: |
             adb devices -l
+            timeout 120 bash -c 'until adb -s emulator-5554 get-state 2>/dev/null | grep -q device; do sleep 2; done'
+            timeout 180 bash -c 'until adb -s emulator-5554 shell service check package 2>/dev/null | grep -q found; do sleep 2; done'
             adb reverse tcp:54321 tcp:54321
             cd facturador
             chmod +x gradlew
