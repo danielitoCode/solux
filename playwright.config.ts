@@ -11,11 +11,19 @@ for (const [key, value] of Object.entries(fileEnv)) {
 
 let localEnv: string;
 try {
-  localEnv = execFileSync('supabase', ['status', '-o', 'env'], {
-    cwd: process.cwd(),
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
+  // Windows installs the Supabase CLI as supabase.cmd; CreateProcess cannot
+  // launch .cmd files directly, so invoke the shim through cmd.exe.
+  localEnv = process.platform === 'win32'
+    ? execFileSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'supabase.cmd status -o env'], {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+    : execFileSync('supabase', ['status', '-o', 'env'], {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
 } catch (error) {
   const detail = error instanceof Error ? error.message : String(error);
   throw new Error(
