@@ -148,6 +148,6 @@ const localProperties = [
   'e2e_operator_email=' + users.operator.email,
   'e2e_operator_password=' + password,
   'e2e_consumable_product_id=' + product.id
-].join('\\n') + '\\n';
+].join('\n') + '\n';
 await writeFile('facturador/e2e.local.properties', localProperties);
 console.log('Local E2E identities and consumable fixture provisioned.');
