@@ -62,7 +62,12 @@ class MutationQueueConnectivityInstrumentedTest {
             val conflicted = dao.findByKey(estimateKey, actor)!!
             val originalPayload = conflicted.payloadJson
             assertEquals(MutationStatus.CONFLICT.name, conflicted.status)
-            assertEquals(listOf(surveyKey), dao.listReady(actor, 10).map { it.idempotencyKey })
+            assertTrue(dao.listReady(actor, 10).isEmpty())
+            assertEquals(0, queue.processPending())
+            assertEquals(
+                listOf(MutationTypes.SAVE_BUSINESS_ESTIMATE),
+                executor.executedTypes
+            )
 
             assertTrue(queue.resolveConflictForReservation(
                 reservation,
@@ -71,6 +76,7 @@ class MutationQueueConnectivityInstrumentedTest {
             val resolved = dao.findByKey(estimateKey, actor)!!
             assertEquals(MutationStatus.RESOLVED.name, resolved.status)
             assertEquals(originalPayload, resolved.payloadJson)
+            assertEquals(listOf(surveyKey), dao.listReady(actor, 10).map { it.idempotencyKey })
 
             assertEquals(1, queue.processPending())
             assertEquals(
