@@ -54,7 +54,7 @@ try {
             throw "Gradle dependency report failed with exit code $LASTEXITCODE"
         }
 
-        & $GradleWrapper --no-daemon -I $InitScript :app:exportReleaseR8Artifacts
+        & $GradleWrapper --no-daemon --no-configuration-cache -I $InitScript :app:exportReleaseR8Artifacts
         if ($LASTEXITCODE -ne 0) {
             throw "Gradle artifact resolution failed with exit code $LASTEXITCODE"
         }
