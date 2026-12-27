@@ -1,7 +1,7 @@
 # =============================================================================
 # Facturador — R8 / ProGuard (release) — v2
-# FASE 1: corrige reglas invalidas/inutiles, añade las que faltaban y NO quita
-# los keeps amplios. FASE 2 (opcional) al final del archivo.
+# FASE 1: elimina keeps globales de librerias; conserva reglas funcionales especificas.
+# Los keeps globales de la app y ViewModel quedan para fase 2.
 # =============================================================================
 
 -keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions
@@ -78,7 +78,7 @@
 -dontwarn org.slf4j.impl.StaticLoggerBinder
 
 # -----------------------------------------------------------------------------
-# Resto de librerias (de momento se mantienen igual que antes)
+# Reglas especificas de integracion y compatibilidad
 # -----------------------------------------------------------------------------
 -keep class * implements org.koin.core.component.KoinComponent { *; }
 -dontwarn okio.**
@@ -97,11 +97,7 @@
 
 # =============================================================================
 # FASE 2 (opcional, solo con la release ya estable; probar UNA a la vez)
-# Candidatas a quitar porque las librerias ya traen sus reglas:
-#   - -keep class okhttp3.**          (OkHttp)
-#   - -keep class coil3.**            (Coil 3)
-#   - -keep class com.airbnb.lottie.** (Lottie)
-#   - -keep class org.koin.**         (Koin)
+# Candidatas a revisar tras validar release:
 #   - ViewModel / AndroidViewModel
 # Y estrechar el keep de com.danielitocode.facturador.** a:
 #   @Serializable, entidades/DAOs Room, SyncWorker, BuildConfig.
