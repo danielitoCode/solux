@@ -112,6 +112,15 @@ class PendingMutationDaoInstrumentedTest {
             assertEquals(originalPayload, conflicted.payloadJson)
             assertEquals("business_estimate_conflict: expected version 0, remote version 1", conflicted.lastError)
             assertTrue(dao.listReady("22222222-2222-4222-8222-222222222222", 10).isEmpty())
+
+            val resolved = dao.resolveConflict(
+                conflicted.id, actorId, "explicit_resolution"
+            )
+            assertEquals(1, resolved)
+            assertEquals(
+                listOf("p0-offline-survey-v1", "p0-offline-material-v1", "p0-offline-close-v1"),
+                dao.listReady(actorId, 10).map { it.idempotencyKey }
+            )
             database.close()
         } finally {
             context.deleteDatabase(databaseName)
