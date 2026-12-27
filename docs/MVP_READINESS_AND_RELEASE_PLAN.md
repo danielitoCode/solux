@@ -312,3 +312,17 @@ SOLUX puede declararse MVP cuando:
 10. PRs integrados en master por bloques revisables, sin dependencia de una rama gigante.
 
 **No declarar MVP por porcentaje de código, número de pantallas ni build exitoso aislado. La unidad de aceptación es el flujo de negocio completo, autorizado, persistido, recuperable y usable.**
+
+
+## 10. Decisión de integración actual — 2026-12-27
+
+La decisión vigente es integrar `ui-updates` en `master` mediante PR #16. Esta decisión reemplaza el plan anterior de descomponer PR #16 en múltiples PR temáticos.
+
+- Mantener `ui-updates` como rama fuente y `master` como destino.
+- Supabase local y staging se consideran compatibles para continuar integración; conciliación de nombres/versiones documentada en `docs/SUPABASE_MIGRATION_RECONCILIATION.md`.
+- No reejecutar migraciones ni modificar esquema/historial Supabase durante el merge de Git.
+- Antes de mergear: confirmar que PR #16 apunta a `master`, no tiene conflictos, y que checks obligatorios corresponden al último SHA de `ui-updates`.
+- Verificar CI posterior a los commits de documentación; no reutilizar resultados de SHA anterior.
+- Ejecutar merge de PR #16 solo tras autorización explícita del responsable.
+
+El merge integra código y documentación en Git; no despliega automáticamente cambios de base de datos ni sustituye el procedimiento de release.
