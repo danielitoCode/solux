@@ -5,9 +5,12 @@ import { execFileSync } from 'node:child_process';
 const contract = JSON.parse(await readFile('e2e/contracts/reservation-lifecycle.v1.json', 'utf8'));
 const fixtures = JSON.parse(await readFile('artifacts/e2e/local-fixtures.json', 'utf8'));
 
-const url = process.env.VITE_SUPABASE_URL ?? process.env.API_URL!;
-const anonKey = process.env.VITE_SUPABASE_ANON_KEY!;
-const serviceKey = process.env.SERVICE_ROLE_KEY!;
+const url = process.env.VITE_SUPABASE_URL ?? process.env.API_URL ?? process.env.SUPABASE_URL;
+const anonKey = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
+const serviceKey = process.env.SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url) throw new Error('E2E: falta VITE_SUPABASE_URL o API_URL en .env/entorno.');
+if (!anonKey) throw new Error('E2E: falta VITE_SUPABASE_ANON_KEY en .env/entorno.');
+if (!serviceKey) throw new Error('E2E: falta SERVICE_ROLE_KEY o SUPABASE_SERVICE_ROLE_KEY en entorno local.');
 const makeClient = () => createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 async function signIn(kind: 'admin' | 'engineer' | 'operator') {
   const client = makeClient();
