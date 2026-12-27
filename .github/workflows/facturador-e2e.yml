@@ -74,6 +74,8 @@ jobs:
 
       - name: Run Android instrumented lifecycle and compare persisted state
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
@@ -82,6 +84,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
+            adb devices -l
             adb reverse tcp:54321 tcp:54321
             cd facturador
             chmod +x gradlew
