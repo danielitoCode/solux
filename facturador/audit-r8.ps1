@@ -43,7 +43,7 @@ allprojects {
 '@
 
 try {
-    Set-Content -LiteralPath $InitScript -Value $InitScriptContent -Encoding UTF8
+    [System.IO.File]::WriteAllText($InitScript, $InitScriptContent, [System.Text.UTF8Encoding]::new($false))
     Push-Location $ProjectRoot
     try {
         & $GradleWrapper --no-daemon -I $InitScript :app:dependencies --configuration releaseRuntimeClasspath |
