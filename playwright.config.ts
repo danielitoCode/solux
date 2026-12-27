@@ -1,31 +1,53 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig, devices } from '@playwright/test';
 import { loadEnv } from 'vite';
 
-// Playwright and Vite must use the same local Supabase project.
-// Load .env first, then override any remote VITE_* values with Supabase CLI credentials.
+// Resolve the local Supabase credential set inside the Playwright process.
+// This avoids depending on variables exported by a particular terminal or IDE.
 const fileEnv = loadEnv('development', process.cwd(), '');
 for (const [key, value] of Object.entries(fileEnv)) {
   if (process.env[key] === undefined) process.env[key] = value;
 }
 
-const apiUrl = process.env.API_URL;
-const anonKey = process.env.ANON_KEY;
-const serviceRoleKey = process.env.SERVICE_ROLE_KEY;
-
-if (!apiUrl || !anonKey || !serviceRoleKey) {
+let localEnv: string;
+try {
+  localEnv = execFileSync('supabase', ['status', '-o', 'env'], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+} catch (error) {
+  const detail = error instanceof Error ? error.message : String(error);
   throw new Error(
-    'E2E requiere API_URL, ANON_KEY y SERVICE_ROLE_KEY del mismo proyecto Supabase local. Ejecuta supabase status -o env y exporta las tres variables.'
+    `E2E no pudo obtener credenciales de Supabase local. Inicia el proyecto y verifica que Supabase CLI esté en PATH. Detalle: ${detail}`
   );
 }
 
-const apiHost = new URL(apiUrl).hostname;
-if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(apiHost)) {
-  throw new Error(`E2E bloqueado: API_URL debe apuntar a Supabase local, no a ${apiHost}.`);
+const localValues: Record<string, string> = {};
+for (const line of localEnv.split(/\r?\n/)) {
+  const match = line.match(/^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=(.*)$/);
+  if (match) localValues[match[1]] = match[2].trim().replace(/^["']|["']$/g, '');
 }
 
-// Vite client (browser) and Node tests now share one coherent local credential set.
+const requiredKeys = ['API_URL', 'ANON_KEY', 'SERVICE_ROLE_KEY'] as const;
+const missing = requiredKeys.filter((key) => !localValues[key]);
+if (missing.length) {
+  throw new Error(
+    `E2E: Supabase CLI no devolvió variables requeridas: ${missing.join(', ')}. Ejecuta supabase start y revisa supabase status -o env.`
+  );
+}
+
+// Supabase CLI is the single source of truth; never mix local and .env credentials.
+for (const key of requiredKeys) process.env[key] = localValues[key];
+
+const apiUrl = localValues.API_URL;
+const apiHost = new URL(apiUrl).hostname;
+if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(apiHost)) {
+  throw new Error(`E2E bloqueado: API_URL no apunta a Supabase local (${apiHost}).`);
+}
+
 process.env.VITE_SUPABASE_URL = apiUrl;
-process.env.VITE_SUPABASE_ANON_KEY = anonKey;
+process.env.VITE_SUPABASE_ANON_KEY = localValues.ANON_KEY;
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4173';
 
@@ -46,7 +68,6 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL ? undefined : {
     command: 'npm run dev -- --host 127.0.0.1 --port 4173 --strictPort',
     url: baseURL,
-    // Never reuse a Vite process started with stale/remote Supabase credentials.
     reuseExistingServer: false,
     timeout: 120_000
   }
