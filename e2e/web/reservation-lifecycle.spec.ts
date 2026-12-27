@@ -148,5 +148,5 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
   await writeFile('artifacts/e2e/web-reservation-id.txt', reservation.id);
   execFileSync('node', ['e2e/support/collect-checkpoint.mjs', 'web', reservation.id], { env: process.env, stdio: 'inherit' });
   await page.goto(`/seguimiento?code=${trackingCode}`);
-  await expect(page.getByText(/Completada|completed/i)).toBeVisible();
+  await expect(page.locator('[data-status="completed"]')).toBeVisible();
 });
