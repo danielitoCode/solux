@@ -25,10 +25,12 @@ $InitScriptContent = @'
 allprojects {
     afterEvaluate {
         if (path == ":app") {
+            def appProject = project
+            def rootDirectory = rootProject.projectDir
             tasks.register("exportReleaseR8Artifacts") {
                 doLast {
-                    def configuration = configurations.getByName("releaseRuntimeClasspath")
-                    def output = new File(rootProject.projectDir, "app/build/reports/r8-audit/resolved-artifacts.tsv")
+                    def configuration = appProject.configurations.getByName("releaseRuntimeClasspath")
+                    def output = new File(rootDirectory, "app/build/reports/r8-audit/resolved-artifacts.tsv")
                     output.parentFile.mkdirs()
                     def rows = configuration.incoming.artifacts.artifacts.collect { artifact ->
                         artifact.id.componentIdentifier.displayName + "\t" + artifact.file.absolutePath
