@@ -96,7 +96,12 @@ jobs:
             timeout 180 bash -c 'until adb -s emulator-5554 shell service check package 2>/dev/null | grep -q found; do sleep 2; done'
             adb reverse tcp:54321 tcp:54321
             bash facturador/gradlew -p facturador :app:connectedDebugAndroidTest --stacktrace
-            adb shell run-as com.danielitocode.facturador.debug cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
+            AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+            APP_ID="$("$AAPT" dump badging facturador/app/build/outputs/apk/debug/app-debug.apk | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
+            test -n "$APP_ID"
+            echo "Debug applicationId: $APP_ID"
+            adb shell pm list packages | grep -Fx "package:$APP_ID"
+            adb shell run-as "$APP_ID" cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
             node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
             node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
 
