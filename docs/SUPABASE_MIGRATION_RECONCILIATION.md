@@ -2,7 +2,7 @@
 
 **Proyecto:** `tcwmardhrdappdpygyha`  
 **Repositorio/ref:** `danielitoCode/solux` / `ui-updates`  
-**Corte:** 2026-12-24  
+**Corte:** 2026-12-27  
 **Alcance:** migraciones `001–058`, catálogo PostgreSQL, RLS, Storage, grants, semillas, historial y evidencia externa.  
 **Impacto:** auditoría read-only; staging registra `051–058` con versiones timestamped. `001–050` no tienen historial individual. No se ejecutaron migraciones históricas ni se modificó producción.
 
@@ -35,7 +35,7 @@ order by version;
 | 20261224194115 | engineer_responsible_reservation_status_rpc_055 |
 | 20261224201553 | quotation_pending_confirmed_only_056 |\n| 20261224232124 | restore_notification_settings_and_company_assets_057 |\n| 20261225000127 | whatsapp_vault_hmac_webhook_058 |
 
-No hay registros para `001–050`. La tabla contiene columna `statements`; las seis entradas anteriores sí conservan SQL registrado.
+No hay registros para `001–050`. La tabla contiene columna `statements`; las ocho entradas remotas conservan SQL registrado.
 
 ## 2. Inventario de PostgreSQL
 
