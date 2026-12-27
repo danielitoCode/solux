@@ -140,7 +140,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
     p_charge_operation_id: charge.id, p_amount: 37.5, p_description: 'Pago final E2E'
   });
   await rpc(adminClient, 'record_customer_payment', {
-    p_operation_key: contract.payments[1].operationKey,
+    p_operation_key: `${contract.payments[1].operationKey}-web-${reservation.id}`,
     p_charge_operation_id: charge.id, p_amount: 37.5, p_description: 'Replay idempotente E2E'
   });
 
