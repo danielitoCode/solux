@@ -12,9 +12,20 @@ interface PendingMutationDao {
     suspend fun insert(entity: PendingMutationEntity): Long
 
     @Query("""
-        SELECT * FROM pending_mutations
-        WHERE actorUserId = :actorUserId AND status IN ('PENDING', 'FAILED')
-        ORDER BY createdAtMs ASC, id ASC LIMIT :limit
+        SELECT pending.* FROM pending_mutations AS pending
+        WHERE pending.actorUserId = :actorUserId
+          AND pending.status IN ('PENDING', 'FAILED')
+          AND NOT EXISTS (
+              SELECT 1 FROM pending_mutations AS blocker
+              WHERE blocker.actorUserId = pending.actorUserId
+                AND blocker.status = 'CONFLICT'
+                AND (
+                    blocker.createdAtMs < pending.createdAtMs
+                    OR (blocker.createdAtMs = pending.createdAtMs AND blocker.id < pending.id)
+                )
+          )
+        ORDER BY pending.createdAtMs ASC, pending.id ASC
+        LIMIT :limit
     """)
     suspend fun listReady(actorUserId: String, limit: Int = 50): List<PendingMutationEntity>
 
