@@ -1,7 +1,8 @@
 # =============================================================================
 # Facturador — R8 / ProGuard (release) — v2
 # FASE 1: elimina keeps globales de librerias; conserva reglas funcionales especificas.
-# FASE 2A: retirados keeps globales de ViewModel; pendiente estrechar keep de la app.
+# FASE 2A: retirados keeps globales de ViewModel.
+# FASE 2B: sustituye keep global del paquete por puntos de entrada Android explicitos.
 # =============================================================================
 
 -keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions
@@ -10,11 +11,10 @@
 -renamesourcefileattribute SourceFile
 
 # -----------------------------------------------------------------------------
-# App (se mantiene entera temporalmente; estrechar tras validar KSP/reflexion)
+# Entradas Android declaradas en AndroidManifest.xml
 # -----------------------------------------------------------------------------
--keep class com.danielitocode.facturador.** { *; }
--keep interface com.danielitocode.facturador.** { *; }
--keepnames class com.danielitocode.facturador.**
+-keep class com.danielitocode.facturador.FacturadorApp { *; }
+-keep class com.danielitocode.facturador.MainActivity { *; }
 
 # -----------------------------------------------------------------------------
 # Kotlin / coroutines
@@ -51,6 +51,7 @@
 
 # -----------------------------------------------------------------------------
 # Room 3 (Impl generadas por KSP + constructor de la base de datos)
+# Mantener reglas conservadoras durante primera validacion sin keep global app.
 # -----------------------------------------------------------------------------
 -keep class * extends androidx.room3.RoomDatabase { *; }
 -keep class * implements androidx.room3.RoomDatabaseConstructor { *; }
@@ -95,7 +96,6 @@
 }
 -keep class com.danielitocode.facturador.BuildConfig { *; }
 
-# =============================================================================
-# FASE 2B: estrechar keep de com.danielitocode.facturador.** tras validar
-# modelos @Serializable, implementaciones Room/KSP y puntos de entrada dinamicos.
-# =============================================================================
+# No reintroducir keep global de com.danielitocode.facturador.**.
+# Serializacion, Room, WorkManager y ServiceLoader quedan protegidos por reglas
+# especificas; resto de clases propias queda sujeto a reachability y obfuscation.
