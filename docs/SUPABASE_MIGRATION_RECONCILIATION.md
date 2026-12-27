@@ -4,7 +4,7 @@
 **Repositorio/ref:** `danielitoCode/solux` / `ui-updates`  
 **Corte:** 2026-12-24  
 **Alcance:** migraciones `001–058`, catálogo PostgreSQL, RLS, Storage, grants, semillas, historial y evidencia externa.  
-**Impacto:** auditoría inicial read-only; migración correctiva `057` aplicada en staging; migración `058` versionada y pendiente de aplicación. Sin cambios en producción.
+**Impacto:** auditoría read-only; staging registra `051–058` con versiones timestamped. `001–050` no tienen historial individual. No se ejecutaron migraciones históricas ni se modificó producción.
 
 ## Dictamen
 
@@ -33,7 +33,7 @@ order by version;
 | 20261223161411 | public_rls_helper_anon_execution |
 | 20261224194108 | engineer_reservation_auto_assignment_054 |
 | 20261224194115 | engineer_responsible_reservation_status_rpc_055 |
-| 20261224201553 | quotation_pending_confirmed_only_056 |
+| 20261224201553 | quotation_pending_confirmed_only_056 |\n| 20261224232124 | restore_notification_settings_and_company_assets_057 |\n| 20261225000127 | whatsapp_vault_hmac_webhook_058 |
 
 No hay registros para `001–050`. La tabla contiene columna `statements`; las seis entradas anteriores sí conservan SQL registrado.
 
@@ -178,7 +178,7 @@ El conector Supabase disponible no expone listado/restauración ni metadata de b
 6. Conservar `001–050` como aplicadas según confirmación del responsable, pero sin trazabilidad individual verificable.
 7. Para futuras migraciones, registrar versión, nombre, checksum Git, proyecto, actor, timestamp, resultado y commit.
 
-**Estado actual:** migración correctiva 057 aplicada en staging. Migración 058 y prueba SQL versionadas en `ui-updates`; revisión estática realizada, sin aplicación ni despliegue. La revisión RLS de tablas offline permanece abierta. Equivalencia semántica total de `001–050` no certificada.
+**Estado actual (2026-12-27):** `057` y `058` aparecen aplicadas en staging. `001–050` continúan sin registros. No se ejecutaron migraciones históricas. La conciliación de nombres/versiones sigue pendiente de `supabase migration repair`. La revisión RLS de tablas offline permanece abierta. Equivalencia semántica total de `001–050` no certificada.
 
 
 ## 8. Migración 058 — autenticación segura WhatsApp
@@ -197,4 +197,28 @@ El conector Supabase disponible no expone listado/restauración ni metadata de b
 - Fallos de configuración/encolamiento generan WARNING y no bloquean inserciones de negocio.
 - La prueba verifica Vault por nombre/presencia sin devolver el secreto, configuración URL, permisos, HMAC conocido, función y triggers.
 
-**Pendiente para staging:** aplicar 058; configurar `notification_settings.whatsapp_function_url` con la URL del proyecto; desplegar la Edge Function actualizada; ejecutar la prueba SQL y una notificación real. No se aplicó SQL ni se desplegó Edge Function. La función desplegada seguirá usando el protocolo anterior hasta ese despliegue.
+**Estado staging verificado:** `058` figura en `supabase_migrations.schema_migrations` con versión `20261225000127`. El registro acredita aplicación de migración; no acredita por sí solo que URL, Edge Function y envío real estén operativos.
+
+
+## 9. Seguridad de la cadena de migraciones y conciliación pendiente
+
+- `supabase/migrations/000_reset.sql` fue retirado de la cadena. Su contenido destructivo queda en `supabase/scripts/local-reset.sql`, destinado exclusivamente a bases locales descartables.
+- Los INSERT de desarrollo de `003_seed.sql` se movieron a `supabase/seed.sql`.
+- `supabase/migrations/003_seed_moved_to_seed_sql.sql` conserva el slot/versionado `003` como migración vacía; evita volver a ejecutar INSERTs históricos.
+- No ejecutar `supabase db push` hasta completar conciliación y revisar el listado local/remoto.
+- Historial remoto actual: ocho versiones timestamped: `20261223160710`, `20261223161346`, `20261223161411`, `20261224194108`, `20261224194115`, `20261224201553`, `20261224232124`, `20261225000127`.
+- Historial local versionado: `001–058`. La conciliación prevista consiste en marcar las ocho versiones timestamped como `reverted` en metadata y marcar `001–058` como `applied`, sin ejecutar SQL. Debe hacerse con `supabase migration repair`, nunca con INSERT/DELETE manual sobre `schema_migrations`.
+- Antes de ejecutar repair: verificar que CLI enlaza exclusivamente con staging `tcwmardhrdappdpygyha`, guardar salida de `supabase migration list --remote` y confirmar respaldo/restauración disponible. Después, repetir `supabase migration list --remote` y comprobar correspondencia exacta 001–058.
+
+## 10. Auditoría SECURITY DEFINER — staging
+
+Consulta de catálogo PostgreSQL realizada el 2026-12-27:
+
+- 67 funciones `SECURITY DEFINER` en `public`.
+- 52 fijan `search_path=public`; 8 fijan `search_path=''`; restantes usan rutas explícitas como `pg_catalog`, `extensions`, `storage` o `auth`.
+- Ninguna carece de `search_path`.
+- `anon` tiene EXECUTE explícito en endpoints públicos de formularios/tracking y helpers RLS. `authenticated` tiene EXECUTE en RPCs operativas.
+- Dos funciones conservan EXECUTE para `PUBLIC`: `get_ticket_messages_by_tracking(text)` y `get_reservation_materials_total_by_tracking(text)`. Sus permisos deben reducirse a `anon` y `authenticated` explícitamente, manteniendo contrato público, antes de cerrar auditoría.
+- `anon`, `authenticated` y `PUBLIC` no tienen privilegio CREATE sobre schema `public`; reduce riesgo de shadowing pese a `search_path=public`.
+- Funciones de negocio sensibles verifican rol/permisos dentro del cuerpo o delegan en `has_job_action_permission`; falta una matriz automatizada que pruebe cada firma con Admin, Engineer, Operator, Sales, anon y usuario sin grants.
+- No se revocaron permisos ni se alteraron funciones durante esta auditoría. No modificar funciones trigger en bloque.
