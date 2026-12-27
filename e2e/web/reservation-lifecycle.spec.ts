@@ -34,7 +34,7 @@ test('Web: reserva pública, asignación, levantamiento, previsión, cotización
   await page.getByRole('button', { name: /Solicitar visita técnica/ }).click();
   await expect(page.getByRole('heading', { name: 'Solicitud registrada' })).toBeVisible();
   const trackingCode = (await page.locator('.code-value').innerText()).trim();
-  expect(trackingCode).toMatch(/^SLX-[A-F0-9]{8}$/);
+  expect(trackingCode).toMatch(/^SLX-[A-F0-9]{32}$/);
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: reservation, error: lookupError } = await admin.from('reservations')
