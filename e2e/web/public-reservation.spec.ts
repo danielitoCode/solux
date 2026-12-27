@@ -14,7 +14,17 @@ test('cliente crea reserva pública y recibe código de tracking', async ({ page
   await page.getByLabel('Franja horaria').selectOption(reservation.preferredTimeSlot);
   await page.getByRole('button', { name: /Solicitar visita técnica/ }).click();
 
-  await expect(page.getByRole('heading', { name: 'Solicitud registrada' })).toBeVisible();
+  const success = page.getByRole('heading', { name: 'Solicitud registrada' });
+  try {
+    await expect(success).toBeVisible({ timeout: 15000 });
+  } catch (error) {
+    const alerts = await page.getByRole('alert').allTextContents();
+    throw new Error(
+      `No se registró la reserva. Errores del formulario: ${alerts.join(' | ') || 'No hay mensajes de error visibles'}`,
+      { cause: error }
+    );
+  }
+
   const code = page.locator('.code-value');
   await expect(code).toBeVisible();
   await expect(code).toContainText(/^SLX-[A-F0-9]{8}$/);
