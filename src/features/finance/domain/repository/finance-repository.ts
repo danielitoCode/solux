@@ -7,5 +7,5 @@ export interface FinanceRepository {
   recordCustomerPayment(input: { chargeId: string; amount: number; description: string; reference: string | null }): Promise<void>;
   createEmployee(input: { fullName: string; roleTitle: string; email: string | null; phone: string | null }): Promise<void>;
   toggleEmployee(employee: Employee): Promise<void>;
-  summary(from: string, to: string): Promise<Summary | null>;
+  summary(from: string, to: string): Promise<Summary[]>;
 }

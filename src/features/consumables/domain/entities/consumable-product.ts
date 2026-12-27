@@ -8,6 +8,7 @@ export interface ConsumableProduct {
   defaultCost: number;
   defaultMarkupPercent: number;
   isActive: boolean;
+  isSupportMaterial: boolean;
   createdAt: string;
   updatedAt: string;
 }

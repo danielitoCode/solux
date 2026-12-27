@@ -1,0 +1,388 @@
+# Android implementation plan
+
+**Repository:** `danielitoCode/solux`  
+**Branch:** `ui-updates`  
+**Primary scope:** Android `facturador/`  
+**Functional baseline:** `.policies/bussinessPolicies.md`  
+**Status:** planned; no implementation phase is marked complete by this document.
+
+## Objective
+
+Deliver an Android workflow that supports shared team data, individually authenticated users, per-action permissions, auditable offline operations, accurate estimates and actual consumption, confirmed job closure, and financially correct documents.
+
+Android is the primary operational application. Back office remains administrative and must produce compatible business results.
+
+## Execution rules
+
+- [ ] Work only on `ui-updates`; never modify `master`.
+- [ ] Execute one phase at a time. Do not start the next phase until the current exit criteria pass.
+- [ ] Before each change, refresh branch HEAD and target file blob SHAs. Stop if branch changed unexpectedly.
+- [ ] Keep changes scoped; inspect every consumer before changing shared auth, cache, database, or sync behavior.
+- [ ] Every permission must be enforced by backend RPC/RLS. UI visibility is not authorization.
+- [ ] Preserve existing records and historical calculation values. No silent recalculation.
+- [ ] Do not apply Supabase migrations, open PRs, merge, or delete branches without explicit authorization.
+- [ ] Do not mark a checkbox complete without evidence: commit SHA, test name/result, backend policy/RPC evidence, or reproducible manual verification.
+- [ ] Record blockers and unresolved business decisions explicitly. Do not infer missing business rules.
+- [ ] No build, test, emulator, or CI result may be reported unless actually executed.
+
+## Target operating model
+
+### Identity and data
+
+- [ ] One shared team dataset per installation; no per-user database or blanket `ownerUserId` isolation for shared business records.
+- [ ] Each employee authenticates with an individual account.
+- [ ] Each mutation records its initiating `actorUserId`.
+- [ ] Pending offline mutations remain attributed to their original actor.
+- [ ] A different signed-in user must never execute another actor's queued mutation under their own credentials.
+- [ ] Account switch clears/replaces session credentials, leases, and user-specific permission state; it must not purge shared team data.
+- [ ] Backend revalidates actor identity, current assignment, and permission when accepting a queued mutation.
+
+### Roles and permissions
+
+- [ ] Operational roles remain exactly `admin`, `ingeniero`, `operador`.
+- [ ] Global back-office roles `admin`, `support`, `sales` remain separate from operational role.
+- [ ] Admin: create jobs, manage users, assign/reassign responsible engineer, supervise all jobs; no automatic operational edit permission.
+- [ ] Engineer: operate jobs assigned as responsible engineer; edit labor and non-consumable budget, change status, close job, assign/remove operators.
+- [ ] Operator: add/remove/edit consumables and quantities only where assigned; cannot edit labor, prices, status, or close.
+- [ ] One responsible engineer maximum per job; multiple operators allowed.
+- [ ] Admin alone assigns/reassigns engineer; responsible engineer alone assigns/removes operators.
+- [ ] Assignment changes retain actor, target, timestamp, and history.
+- [x] Read visibility decision documented: all authenticated operational users in the same team can read all jobs and operational fields, regardless of assignment or job status; write permissions remain role- and assignment-scoped. Migration 041/042 implements team-wide RLS in branch; remote validation pending.
+
+## Phase 0 — Resolve business policy and acceptance contract
+
+- [x] Review `.policies/bussinessPolicies.md` against the shared-team-data operating model.
+- [x] Decide team-wide read access: Engineers and Operators can read every team job, not only assigned jobs.
+- [x] Include customer details, attachments, financial values, estimates, consumption, history, and active/completed/cancelled jobs in operational read visibility; authentication secrets and session credentials remain private.
+- [x] Document action-level permissions and functional keys in `.policies/bussinessPolicies.md`; administrative correction has no default grant.
+- [x] Confirm Admin has no implicit operational grants.
+- [x] Preserve server rejection and visible terminal reason for queued operations whose actor, assignment, or grant is no longer valid; no infinite retry.
+- [x] Update business policy after product decision.
+- [x] Map functional permission keys to existing backend grants, RPC, and RLS policies in `.policies/backendPermissionMapping.md`; record target mapping and implementation gaps.
+- [x] Document role/action acceptance scenarios below.
+
+**Backend alignment blocker:** Migrations 041/042 now implement team-wide read RLS, persistent per-action `jobs.*` grants, assignment/state checks, and trigger enforcement for core mutations. `admin-create-user` provisions default grants and accepts explicit `jobPermissions`. Phase 0 remains open: Supabase deployment and SQL/RLS/Storage tests are pending; Android `hasFeature()` and UI grant management still need alignment; offline lease claims need review.
+
+**Acceptance scenarios documented**
+
+- Admin: can read every team job, create jobs, manage users, and assign/reassign the responsible Engineer; cannot change labor, budget, consumption, status, or close without a separately approved grant.
+- Engineer: can read every team job; can edit labor, non-consumable budget, and initial forecast, change status, close, and manage Operators only on jobs assigned to that Engineer.
+- Operator: can read every team job; can add/edit/remove actual consumables only on assigned jobs; cannot edit initial forecast, labor, prices, budget, status, or close.
+- Unassigned Engineer/Operator: read succeeds; assignment-scoped mutation is rejected.
+- Revoked grant or changed assignment: queued mutation is rejected by backend with a visible terminal reason and is not retried indefinitely.
+- Back-office support/sales: administrative global read only; no operational mutation by default.
+
+**Exit criteria**
+- [x] Policy has no contradictory read-access rule.
+- [x] Role/action matrix is explicit and approved in the business policy.
+- [x] Backend and Android permission identifiers have a documented current-state and target mapping in `.policies/backendPermissionMapping.md`.
+- [x] No unresolved business rule is silently assumed; backend mapping is tracked as an explicit blocker.
+
+**Evidence:** policy commit, permission matrix, backend RPC/RLS references, acceptance scenario list.
+
+## Phase 1 — Complete technical audit and baseline
+
+### Repository and architecture
+
+- [x] Refresh `ui-updates` HEAD and record baseline commit: `dc92665ba5ce7b39e8c032fc6be685aa2dee32af`.
+- [x] Map Android modules, repositories, use cases, DAOs, entities, workers, and navigation for the full job lifecycle. Evidence: `.roadmap/androidTechnicalAudit.md`.
+- [x] Map Supabase tables, RPCs, RLS policies, triggers, and generated API models used by Android. Evidence: `.roadmap/androidTechnicalAudit.md`, `.policies/backendPermissionMapping.md`.
+- [x] Identify web implementations that share records/RPCs with Android. Cross-platform formula parity remains unverified.
+- [x] Record current build/test commands and available CI workflows. CI Android on HEAD `876a4bc`: unit tests and assemble debug SUCCESS; instrumented/E2E not run.
+
+### Session, permissions, and cache
+
+- [x] Trace sign-in, sign-out, session restore, offline lease restore, account switching, and token refresh.
+- [x] Trace all calls to `UserScopedCacheCleaner` and identify every cache it deletes. Inventory: `AppModule`, `AuthRepositoryImpl`, `ReservationWorkRepositoryImpl`, `BusinessEstimateRepositoryImpl`; current methods only maintain owner metadata and do not delete Room/files.
+- [x] Trace `AuthRepositoryImpl.hasFeature()` and all role shortcuts; specifically verify Admin bypass behavior. `hasFeature()` retains module-level Admin bypass; `hasJobActionPermission()` requires explicit action grant. See `.roadmap/androidTechnicalAudit.md` §11.
+- [x] Trace permission grant loading, expiry, invalidation, and offline behavior. Current Android loads `user_permissions` and `job_action_permissions`; offline lease carries action grants. Backend runtime validation remains pending.
+- [x] Identify user-specific state versus shared team data; current cleaner retains shared Room/files on account switch/logout. Some entities retain legacy `accessUserId` fields; shared queries currently ignore that scope.
+
+### Offline queue and sync
+
+- [x] Trace mutation creation through `MutationExecutor`, `MutationQueue`, `PendingMutationDao`, and `SyncWorker`.
+- [x] Verify actor ID is mandatory and immutable in `PendingMutationEntity` and DAO writes; executor still has a TOCTOU gap because it does not receive expected actor.
+- [x] Verify idempotency keys, ordering, retry states, conflict handling, and rejected-operation UX; terminal rejection/conflict detail is not exposed in banner.
+- [x] Inspect `enqueuePendingLocalChanges()`; local estimate state lacks original actor and snapshots use actor active at enqueue time.
+- [x] Verify worker behavior when current session actor differs from queued mutation actor; pre-execution checks exist, but executor has a race window.
+- [x] Inspect interrupted mutation recovery and RUNNING recovery; no time-bounded lease exists, recovery resets actor's RUNNING rows when worker starts.
+- [x] Audit Room migrations, especially migration 14→15 and destructive cache/queue changes; deployment history remains unknown.
+
+### Business calculations and documents
+
+- [x] Locate labor calculation implementation and every caller. `LaborPricingCalculator` has one production caller: `LaborEstimateEditorViewModel`; forecast calculator caller also inventoried.
+- [x] Locate material estimate formulas, catalog selection, support-material calculation, and roof-specific rules; formula tests exist.
+- [x] Trace estimate, actual consumption, closure, charge, and payment persistence separately.
+- [x] Trace partial report and final invoice generation, local storage, sharing, and pending-sync labeling. No partial report flow or pending PDF label exists; final PDF flow and gap documented in audit §11.
+
+**Exit criteria**
+- [x] Dependency map and data ownership map documented in `.roadmap/androidTechnicalAudit.md`.
+- [x] Every identified critical path has source-file references in `.roadmap/androidTechnicalAudit.md`.
+- [x] Risks and required changes are ranked by data-loss, authorization, financial, and UX impact in `.roadmap/androidTechnicalAudit.md`.
+- [x] Baseline build/test status is recorded: Android CI unit tests and debug assembly passed on HEAD `876a4bc`; no local Gradle, instrumented/E2E, or Room migration test was run.
+
+**Evidence:** audit notes with paths and symbols; migration inventory; backend policy inventory; baseline test output.
+
+## Pre-Phase 2 — Session Gate: Splash validation
+
+**Objective:** Centralize session/token validation in the Splash gate. Login must never restore or refresh an existing session.
+
+- [x] Cold start shows Splash while bootstrap validates token, profile, permissions, and eligible offline lease. Source: `AuthViewModel.bootstrapSession()`.
+- [x] Valid session enters `AppNavShell`; missing/invalid session enters Login only after validation resolves. Source: `MainActivity.AuthGate`.
+- [x] Returning from background or device unlock revalidates an active session on `ON_RESUME`, with Splash covering the app during validation. Source: `MainActivity.AuthGate` + `AuthViewModel.revalidateSession()`.
+- [x] Login performs credential sign-in only; it does not call session restore/refresh or trigger navigation during composition. Removed auth-state restoration collector and compositional navigation callback.
+- [x] Successful credential sign-in enters the shell without a second Splash validation. Source: `AuthViewModel.submitLogin()`.
+- [x] Avoid duplicate validation on initial lifecycle resume and while another validation/login is running. First `ON_RESUME` is skipped; active validation/login guards remain.
+- [ ] Add/execute tests for valid, expired/revoked, offline-lease, login, and lifecycle-resume paths.
+
+**Exit criteria:** no Login frame while validation is pending; Login never initiates session validation; all navigation decisions originate from the session gate.
+
+**Session Lease — verificación manual en dispositivo (2026-12-17)**
+
+- [x] Con sesión iniciada, abrir aplicación en modo avión y restaurar acceso a vistas internas mediante lease local.
+- [x] Cerrar y volver a abrir aplicación sin conexión; sesión conservada.
+- [x] Reiniciar dispositivo sin conexión; sesión conservada.
+- [x] Apagar y encender dispositivo sin conexión; sesión conservada.
+- [ ] Confirmar renovación automática al recuperar conexión mediante Logcat: `request:success operation=renew`.
+- [ ] Probar expiración del lease de 96 horas y revocación remota aplicada al reconectar.
+- [ ] Ejecutar pruebas automatizadas de sesión válida, expirada/revocada, offline lease, login y lifecycle resume.
+
+**Evidence:** verificación manual reportada por usuario; no se ejecutaron tests automatizados ni se validaron expiración, revocación o sincronización de mutaciones offline.
+
+**Evidence:** source changes, targeted unit/instrumentation tests, Android CI result.
+
+## Phase 2 — Identity, authorization, and shared local data
+
+- [ ] Implement the approved permission matrix in the domain layer.
+- [ ] Keep module visibility separate from operational action grants. `hasFeature()` retains module-level Admin bypass; `hasJobActionPermission()` requires explicit `jobs.*` grants. Product/policy alignment and role-matrix tests remain pending.
+- [ ] Keep global back-office role and operational role distinct.
+- [x] Separate session/user-specific cache cleanup from shared business-data retention. Cache cleaner no longer deletes Room rows or local invoice files.
+- [x] Remove account-owner switching behavior that deletes shared team records. Cache ownership is metadata only; operational cache queries are team-wide.
+- [x] Ensure sign-out clears credentials/session state without deleting shared jobs, estimates, consumptions, or team catalog data.
+- [x] Preserve actor attribution on mutations across sign-out and account switching. Pending rows remain actor-scoped and are retained across session changes.
+- [x] Ensure offline lease is bound to its actor and expiry; never treat it as permission for another actor. Lease now carries active jobs.* grants; offline scopes use action keys.
+- [ ] Ensure every repository/use case checks the relevant capability, while backend remains authoritative.
+- [x] Add migrations 041/042 for team-wide read, private attachments, and persistent action-level grants; preserve existing user data.
+- [ ] Apply/validate Supabase RPC/RLS against the approved matrix in a non-production environment.
+- [ ] Align Android permission loading/UI and remove Admin shortcut for operational actions.
+- [x] Replace destructive migration 14→15 with data-preserving table rebuild. Actorless queue rows remain REJECTED under __unknown_actor__; invoice snapshots migrate under __shared__. Existing installations already migrated destructively cannot be reconstructed automatically.
+- [ ] Add tests for Admin without grants, expired grants, revoked grants, account switch, sign-out, and shared cache retention.
+
+**Exit criteria**
+- [ ] Account switch does not delete shared team data.
+- [ ] No user can execute a mutation created by another actor.
+- [ ] Admin has no operational permission without explicit grant.
+- [ ] Backend rejects unauthorized reads/writes according to approved policy.
+- [ ] Migration tests prove upgrade and data preservation from supported database versions.
+
+**Evidence:** unit/integration tests, migration tests, RPC/RLS tests, before/after cache inventory.
+
+## Phase 3 — Job lifecycle and assignments
+
+- [ ] Verify reservation-to-job conversion and creation without an initial estimate.
+- [ ] Enforce valid states: `pending`, `confirmed`, `in_progress`, `completed`, `cancelled`.
+- [ ] Enforce one responsible engineer per job.
+- [ ] Enforce Admin-only engineer assignment/reassignment.
+- [ ] Enforce responsible-engineer-only operator assignment/removal.
+- [ ] Persist assignment actor, target, timestamp, and history.
+- [ ] Enforce that only responsible engineer changes status and closes job.
+- [ ] Ensure Admin assignment privileges do not imply operational editing privileges.
+- [ ] Preserve completed/cancelled history and prevent invalid mutations.
+- [ ] Add role-based tests for every lifecycle transition and assignment action.
+
+**Exit criteria**
+- [ ] Lifecycle transitions match policy on Android and backend.
+- [ ] Assignment invariants enforced server-side.
+- [ ] Unauthorized transition/assignment attempts fail without local false success.
+
+**Evidence:** transition matrix tests, RPC/RLS tests, audit-history verification.
+
+## Phase 4 — Labor, estimate, and budget calculations
+
+- [ ] Implement panel labor: 1–10 panels at 20 USD each; above 10, 15 USD for every panel.
+- [ ] Implement base labor: 5 USD per panel.
+- [ ] Apply roof/height/access surcharge up to 30% only to panel plus base labor.
+- [ ] Exclude backup equipment and grounding labor from that surcharge.
+- [ ] Implement backup labor brackets: ≤2 kW = 20 USD; >2–4 kW = 30 USD; >4–8 kW = 50 USD; >8 kW = 80 USD.
+- [ ] Implement grounding labor at 10 USD.
+- [ ] Implement labor discount with 80% cost floor warning; warning remains non-blocking.
+- [ ] Preserve original labor price, discount, final price, cost, actor, and rule version.
+- [ ] Keep consumable prices/costs unaffected by labor discount.
+- [ ] Generate estimate after engineer inspection; allow job creation before estimate completion.
+- [ ] Persist labor breakdown and estimate line items with catalog product, quantity, unit cost snapshot, and material supplier (Solux/customer).
+- [ ] Use highest eligible support-material catalog unit cost for generic support line; do not invent a value when no eligible item exists.
+- [ ] Allow engineer to edit estimate quantities/products as policy permits.
+- [ ] Freeze estimate rule/version and unit-cost snapshots; future catalog changes must not rewrite existing estimates.
+- [ ] Add boundary tests for panel counts 1, 2, 3, 10, 11; surcharge 0% and 30%; power 2, 4, 8 kW and just above each boundary; discount at, above, and below 80%.
+
+**Exit criteria**
+- [ ] All formula outputs match documented examples and boundaries.
+- [ ] Android and web produce equivalent results for same inputs.
+- [ ] Existing saved estimates do not silently recalculate.
+- [ ] Every amount can be explained from persisted inputs and rule version.
+
+**Evidence:** deterministic unit tests, cross-platform fixtures, calculation snapshots.
+
+## Phase 5 — Material forecast and actual consumption
+
+### Forecast formulas
+
+- [ ] Enforce one roof type per job.
+- [ ] Implement concrete expansion anchors: 4 for 1 panel, 6 for 2, 2 per panel from 3 onward.
+- [ ] Implement base 8 mm screws: 12 × (panel count + 1).
+- [ ] Implement support length: 4 m for 1 panel, 8 m for 2, then +3 m per panel from panel 3 onward.
+- [ ] Implement welding rods: 3 per base when welding is required.
+- [ ] For zinc with support beam, add 8 × 8 mm screws per base.
+- [ ] For fiber cement, add 8 × 8 mm screws and 1 m L-angle per base.
+- [ ] For more than 3 panels, calculate full 3-panel result including roof/welding/support rules, double it once, then add only specified per-extra-panel increments.
+- [ ] Do not add roof-specific materials or welding rods again for each extra panel.
+- [ ] Exclude grounding materials from automatic forecast.
+- [ ] Link each forecast line to catalog product; support line uses eligible support catalog maximum unit cost.
+- [ ] Test panel counts 1, 2, 3, 4, and larger counts for each roof type, with/without welding and support beam.
+
+### Actual consumption
+
+- [ ] Keep forecast records separate from actual consumption records.
+- [ ] Only confirmed usage enters actual consumption.
+- [ ] Allow operator to record additional actual consumables while job is in progress, within permission scope.
+- [ ] Prevent operator from editing initial forecast.
+- [ ] Record supplier (Solux/customer) per consumed item; exclude customer-provided materials from Solux cost.
+- [ ] Preserve add/remove/quantity changes with actor and timestamp.
+- [ ] Prevent edits that violate completed/cancelled job integrity.
+- [ ] Ensure consumption confirmation is idempotent.
+
+**Exit criteria**
+- [ ] Forecast formulas pass all roof/panel boundary tests.
+- [ ] Forecast never silently becomes actual consumption.
+- [ ] Only confirmed actual consumption is included in closure.
+- [ ] Customer-provided materials are excluded from Solux cost.
+
+**Evidence:** formula fixtures, DAO/repository tests, audit-history tests, duplicate-sync tests.
+
+## Phase 6 — Offline-first operation and synchronization
+
+- [ ] Support local job creation and persistence while offline.
+- [ ] Support local forecast editing, actual consumption recording, and customer-supplied material tracking offline.
+- [ ] Persist mutation actor, target job, operation type, payload, entity version, creation order, and idempotency key.
+- [ ] Make actor attribution immutable after enqueue.
+- [ ] Partition sync execution by actor; never submit another actor's queue under current session credentials.
+- [ ] Define behavior when a different user signs in while another actor has pending mutations: retain queue, pause it, and require original actor reauthentication or an explicitly authorized server-side workflow.
+- [ ] Revalidate actor, assignment, and grants on server for each mutation.
+- [ ] Handle revoked permissions and reassignment with terminal, user-visible rejection reason.
+- [ ] Detect version conflicts; never silently overwrite confirmed server data.
+- [ ] Make retries safe for jobs, assignments, estimates, consumptions, closure, and charges.
+- [ ] Recover interrupted RUNNING mutations safely.
+- [ ] Ensure background workers do not cross actor boundaries.
+- [ ] Add network interruption, process death, account switch, token expiry, duplicate request, conflict, and permission-revocation tests.
+
+**Exit criteria**
+- [ ] No cross-actor mutation execution.
+- [ ] Repeated sync creates no duplicate records or charges.
+- [ ] Conflicts and rejected operations are visible and recoverable.
+- [ ] Offline work survives app restart and account switch.
+- [ ] Sync never reports success before backend confirmation.
+
+**Evidence:** WorkManager/instrumentation tests, server idempotency tests, queue state traces.
+
+## Phase 7 — Closure, charge, payment, reports, and PDF
+
+- [ ] Separate estimate, actual consumption, closure, charge, and payment in models and UI.
+- [ ] Allow only responsible engineer to close assigned job.
+- [ ] Require confirmed closure before marking job `completed`.
+- [ ] Derive final invoice exclusively from confirmed closure and confirmed actual consumption.
+- [ ] Keep charge recorded separate from payment received.
+- [ ] Generate partial consumables report during `in_progress`; distinguish forecast, actual consumption, and customer-provided materials.
+- [ ] Ensure partial report does not close job, change state, or create final charge.
+- [ ] Generate PDF locally and share through Android Sharesheet while offline.
+- [ ] Mark local final-invoice candidate as pending/unconfirmed until closure is server-confirmed.
+- [ ] Generate confirmed final invoice only after confirmed closure.
+- [ ] Match Android PDF visual format to back-office invoice.
+- [ ] Test partial report, offline PDF, pending closure, confirmed closure, charge/payment separation, and regenerated documents.
+
+**Exit criteria**
+- [ ] Partial report cannot create a closure or final charge.
+- [ ] Final invoice cannot exist as confirmed without confirmed closure.
+- [ ] Invoice totals derive from confirmed actual consumption and closure snapshot.
+- [ ] Payment status is not inferred from closure or charge.
+- [ ] PDF can be shared offline with correct pending/confirmed labeling.
+
+**Evidence:** document snapshot tests, PDF inspection, lifecycle integration tests.
+
+## Phase 8 — End-to-end validation and release readiness
+
+- [ ] Run Android unit tests.
+- [ ] Run Room migration tests from every supported schema version.
+- [ ] Run repository and backend integration tests.
+- [ ] Run permission matrix tests for all three operational roles.
+- [ ] Run full offline/online lifecycle tests, including account switching.
+- [ ] Run calculation boundary and cross-platform parity tests.
+- [ ] Run document and PDF acceptance tests.
+- [ ] Run static analysis and Android build using repository-defined commands.
+- [ ] Resolve all critical/high-severity data-loss, authorization, financial, and sync defects.
+- [ ] Review changed files and generated migrations.
+- [ ] Record exact commands, environment, results, skipped tests, and known limitations.
+- [ ] Prepare concise implementation report with commit SHAs and acceptance evidence.
+- [ ] Request explicit authorization before applying production migrations, opening PR, or merging.
+
+**Final acceptance**
+- [ ] Shared team data survives user changes and sign-out.
+- [ ] Individual identity and action-level permissions are enforced by backend.
+- [ ] All job, estimate, consumption, closure, charge, and payment semantics match policy.
+- [ ] Offline queue preserves actor attribution and sync correctness.
+- [ ] Android and web calculation/document outputs remain compatible.
+- [ ] No critical/high-severity unresolved defect remains.
+- [ ] Evidence and known limitations are documented.
+
+
+| 2026-12-16 | Phase 2 / Android identity, grants, sync, Room | Removed shared-cache purges on account change/logout; changed reservation/material/invoice cache reads to team-wide; removed Admin feature bypass; added job_action_permissions loading and signed offline-lease claims; changed queue execution to require immutable expected actor and serialized session/mutation lock; rewrote Room 14→15 to preserve pending rows, invoice snapshots, and operational caches; removed destructive Room fallback. SQLite fixture smoke test preserved actor-owned queue rows, quarantined actorless rows as REJECTED, and preserved invoice snapshot. Android Gradle/Room tests not run. Offline-lease Edge Function not deployed; Supabase migration 042 not applied remotely. | HEAD before roadmap update e210c5c44ef2ac9c26b6c11c4a7125e45d2cedba; code commits: 70d36efbcb3b3a071393acf259dd7eb2a43977a8, 5e67088651044350300592744f5e00af0ad2b60a, 539c4c1775480d9feb33664da69212cf5cdcd4f9, 1d0b8a6e6bb035593357eef00b1784ea503b25ed, e26eb613cfd88cb30f48ba2a01b67ead02ba30d5, f428ccbb7f5fff279611c517fb6dfddf9ceb4223, fc0023a312e476a0b739cf26831cc372dde568be, ac062f6596ddb73a8dff976bfa1ae3af2adf24ae, c40452541460fb397ed35bc833f937dcef3952f8, 4d0ce4dfa6475430ad84732a4c0c1446802ab1a3, 9f1bae71a0d4fb93361a476b9890c835b62a982e, ef10b20dd47ba3dd2cb9c2ead03ad4e102eabdcb, b95512c7052995f5eb6483ea1ce6fd2881c9fcd7, 6438eef2e6365061810e309c31f4dcd1ca39f427, ac5a9eac2cb98898d5508aba7f873e9d87db8788, e210c5c44ef2ac9c26b6c11c4a7125e45d2cedba | Code committed; runtime validation pending |
+
+## Current baseline and known risks
+
+These are audit observations, not completed fixes. Revalidate against current branch before implementation.
+
+- [x] `FacturadorDatabase` currently uses one Room database (`facturador.db`); cache remains partitioned/purged by user, so shared-data requirement is not met.
+- [x] `UserScopedCacheCleaner.ensureOwner()` clears business caches when account owner changes; incompatible with shared team data.
+- [x] `AuthRepositoryImpl.signIn/signOut` block when pending mutations exist; review against actor-preserving queue behavior.
+- [x] `AuthRepositoryImpl.hasFeature()` contains an Admin shortcut returning true; conflicts with no automatic operational grants.
+- [x] `PendingMutationDao` scopes queue operations by `actorUserId`; preserve this security property.
+- [x] `SyncWorker` revalidates current session and processes mutations for that actor; cross-actor race and estimate attribution risks documented.
+- [x] Room migration 14→15 drops/recreates pending mutations and deletes business caches; deployment history remains unverified; data-loss implications documented.
+- [x] Backend policy now grants team-wide reads; Android cache remains scoped by `accessUserId` and is purged on account switch.
+
+## Progress log
+| 2026-12-16 | Pre-Phase 2 / Session Gate — persistent auth restore | Fixed startup race: `AuthRemoteDataSource` now awaits Supabase Auth initialization before reading current user/token; explicitly enabled auth storage load/save and auto-refresh. Source verified; device reproduction and Gradle tests still pending. | `0cb2bb2c81ee5e1e05167569571578428e480642`, `ce62da526223aee910239181d0fbeaaa1f1dd3b3` | Fix committed; runtime validation pending |
+| 2026-12-16 | Pre-Phase 2 / Session Gate — Splash validation | Moved foreground revalidation to `ON_RESUME`; limited revalidation to authenticated sessions; removed automatic auth-state observer restoration from ViewModel; removed LoginRoute navigation side effect. Source checks verified. Android tests/CI not executed. | `db05797303c54f81698bc90c0fc4a90aa4c46fa5`, `8ac307bdb0e6aeae3d83a74327e85787bb0dc2b6`, `14c037dcda84957e1b6e0763424e632074baa5b7`, `0d7da12a266e083866c52e83e44e5e240201538f` | Implementation committed; tests pending |
+
+| 2026-12-16 | Phase 1 / Android audit | Static audit completed for architecture, Android data sources/RPCs, session/lease, queue/sync, Room 14→15, calculations, closeout/charge/payment and PDF. Added ranked findings. No Android build/tests executed; no functional code changed. Remaining checklist items: exhaustive cache-cleaner/role-shortcut callsite trace, all calculator callers, partial-report flow. | `.roadmap/androidTechnicalAudit.md`; HEAD before audit `dc92665ba5ce7b39e8c032fc6be685aa2dee32af` | Audit documented; Phase 1 remains open |
+
+
+| Date | Phase | Change / verification | Commit or evidence | Status |
+|---|---|---|---|---|
+| 2026-12-16 | Planning | Initial step-by-step plan documented. No implementation or tests performed. | `2dff6fc743ff32c6caf417825696cc6c7d8bc2d6` | Recorded |
+| 2026-12-16 | Phase 0 | Audited current Supabase grants, RPC and RLS; documented current/target mapping and authorization gaps. No SQL authorization changes or tests executed. | `.policies/backendPermissionMapping.md` commit `b4eb403d7c5b3e1ac11ea36de508abed0a46a30d`; policy reference commit `2cb91b174cfac0e9b2c1094bc4d5923740ac1afd` | Mapping documented; backend alignment pending |
+
+| 2026-12-16 | Phase 1 | Complemented backend audit: Storage policies, SQL views, public/tracking RPCs, finance RPC boundaries, and Supabase Edge Functions. Found unrestricted authenticated writes to `company-assets`, no job-attachment bucket/policies, fail-open WhatsApp webhook auth, tracking-message projection risk, public view RLS-bypass potential, offline lease scope mismatch, and `accrue_job_labor` policy ambiguity. No SQL/runtime changes or tests. | `.policies/backendPermissionMapping.md` commit `eedb2cb06a84f66b185accdbc285597dade87c42`; audit HEAD `5fbba81d64458114ea34249a51b884b995980be5` | Backend surface audit recorded; Android audit and remote Supabase verification pending |
+
+
+| 2026-12-16 | Phase 0 / Security | Cerrada primera corrección de webhook: `notify-whatsapp` fail-closed, solo eventos INSERT permitidos, sin CORS abierto ni payload manual y con PII minimizada. Migración 041 limita escritura de `company-assets` a Admin activo, crea bucket privado `job-attachments`, cambia lectura de trabajos a team-wide y reserva consumos reales al Operador asignado. No se desplegó Edge Function ni se aplicó SQL remoto; no se ejecutaron tests. Quedan pendientes grants persistentes `jobs.*`, integración Android/web con bucket y validación SQL/RLS/Storage. | `970ca1d184a09805ee2576e7cb5a5b0b86c74714`; `45c311851e89118e6b914cafa60f40e3c10e457e`; mapping actualizado en `416b3758abe70a63a1b3aa6d1507ecf9010ecf26` | Correcciones en rama; fase 0 abierta hasta grants granulares y tests |
+
+| 2026-12-16 | Phase 0 / Authorization | Added migration 042: action catalog, per-user grants with expiry/revocation/audit, role compatibility, assignment/state-aware helper, trigger enforcement for reservations, assignments, estimates, consumption, close/cancel, and private attachments. Backfilled approved defaults for active users. Updated admin-create-user to provision defaults or explicit jobPermissions through admin RPC. Updated business policy and backend mapping. No remote migration, deploy, SQL tests, Android UI integration, or offline-lease update performed. | Migration `042_persistent_job_action_permissions.sql`; Edge Function `admin-create-user/index.ts`; commits `033a43c41a9997f628f9a960a3261f3e995d069f`, `20da252b6be89b2e39ae1a960cd417599c4992f7`, `2c04ffc8394ae2576774d7d5be60e43de37ead83`, `fadf53821b3b3137dde1876b7ad005a29b10d7be`, `2d1773b151ecaf47b6db404dcc129888bafb4cee`, `996bd7fea39abaed98f16bedf314a03e39d5b30a`, `36553f22df7db77a6b5bab0482a176833a525764`, `7c9ccebe19e15bef1e4d297da9a706a9460aa6e6`, `dd944a9f983eca2d9bf716e6d5c0fa8f90adcd76`, `cf6053cbe35a5414fa1af472692b0c1b13f1537f`; policy commits `e0c56c3e9a091ec315376b0ffef96e776b64973f`, `850a1ec6d679eed02d7258112102a9a28ff470af`, `e41ff73477e38088fa04f745cdf90ff5739dc375` | Branch implementation; validation pending |
+
+| 2026-12-16 | Phase 1 / Android grants | Integrated `HasJobActionPermissionUseCase` into reservation ViewModels and DI. Gated `jobs.read_team`, `jobs.create`, `jobs.assign_engineer`, `jobs.assign_operators`, `jobs.labor.write`, `jobs.budget.write`, `jobs.forecast.write`, `jobs.consumption.write`, `jobs.status.write`, `jobs.close`, and `jobs.cancel`. Split forecast/budget panel from real-consumption panel; close/cancel controls now reflect grants. Android CI queued; no build/test result yet. Attachments grant has no corresponding Android control in current flow. | HEAD `483f31da9d8abc0f503526c1cfdb28d1af52843d`; CI Android run `49893984774` | Code integrated; Android validation pending |
+
+
+| 2026-12-16 | Phase 1 / Technical audit and baseline | Completed remaining static traces: all `UserScopedCacheCleaner` consumers and behavior; module-level Admin bypass versus explicit `jobs.*` action grants; all production callers of labor/forecast calculators; partial-report absence and final PDF storage/sharing/sync behavior; Room migration chain 3→15 and missing schema/migration tests. Android CI on HEAD `876a4bc`: Unit tests + assemble debug SUCCESS; workflow CI run 1910 SUCCESS; Android CI run 531 SUCCESS. No local Gradle, instrumented/E2E, Room upgrade, or remote Supabase tests executed. | `.roadmap/androidTechnicalAudit.md` §11; HEAD `876a4bccc75dbad56940278e78cb0c67ad3d9cb5`; Android CI run `49903121900`; CI run `49903121764` | Phase 1 audit complete; runtime/backend validation remains in Phase 2/8 |
+
+| 2026-12-17 | Pre-Phase 2 / Offline session continuity | Offline lease now survives device reboot using encrypted wall-clock anchor and persisted high-water mark to reject clock rollback; startup restores and validates local lease before Supabase lookup, enters Shell before background remote refresh, and transient revalidation read failures no longer force logout; Edge Function lease lifetime fixed at 96 hours. No Edge Function deployment. Android Gradle/unit/instrumentation/device tests not run. | HEAD before roadmap update 3e776809153dffcc106b9ee027580d0182df2ab5; commits: e921f0fcc96dc31e08e7d1bdb2a310a5465a8f0d, f0e32ada9165b87d4c6138b966657df0f9ab4930, f1fee357d775cd024647a55d2a96b77bd748ab9e, 3e776809153dffcc106b9ee027580d0182df2ab5 | Source committed; runtime validation pending |
+
+| 2026-12-17 | Pre-Phase 2 / Session Lease diagnostics | Added structured Android Logcat diagnostics under tag `SESSION_LEASE` across `OfflineLeaseStore`, `OfflineLeaseClient`, `AuthRepositoryImpl`, `AuthViewModel`, and `MainActivity`. Logs cover lease persistence/validation rejection reasons, HTTP status/error code, issue/renew outcomes, remote auth user lookup, offline restoration, lifecycle revalidation, and UI phase. Tokens, access credentials, proof nonce/signatures, and response bodies are not logged. Android build/tests not run. | Commits `1db3163694bd8f9c1cb8adf285626ba3ff5a102b`, `5e14943910e2d6f0356b713b33c3e129372d2bbf`, `7b2384207185c4b26a75983a2bec254ddba63ceb`, `7baf4febf2512c8e1a2976f5f8560210dfee33c4`, `0e55ecf48193d912a6e6709d45e64725e9f4422c` | Instrumentation committed; runtime validation pending |
+| 2026-12-17 | Pre-Phase 2 / Session Lease — device verification | User manually confirmed offline restoration to internal screens with airplane mode, app close/reopen, device reboot, and full power-off/on. Renewal, 96-hour expiry, remote revocation, offline mutation queue/sync, and automated session tests remain unverified. | Manual device verification reported in conversation; no test/build command executed in this step. | Core offline session persistence verified; remaining validation open |
+| 2026-12-17 | Phase 2 / Android domain authorization | Centralized session, active-user, role, assignment, team-read and Admin-action checks in `ReservationAuthorization.kt`. Applied explicit grants to reservation status/criteria/cancel, labor/budget/forecast, real consumption, close/cancel, engineer/operator assignment, assignment history/lookups, and team-wide job/estimate/material/closeout reads. Removed Admin read bypass from estimate access; Admin assignment uses `jobs.assign_engineer`; Operator-only real consumption requires `jobs.consumption.write`; forecast/labor paths require their specific grant plus `jobs.budget.write`. Updated Koin bindings. Static consistency check found no stale authorization call signatures or missing constructor dependencies in registered use cases; legacy `SetJobMaterialsUseCase` has no Koin factory and remains outside this pass. Android build/tests not executed. Backend Supabase enforcement and remote grant validation remain separate. | Commits: `bb4903449fdef7965eb038f244694c81cb3d6c3d`, `2481653527a6e917f84dfcc513e62bcc58768abe`, `f2117aceb8e278923678bd09d431353e3261d396`, `ec5c74c6653691f592eafa92e4f398b77550f8c8`, `7e7d053851b67559809e59d8435bbe108f3f3591`, `8bb056e1e3aa7206f85f2c9622fb7e41064a3c25`, `825b59ce7db6e6ff806a379c2a36f2120228c054`, `c1b177a2d95acc9b478a83c1c9909b8afce40c38`, `ca38ff36f973039f0514fd5abe0fb3788f3ae708`, `01ba102389a78270173d932b4336483f6225df9d`, `253fe1ad8b0dc20f8a1a6fd187c875bc5698f8fa`, `55fd1b0b0c177edb8f34e4c999bb926da5eb4180`, `0bf484dbeeda2ed128723f40c9b4c2f8ccc620c3`, `c19b72408efdeb0a91a239191b4d1fa7be3050cb`, `ff3e9905131b1c03e6ad5c1ffaf50be4ae8872c3`, `71aa40a8008e6bf812ec81f28f1ed89fa71bddaf`, `2df4fd8752228a4070125035998b06ffaad11829`, `0d431494735b432415efdd3185dc2ed341d24a17`, `376897fa6c4c5461c5f0cda3fc8f9bb366ae7777`, `109a037a0a26d813712d633fb144e0913b9c69ea` | Implemented in `ui-updates`; Android validation pending |
+
+| 2026-12-18 | Phase 2 / Domain authorization, Android action gates, offline queue | Closed legacy domain gap: `SetJobMaterialsUseCase` now requires active assigned Operator plus `jobs.consumption.write` and is registered in Koin. Aligned Android UI with policy: actual consumption and material-price controls are not exposed to Engineers/Admin; forecast edits/customer-provided materials require `jobs.forecast.write` + `jobs.budget.write`; labor editing requires assigned Engineer plus `jobs.labor.write` + `jobs.budget.write`; team-wide read no longer depends on assignment; job notes use `jobs.status.write`. Centralized grant expiry and job-action DTO mapping; revoked, expired, malformed, and non-`jobs.*` grants fail closed. Queue retry now reuses FAILED rows, preserves actor/idempotency identity, resolves concurrent insert conflicts, and enforces Operator-only material / Engineer-only close offline roles. Added JVM tests for grants and Admin explicit grants, plus Room instrumentation for failed-row reactivation and actor isolation. Android CI for code HEAD `4705dabaeae31b1f17f3d94f0acc4af5342e419c` is queued (run `50235845824`); tests/build not yet confirmed. No Supabase migration or remote backend validation performed. | HEAD before roadmap update: `4705dabaeae31b1f17f3d94f0acc4af5342e419c`; commits include `ad5dea27390a2929591ac7d009c6d26f49a33c46`, `7786d03fd75487dd883e637d63c42752a28af9b5`, `ed51bec91e6fdadbbc522b2a0d94f93286b681c2`, `35d2c0d33abb05f43b938ba9b65495d2bad54a9d`, `0f95eb0e9365b4c512868badfc705bdb8f4d08cd`, `7dfc0aec7893f1c266ab0df9ebbab0f6d7d9d57d`, `ed4158f730709b40f8ba3f55ec77de7bd3c7086d`, `4705dabaeae31b1f17f3d94f0acc4af5342e419c` | Code committed; CI pending; Phase 2 exit criteria remain open |
+
+| 2026-12-18 | Phase 2 / Local Android integration tests | Added Room instrumentation for actor-scoped reservation materials/work access and shared reservation-cache retention across account switch/logout; added use-case/session instrumentation for active session and explicit `jobs.read_team` gating. Fixed DAO predicates that previously ignored `accessUserId`, allowing cross-actor work-access/material cache reads and deletes. Tests use fake AuthRepository/ReservationRepository boundaries; concrete Supabase-backed repository and AuthRepositoryImpl integration coverage remains pending. Gradle/build/instrumented tests not executed in this environment. | DAO fix `515b4d7e29cab1a1b03485da1bd8271637be99a4`; Room test `42c9f8dd9a43cc821af13f959d514193bb988879`; use-case/session test `d1c2c789d0072df86500615688e6524f42a4f474` | Tests committed; execution and concrete repository integration pending |
+
+| 2026-12-18 | Instrumented test compile fix | `PendingMutationDaoInstrumentedTest` called suspend DAO methods from a non-suspending test. Converted test body to `runBlocking` and imported `kotlinx.coroutines.runBlocking`. User-provided first run stopped at `:app:compileDebugAndroidTestKotlin`; no tests executed. Fix committed; rerun required. | `765e088d831ad88d263ab1c7e88fe6fb52079f92` | Pending rerun of connectedDebugAndroidTest |
+
+| 2026-12-18 | Phase 2 / Supabase staging integration tests | Added Android instrumentation contract test for Auth/PostgREST, team-job RLS, per-user grant RLS, action RPC authorization, role-matrix rejection, direct grant-write denial, and revoke/restore behavior. Added manual GitHub Actions workflow restricted to a staging project ref and dedicated Admin/Engineer accounts, plus fixture/setup documentation. Test uses anon key only; no service_role, migration, deploy, or remote data mutation outside the test's temporary grant revoke/restore. Tests have not been executed; staging secrets and fixture reservation are required. | Commit `0c2c9ee58473dead189e4567a8012a07503e79b7`; `facturador/app/src/androidTest/java/com/danielitocode/facturador/infrastructure/supabase/SupabaseStagingAuthorizationInstrumentedTest.kt`; `.github/workflows/facturador-supabase-staging.yml`; `facturador/SUPABASE_STAGING_TESTS.md` | Implementation committed; staging runtime validation pending |

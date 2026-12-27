@@ -14,6 +14,7 @@
   let cost = $state('0');
   let markup = $state('0');
   let active = $state(true);
+  let supportMaterial = $state(false);
 
   function reset() {
     editingId = null;
@@ -25,6 +26,7 @@
     cost = '0';
     markup = '0';
     active = true;
+    supportMaterial = false;
   }
   function edit(product: ConsumableProduct) {
     editingId = product.id;
@@ -36,6 +38,7 @@
     cost = String(product.defaultCost);
     markup = String(product.defaultMarkupPercent);
     active = product.isActive;
+    supportMaterial = product.isSupportMaterial;
   }
   async function save() {
     const costValue = Number(cost);
@@ -58,7 +61,8 @@
       description: description.trim(),
       defaultCost: costValue,
       defaultMarkupPercent: markupValue,
-      isActive: active
+      isActive: active,
+      isSupportMaterial: supportMaterial
     });
     if (!viewState.error) reset();
   }
@@ -138,6 +142,12 @@
       </label>
 
       <label class="bo-check">
+        <input type="checkbox" bind:checked={supportMaterial} />
+        Material de soporte (angular, pulling, viga o equivalente)
+        <Hint text="Participa en la valoración de la línea genérica de soporte de previsiones." />
+      </label>
+
+      <label class="bo-check">
         <input type="checkbox" bind:checked={active} />
         Disponible para usar en trabajos
         <Hint text="Si está desactivado no aparecerá al asignar materiales en reservas/trabajos." />
@@ -169,6 +179,7 @@
               <strong>{product.name}</strong>
               <small>{product.category} · {product.unit}{#if product.sku} · {product.sku}{/if}</small>
               <small>Costo {product.defaultCost} · Markup {product.defaultMarkupPercent}%</small>
+              {#if product.isSupportMaterial}<small>Material de soporte elegible</small>{/if}
             </div>
             <div class="card-actions">
               <button type="button" class="secondary" onclick={() => edit(product)} disabled={viewState.saving}>Editar</button>

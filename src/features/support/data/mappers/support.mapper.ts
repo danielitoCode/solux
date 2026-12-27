@@ -6,7 +6,7 @@ export function mapTicketDto(dto: SupportTicketDto): SupportTicket {
     id: dto.id,
     trackingCode: dto.tracking_code,
     customerName: dto.customer_name,
-    customerEmail: dto.customer_email,
+    customerEmail: dto.customer_email ?? '',
     customerPhone: dto.customer_phone ?? undefined,
     subject: dto.subject,
     description: dto.description,

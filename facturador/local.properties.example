@@ -1,0 +1,14 @@
+## Copy to local.properties (gitignored) and fill values.
+## Used by Gradle → BuildConfig (Supabase + Cloudinary).
+
+## Android SDK (Android Studio usually writes this)
+# sdk.dir=/path/to/Android/sdk
+
+## Supabase (project settings → API)
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=your_anon_public_key
+
+## Cloudinary (Settings → Upload → Upload presets, unsigned)
+## Used for catalog + projects image upload from the app.
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_UPLOAD_PRESET=your_unsigned_upload_preset

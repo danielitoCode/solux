@@ -1,0 +1,3 @@
+-- Migration slot retained for history compatibility.
+-- Original development INSERTs moved to ../seed.sql.
+-- Do not add seed data here: this file must remain a no-op.

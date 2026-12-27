@@ -8,6 +8,7 @@ export function mapProfileToUser(dto: ProfileDto): User {
     fullName: dto.full_name,
     phone: dto.phone ?? undefined,
     role: dto.role,
+    operationalRole: dto.operational_role,
     isActive: dto.is_active,
     createdAt: dto.created_at,
     updatedAt: dto.updated_at

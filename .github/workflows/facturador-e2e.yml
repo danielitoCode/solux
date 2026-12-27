@@ -1,0 +1,138 @@
+name: Solux Web + Android lifecycle parity E2E
+
+on:
+  push:
+    branches:
+      - test/p0-reservation-android-payment
+    paths:
+      - "e2e/**"
+      - "facturador/app/src/androidTest/**"
+      - "facturador/app/build.gradle.kts"
+      - "facturador/app/src/debug/AndroidManifest.xml"
+      - "supabase/**"
+      - ".github/workflows/facturador-e2e.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: solux-p0-parity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    name: Playwright + Android instrumentation against one disposable DB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+
+      - name: Install Web dependencies and Chromium
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Start disposable Supabase and reset database
+        run: |
+          supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor
+          supabase db reset
+          eval "$(supabase status -o env)"
+          {
+            echo "API_URL=$API_URL"
+            echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "VITE_SUPABASE_URL=$API_URL"
+            echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "E2E_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "E2E_SUPABASE_ANON_KEY=$ANON_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Provision deterministic operational identities and catalog
+        run: |
+          node e2e/support/seed-local.mjs
+          node --input-type=module -e "import fs from 'node:fs'; const f=JSON.parse(fs.readFileSync('artifacts/e2e/local-fixtures.json')); console.log('::add-mask::'+f.password);"
+
+      - name: Generate SvelteKit types
+        run: npx svelte-kit sync
+
+      - name: Run Playwright public and operational lifecycle
+        run: npm run test:e2e
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Run Android instrumented lifecycle and compare persisted state
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          pre-emulator-launch-script: adb start-server
+          script: |
+            adb devices -l
+            timeout 120 bash -c 'until adb -s emulator-5554 get-state 2>/dev/null | grep -q device; do sleep 2; done'
+            timeout 180 bash -c 'until adb -s emulator-5554 shell service check package 2>/dev/null | grep -q found; do sleep 2; done'
+            adb reverse tcp:54321 tcp:54321
+            bash facturador/gradlew -p facturador :app:connectedDebugAndroidTest --stacktrace
+            APP_ID="$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package://p' | grep -E '^com\\.danielitocode\\.facturador(\\.debug)?
+            node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
+            node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
+
+      - name: Remove ephemeral local Auth credentials
+        if: always()
+        run: rm -f artifacts/e2e/local-fixtures.json facturador/e2e.local.properties
+
+      - name: Publish parity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solux-web-android-p0-parity-evidence
+          path: |
+            artifacts/e2e/
+            artifacts/playwright-report/
+            artifacts/playwright-results/
+            facturador/app/build/reports/androidTests/
+            facturador/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+ | head -n 1)"; test -n "$APP_ID"; echo "Installed applicationId: $APP_ID"; adb shell run-as "$APP_ID" cat files/e2e-reservation-id.txt > artifacts/e2e/android-reservation-id.txt
+            node e2e/support/collect-checkpoint.mjs android "$(cat artifacts/e2e/android-reservation-id.txt)"
+            node e2e/parity/compare-checkpoints.mjs artifacts/e2e/web-checkpoint.json artifacts/e2e/android-checkpoint.json
+
+      - name: Remove ephemeral local Auth credentials
+        if: always()
+        run: rm -f artifacts/e2e/local-fixtures.json facturador/e2e.local.properties
+
+      - name: Publish parity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solux-web-android-p0-parity-evidence
+          path: |
+            artifacts/e2e/
+            artifacts/playwright-report/
+            artifacts/playwright-results/
+            facturador/app/build/reports/androidTests/
+            facturador/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore

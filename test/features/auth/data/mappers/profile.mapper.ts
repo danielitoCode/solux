@@ -10,6 +10,7 @@ describe('profile.mapper', () => {
       full_name: 'Admin SOLUX',
       phone: null,
       role: 'admin',
+      operational_role: null,
       is_active: true,
       created_at: '2026-01-01',
       updated_at: '2026-01-02'
@@ -28,6 +29,7 @@ describe('profile.mapper', () => {
       full_name: 'Soporte',
       phone: '809',
       role: 'support',
+      operational_role: null,
       is_active: false,
       created_at: '2026-01-01',
       updated_at: '2026-01-02'

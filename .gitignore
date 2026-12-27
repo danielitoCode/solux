@@ -26,3 +26,7 @@ vite.config.ts.timestamp-*
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# Local E2E credentials and evidence
+artifacts/e2e/local-fixtures.json
+facturador/e2e.local.properties

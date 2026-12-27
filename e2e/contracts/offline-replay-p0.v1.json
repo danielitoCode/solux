@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "fixtureSet": "offline-replay-p0-v1",
+  "actor": {"engineerId":"11111111-1111-4111-8111-111111111111","operatorId":"22222222-2222-4222-8222-222222222222"},
+  "reservationId": "33333333-3333-4333-8333-333333333333",
+  "operations": [
+    {"sequence":1,"type":"save_technical_survey","actor":"engineer","idempotencyKey":"p0-offline-survey-v1","payload":{"reservationId":"33333333-3333-4333-8333-333333333333","surveyData":{"panel_count":4,"roof_type":"CONCRETE"}}},
+    {"sequence":2,"type":"save_business_estimate","actor":"engineer","idempotencyKey":"p0-offline-estimate-v1","payload":{"reservationId":"33333333-3333-4333-8333-333333333333","localRevision":1,"expectedVersion":0,"operationKey":"p0-offline-estimate-v1"}},
+    {"sequence":3,"type":"add_reservation_material","actor":"operator","idempotencyKey":"p0-offline-material-v1","payload":{"reservationId":"33333333-3333-4333-8333-333333333333","productId":"44444444-4444-4444-8444-444444444444","quantity":2,"unitCost":1250.0}},
+    {"sequence":4,"type":"close_reservation_job","actor":"engineer","idempotencyKey":"p0-offline-close-v1","payload":{"reservationId":"33333333-3333-4333-8333-333333333333","operationKey":"p0-offline-close-v1","laborCharge":80.0,"exchangeRate":400.0,"exchangeRateAt":"2026-12-25T12:00:00Z","exchangeRateSource":"E2E_FIXED"}}
+  ],
+  "conflict":{"operationSequence":2,"remoteVersion":1,"localExpectedVersion":0,"status":"CONFLICT","resolution":"explicit_user_rebase_required"},
+  "assertions":{"preserveSequence":true,"preserveActor":true,"preserveIdempotencyKey":true,"conflictExcludedFromAutomaticReplay":true,"noSilentPayloadOverwrite":true}
+}

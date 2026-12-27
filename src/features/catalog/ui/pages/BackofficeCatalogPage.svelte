@@ -77,7 +77,7 @@
   let formName = $state('');
   let formShort = $state('');
   let formDesc = $state('');
-  let formPrice = $state('');
+  let formPrice = $state<string | number | undefined>('');
   let formCurrency = $state('USD');
   let formFeatures = $state('');
   let formActive = $state(true);
@@ -188,13 +188,20 @@
     saving = true;
     error = '';
     try {
+      const normalizedPrice = String(formPrice ?? '').trim();
+      const parsedPrice = normalizedPrice === '' ? undefined : Number(normalizedPrice);
+      if (parsedPrice !== undefined && !Number.isFinite(parsedPrice)) {
+        error = 'El precio debe ser un número válido';
+        return;
+      }
+
       const payload = {
         type: formType,
         category: formCategory,
         name: formName.trim(),
         shortDescription: formShort.trim(),
         description: formDesc.trim(),
-        price: formPrice.trim() === '' ? undefined : Number(formPrice),
+        price: parsedPrice,
         currency: formCurrency.trim() || 'USD',
         imageUrls: formImages,
         features: parseFeatures(formFeatures),
