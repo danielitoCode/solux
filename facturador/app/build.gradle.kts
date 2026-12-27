@@ -89,7 +89,7 @@ configurations.configureEach {
 }
 
 android {
-    sourceSets.getByName("androidTest").assets.directories.add(file("$rootDir/../e2e/contracts"))
+    sourceSets.getByName("androidTest").assets.directories.add("$rootDir/../e2e/contracts")
 
     namespace = "com.danielitocode.facturador"
     compileSdk {
