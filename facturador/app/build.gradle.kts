@@ -138,7 +138,7 @@ android {
         )
         localE2eInstrumentationArgs.forEach { (key, value) ->
             if (!value.isNullOrBlank()) {
-                testInstrumentationRunnerArguments[key] = value
+                this@defaultConfig.testInstrumentationRunnerArguments.put(key, value)
             }
         }
 
