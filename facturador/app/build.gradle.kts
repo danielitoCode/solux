@@ -89,7 +89,7 @@ configurations.configureEach {
 }
 
 android {
-    sourceSets.getByName("androidTest").assets.srcDir("$rootDir/../e2e/contracts")
+    sourceSets.getByName("androidTest").assets.directories.add(file("$rootDir/../e2e/contracts"))
 
     namespace = "com.danielitocode.facturador"
     compileSdk {
@@ -121,7 +121,7 @@ android {
         )
         stagingInstrumentationArgs.forEach { (key, value) ->
             if (!value.isNullOrBlank()) {
-                testInstrumentationRunnerArguments[key] = value
+                this@defaultConfig.testInstrumentationRunnerArguments.put(key, value)
             }
         }
 
@@ -201,9 +201,9 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.material3)
 
     implementation(libs.navigation3.ui)
@@ -239,13 +239,12 @@ dependencies {
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.realtime)
-    implementation("org.bouncycastle:bcprov-jdk18on:1.84")
+    implementation(libs.bouncycastle.provider)
     implementation(libs.ktor.client.android)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
 
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
