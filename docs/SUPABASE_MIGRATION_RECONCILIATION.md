@@ -11,7 +11,8 @@
 El responsable confirma aplicación de `001–050`. El estado actual contiene la mayoría de objetos representativos, pero hay desviaciones concretas y la ejecución histórica individual no puede demostrarse.
 
 - `001–050`: aplicación declarada; inventario contrastado parcialmente con PostgreSQL; trazabilidad histórica no demostrada.
-- `051–056`: seis entradas presentes en `supabase_migrations.schema_migrations`.\n- `057`: migración correctiva aplicada en staging; tabla y bucket restaurados.
+- `051–058`: ocho entradas presentes en `supabase_migrations.schema_migrations`, con versiones timestamped alineadas ahora con archivos locales.
+- `057` y `058`: aplicadas en staging según historial remoto.
 - No reejecutar migraciones antiguas.
 - No insertar filas artificiales en `schema_migrations`.
 - No declarar equivalencia total hasta resolver desviaciones y validar semántica de funciones/policies.
@@ -33,7 +34,9 @@ order by version;
 | 20261223161411 | public_rls_helper_anon_execution |
 | 20261224194108 | engineer_reservation_auto_assignment_054 |
 | 20261224194115 | engineer_responsible_reservation_status_rpc_055 |
-| 20261224201553 | quotation_pending_confirmed_only_056 |\n| 20261224232124 | restore_notification_settings_and_company_assets_057 |\n| 20261225000127 | whatsapp_vault_hmac_webhook_058 |
+| 20261224201553 | quotation_pending_confirmed_only_056 |
+| 20261224232124 | restore_notification_settings_and_company_assets_057 |
+| 20261225000127 | whatsapp_vault_hmac_webhook_058 |
 
 No hay registros para `001–050`. La tabla contiene columna `statements`; las ocho entradas remotas conservan SQL registrado.
 
@@ -95,13 +98,17 @@ El catálogo devuelve:
 - Tres triggers `trg_notify_reservations`, `trg_notify_tickets`, `trg_notify_contact` presentes.
 - Extensión `pg_net` instalada.
 
-La migración 018 crea `public.notification_settings`, consultada por la función. La función captura cualquier excepción y devuelve `NEW`; con la tabla ausente, las altas pueden continuar sin notificación y generar warning.\n\n**Corrección preparada en 057:** tabla restaurada con estructura de 018, RLS habilitado, sin policies de acceso directo y privilegios revocados a `PUBLIC`, `anon` y `authenticated`. La función `SECURITY DEFINER` existente conserva lectura mediante su propietario. URL y secreto deben configurarse fuera de GitHub después de aplicar la migración. Prueba: `supabase/tests/notification_and_company_assets_057.sql`. Aplicada en staging; configuración de URL y prueba funcional de webhook pendientes.
+La migración 018 crea `public.notification_settings`, consultada por la función. La función captura cualquier excepción y devuelve `NEW`; con la tabla ausente, las altas pueden continuar sin notificación y generar warning.
+
+**Corrección preparada en 057:** tabla restaurada con estructura de 018, RLS habilitado, sin policies de acceso directo y privilegios revocados a `PUBLIC`, `anon` y `authenticated`. La función `SECURITY DEFINER` existente conserva lectura mediante su propietario. URL y secreto deben configurarse fuera de GitHub después de aplicar la migración. Prueba: `supabase/tests/notification_and_company_assets_057.sql`. Aplicada en staging; configuración de URL y prueba funcional de webhook pendientes.
 
 ### P1 — Migraciones 005 y 041: falta bucket público `company-assets`
 
 `storage.buckets` contiene `job-attachments` (privado, 20 MiB, MIME esperados), pero no `company-assets`.
 
-Además, no existe policy Storage `Public can read company assets`, creada por migración 005 y no eliminada explícitamente por 041.\n\n**Corrección preparada en 057:** bucket público `company-assets`, límite 2 MiB, MIME PNG/JPEG/WebP; lectura pública y escritura/actualización/eliminación solo para Admin activo. La migración no elimina ni sobrescribe objetos existentes. Prueba: `supabase/tests/notification_and_company_assets_057.sql`. Aplicada en staging; prueba de carga/lectura pendiente.
+Además, no existe policy Storage `Public can read company assets`, creada por migración 005 y no eliminada explícitamente por 041.
+
+**Corrección preparada en 057:** bucket público `company-assets`, límite 2 MiB, MIME PNG/JPEG/WebP; lectura pública y escritura/actualización/eliminación solo para Admin activo. La migración no elimina ni sobrescribe objetos existentes. Prueba: `supabase/tests/notification_and_company_assets_057.sql`. Aplicada en staging; prueba de carga/lectura pendiente.
 
 ### P1 — Migración 036: tablas offline sin policies RLS
 
