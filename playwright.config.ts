@@ -1,4 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
+import { loadEnv } from 'vite';
+
+// Playwright runs in Node; unlike Vite, it does not load .env automatically.
+const fileEnv = loadEnv('development', process.cwd(), '');
+for (const [key, value] of Object.entries(fileEnv)) {
+  if (process.env[key] === undefined) process.env[key] = value;
+}
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4173';
 
