@@ -1,6 +1,6 @@
 package com.danielitocode.facturador.infrastructure.sync
 
-import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import com.danielitocode.facturador.infrastructure.network.NetworkStatus
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -16,9 +16,9 @@ import kotlinx.serialization.json.JsonObject
  */
 class MutationQueue(
     private val dao: PendingMutationDao,
-    private val executor: MutationExecutor,
-    private val networkMonitor: NetworkMonitor,
-    private val syncScheduler: SyncScheduler,
+    private val executor: MutationExecution,
+    private val networkMonitor: NetworkStatus,
+    private val syncScheduler: SyncScheduling,
     private val offlineLeaseStore: OfflineLeaseStore
 ) {
 
@@ -148,6 +148,24 @@ class MutationQueue(
         }
     }
 
+    /** Marca conflicto resuelto solo después de aplicar USE_REMOTE o rebasar KEEP_LOCAL.
+     * La fila original queda auditada como RESOLVED; nunca se reescribe su payload.
+     */
+    suspend fun resolveConflictForReservation(
+        reservationId: String,
+        resolution: ConflictResolution
+    ): Boolean {
+        require(reservationId.isNotBlank())
+        val actor = currentActorUserId() ?: error("Sesión no disponible")
+        val needle = "\"reservationId\":\"" + reservationId + "\""
+        val conflict = dao.listConflicts(actor).firstOrNull { needle in it.payloadJson } ?: return false
+        return dao.resolveConflict(
+            id = conflict.id,
+            actorUserId = actor,
+            resolution = "resolved:" + resolution.name.lowercase()
+        ) == 1
+    }
+
     suspend fun processPending(max: Int = 25, expectedActorUserId: String? = null): Int {
         if (!networkMonitor.isOnline()) return 0
         val currentActor = executor.currentUserId() ?: return 0
@@ -212,6 +230,9 @@ class MutationQueue(
                     attempts = item.attempts + 1,
                     lastError = error.take(500)
                 )
+                // Un conflicto rompe la secuencia: no ejecutar snapshots posteriores
+                // sobre una base remota cuyo estado ya diverge del estado local.
+                if (status == MutationStatus.CONFLICT) return done
             }
         }
         return done

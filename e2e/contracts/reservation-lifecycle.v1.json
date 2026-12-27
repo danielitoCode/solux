@@ -1,0 +1,91 @@
+{
+  "contractVersion": 1,
+  "fixtureSet": "solux-p0-reservation-payment-v1",
+  "clock": {
+    "now": "runtime",
+    "reservationDate": "2035-01-20",
+    "exchangeRateSource": "DIRECTORIO_CUBANO",
+    "cupPerUsd": 400,
+    "exchangeRateAtOffsetSeconds": -300
+  },
+  "identities": {
+    "publicCustomer": {
+      "email": "e2e.customer@solux.invalid",
+      "name": "E2E Customer"
+    },
+    "admin": {
+      "email": "e2e.admin@solux.invalid",
+      "role": "admin"
+    },
+    "engineer": {
+      "email": "e2e.engineer@solux.invalid",
+      "role": "engineer"
+    },
+    "operator": {
+      "email": "e2e.operator@solux.invalid",
+      "role": "operator"
+    }
+  },
+  "reservation": {
+    "customerName": "E2E Customer",
+    "customerEmail": "e2e.customer@solux.invalid",
+    "customerPhone": "+15550001001",
+    "serviceCategory": "Instalación",
+    "preferredDate": "2035-01-20",
+    "preferredTimeSlot": "morning",
+    "address": "100 Test Street, Dallas, TX",
+    "notes": "Fixture determinista P0",
+    "initialStatus": "pending"
+  },
+  "estimate": {
+    "consumablesCup": 800,
+    "laborUsd": 50,
+    "expectedConsumablesUsd": 2,
+    "expectedTotalUsd": 52
+  },
+  "closeout": {
+    "consumablesCostCup": 800,
+    "consumablesChargeCup": 1000,
+    "laborChargeUsd": 60,
+    "otherChargeUsd": 5,
+    "expectedConsumablesChargeUsd": 2.5,
+    "expectedTotalChargeUsd": 67.5,
+    "expectedStatus": "completed",
+    "createsCustomerCharge": true,
+    "createsCustomerPayment": false
+  },
+  "payments": [
+    {
+      "operationKey": "e2e-p0-payment-partial-0001",
+      "amount": 30,
+      "currency": "USD",
+      "expectedPaidAfter": 30,
+      "expectedBalanceAfter": 37.5
+    },
+    {
+      "operationKey": "e2e-p0-payment-final-0002",
+      "amount": 37.5,
+      "currency": "USD",
+      "expectedPaidAfter": 67.5,
+      "expectedBalanceAfter": 0
+    }
+  ],
+  "invariants": [
+    "Web public creation starts pending and exposes tracking code without exposing reservation UUID.",
+    "Android creation is an Engineer on-site flow; it is not a customer self-service flow.",
+    "Engineer-created reservation is assigned to the creating Engineer.",
+    "Forecast and closeout use independent immutable exchange-rate snapshots.",
+    "Saving survey, forecast or quotation does not advance operational status.",
+    "Closeout creates one customer_charge and never creates customer_payment.",
+    "Payments are independent financial operations and do not mutate reservation status.",
+    "Replaying the same operation key does not duplicate financial operations.",
+    "Web and Android parity compares persisted backend values, not identical UI journeys."
+  ],
+  "survey": {
+    "panel_count": 1,
+    "base_count": 1,
+    "roof_type": "CONCRETE",
+    "welding_required": false,
+    "support_beam": null
+  }
+}

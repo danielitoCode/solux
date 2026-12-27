@@ -6,7 +6,7 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -28,3 +28,53 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e-web:
+    name: Playwright public and operational lifecycle E2E (local Supabase)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - name: Install dependencies
+        run: npm install
+      - name: Start disposable local Supabase
+        run: |
+          supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor
+          supabase db reset
+          eval "$(supabase status -o env)"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Provision deterministic operational fixtures
+        run: |
+          node e2e/support/seed-local.mjs
+          node --input-type=module -e "import fs from 'node:fs'; const f=JSON.parse(fs.readFileSync('artifacts/e2e/local-fixtures.json')); console.log('::add-mask::'+f.password);"
+      - name: Generate SvelteKit types
+        run: npx svelte-kit sync
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run public and operational lifecycle E2E
+        run: npm run test:e2e
+      - name: Remove ephemeral local Auth credentials
+        if: always()
+        run: rm -f artifacts/e2e/local-fixtures.json facturador/e2e.local.properties
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solux-web-e2e-evidence
+          path: |
+            artifacts/playwright-report/
+            artifacts/playwright-results/
+            artifacts/e2e/
+          if-no-files-found: ignore

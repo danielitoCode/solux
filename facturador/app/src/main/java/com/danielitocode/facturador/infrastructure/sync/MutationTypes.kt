@@ -17,5 +17,11 @@ enum class MutationStatus {
     RUNNING,
     FAILED,
     REJECTED,
-    CONFLICT
+    CONFLICT,
+    RESOLVED
+}
+
+enum class ConflictResolution {
+    USE_REMOTE,
+    KEEP_LOCAL
 }

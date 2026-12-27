@@ -6,15 +6,18 @@ import com.danielitocode.facturador.infrastructure.data.cloudinary.CloudinaryUpl
 import com.danielitocode.facturador.infrastructure.data.supabase.SupabaseClientProvider
 import com.danielitocode.facturador.infrastructure.media.ImageCompressor
 import com.danielitocode.facturador.infrastructure.network.NetworkMonitor
+import com.danielitocode.facturador.infrastructure.network.NetworkStatus
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseClient
 import com.danielitocode.facturador.infrastructure.security.OfflineLeaseStore
 import com.danielitocode.facturador.infrastructure.cache.BusinessEstimateDao
 import com.danielitocode.facturador.infrastructure.cache.UserScopedCacheCleaner
 import com.danielitocode.facturador.infrastructure.sync.FacturadorDatabase
 import com.danielitocode.facturador.infrastructure.sync.MutationExecutor
+import com.danielitocode.facturador.infrastructure.sync.MutationExecution
 import com.danielitocode.facturador.infrastructure.sync.MutationQueue
 import com.danielitocode.facturador.infrastructure.sync.SyncBootstrap
 import com.danielitocode.facturador.infrastructure.sync.SyncScheduler
+import com.danielitocode.facturador.infrastructure.sync.SyncScheduling
 import com.danielitocode.facturador.infrastructure.sync.SyncDeviceIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +32,7 @@ val appModule = module {
     single { ImageCompressor(appContext = androidContext().applicationContext) }
 
     single { NetworkMonitor(context = androidContext()) }
+    single<NetworkStatus> { get<NetworkMonitor>() }
     single { OfflineLeaseStore(context = androidContext()) }
     single { OfflineLeaseClient(context = androidContext(), store = get()) }
     single { FacturadorDatabase.create(androidContext()) }
@@ -49,6 +53,8 @@ val appModule = module {
         )
     }
     single { SyncScheduler(context = androidContext()) }
+    single<SyncScheduling> { get<SyncScheduler>() }
+    single<MutationExecution> { get<MutationExecutor>() }
     single { SyncDeviceIdentity(context = androidContext()) }
     single {
         MutationQueue(

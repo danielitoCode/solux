@@ -15,6 +15,13 @@ val localProperties = Properties().apply {
     }
 }
 
+val localE2eProperties = Properties().apply {
+    val file = rootProject.file("e2e.local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
 fun prop(key: String, default: String = ""): String =
     (localProperties.getProperty(key) ?: default).replace("\"", "\\\"")
 
@@ -82,6 +89,8 @@ configurations.configureEach {
 }
 
 android {
+    sourceSets.getByName("androidTest").assets.srcDir("$rootDir/../e2e/contracts")
+
     namespace = "com.danielitocode.facturador"
     compileSdk {
         version = release(37)
@@ -111,6 +120,23 @@ android {
             "lease_engineer_password" to stagingValue("SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD", "SUPABASE_STAGING_LEASE_ENGINEER_PASSWORD")
         )
         stagingInstrumentationArgs.forEach { (key, value) ->
+            if (!value.isNullOrBlank()) {
+                testInstrumentationRunnerArguments[key] = value
+            }
+        }
+
+        val localE2eInstrumentationArgs = mapOf(
+            "e2e_supabase_url" to System.getenv("E2E_SUPABASE_URL"),
+            "e2e_anon_key" to System.getenv("E2E_SUPABASE_ANON_KEY"),
+            "e2e_admin_email" to localE2eProperties.getProperty("e2e_admin_email"),
+            "e2e_admin_password" to localE2eProperties.getProperty("e2e_admin_password"),
+            "e2e_engineer_email" to localE2eProperties.getProperty("e2e_engineer_email"),
+            "e2e_engineer_password" to localE2eProperties.getProperty("e2e_engineer_password"),
+            "e2e_operator_email" to localE2eProperties.getProperty("e2e_operator_email"),
+            "e2e_operator_password" to localE2eProperties.getProperty("e2e_operator_password"),
+            "e2e_consumable_product_id" to localE2eProperties.getProperty("e2e_consumable_product_id")
+        )
+        localE2eInstrumentationArgs.forEach { (key, value) ->
             if (!value.isNullOrBlank()) {
                 testInstrumentationRunnerArguments[key] = value
             }
