@@ -2,4 +2,10 @@
 <resources>
 
     <style name="Theme.Facturador" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Facturador.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_screen_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="postSplashScreenTheme">@style/Theme.Facturador</item>
+    </style>
 </resources>
