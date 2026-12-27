@@ -30,3 +30,25 @@ vite.config.ts.timestamp-*
 # Local E2E credentials and evidence
 artifacts/e2e/local-fixtures.json
 facturador/e2e.local.properties
+
+# Generated test artifacts
+artifacts/playwright-report/
+artifacts/playwright-results/
+artifacts/e2e/web-reservation-id.txt
+coverage/
+
+# Android generated outputs
+facturador/app/release/
+facturador/gradle/gradle-daemon-jvm.properties
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+facturador/supabase/.temp/
+
+# Local E2E evidence
+artifacts/e2e/web-checkpoint.json
+
+# Local E2E credentials and evidence
+artifacts/e2e/local-fixtures.json
+facturador/e2e.local.properties
